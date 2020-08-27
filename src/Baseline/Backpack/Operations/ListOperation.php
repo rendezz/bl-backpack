@@ -1,0 +1,85 @@
+<?php
+/**
+ * Created by PhpStorm.
+ * User: darren
+ * Date: 25/04/2020
+ * Time: 23:49
+ */
+
+namespace Baseline\Backpack\Operations;
+
+
+use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ControllerHelper;
+use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;
+use Illuminate\Support\Facades\Route;
+
+trait ListOperation
+{
+    // We need this for our automatic limits
+    use CrudSecurity;
+    // we want to use the functionality from backpack, but we need to stick our own stuff in there
+    use \Backpack\CRUD\app\Http\Controllers\Operations\ListOperation {
+        index as backpackIndex;
+        search as backpackSearch;
+    }
+
+    /**
+     * We need to create our own here because theirs doesn't cater for nested routes
+     * @param $segment
+     * @param $routeName
+     * @param $controller
+     */
+    protected function setupListRoutes($segment, $routeName, $controller)
+    {
+        $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        Route::get($config['route'].'/', [
+            'as'        => $routeName.'.index',
+            'uses'      => $controller.'@index',
+            'operation' => 'list',
+        ]);
+
+        Route::post($config['route'].'/search', [
+            'as'        => $routeName.'.search',
+            'uses'      => $controller.'@search',
+            'operation' => 'list',
+        ]);
+
+        Route::get($config['route'].'/{'.$routeName.'}/details', [
+            'as'        => $routeName.'.showDetailsRow',
+            'uses'      => $controller.'@showDetailsRow',
+            'operation' => 'list',
+        ]);
+    }
+
+    public function index() {
+        // Check that we have access to this route
+        $this->checkAccessOrFail();
+        // Setup breadcrumbs
+        $this->data['breadcrumbs'] = $this->getBreadcrumbs();
+        // Every search result, load the tooltips again
+        $this->crud->scriptlets[] = '$(function() { $(\'#crudTable\').on( \'draw.dt\', function() { $("[data-toggle=tooltip]").tooltip(); }); });';
+        // Every search result, init the copyable fields
+        $this->crud->scriptlets[] = '$(function() { $(\'#crudTable\').on( \'draw.dt\', function() { initDataCopiableFields() }); });';
+        // Call backpacks function()
+        return $this->backpackIndex();
+    }
+
+    /**
+     * The search method
+     */
+    public function search() {
+        // Checks if we have access to this route
+        $this->checkAccessOrFail();
+        // Adds additional parameters to the SQL to ensure partner and parent route parameter scope
+        $this->limitSearchAndEntries($this);
+        // Lets get our count before backpack applies the searches and filters
+        $totalRows = $this->crud->count();
+        // Call backpacks function()
+        $value = $this->backpackSearch();
+        // Backpack does the 'total' count without any core where clause, meaning it returns the count of every record in the table
+        // This is bad (lose partner and parent scope), so we need a 'total' with our limits
+        $value['recordsTotal'] = $totalRows;
+        return $value;
+    }
+}

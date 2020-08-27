@@ -1,0 +1,316 @@
+<?php
+/**
+ * Created by PhpStorm.
+ * User: darren
+ * Date: 24/04/2020
+ * Time: 01:12
+ */
+
+namespace Baseline\Backpack\Controller;
+
+
+use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\Helpers\RouteHelper;
+use Baseline\Backpack\Helpers\TenantHelper;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+
+trait BaselineCoreController
+{
+    public $basename;
+    public $global_access;
+    public $dependency_fields;
+    public $preset_fields = [];
+    public $default_fields = [];
+    public $subheading;
+
+    /**
+     * This method will build the crud, set entities and every other type of config for this controller
+     *
+     * @param null $baseroute (if you want the base route to be different from /admin)
+     */
+    function setupController()
+    {
+        // Get the config
+        ControllerHelper::setCurrentController($this);
+        $config = ControllerHelper::getControllerConfig($this);
+
+        // Good stuff for our controller to know
+        $this->basename = $config['basename'];
+        $this->model = $config['model'];
+        $this->global_access = $config['baseroute'] == 'global';
+        // This is all the stuff required for the crud to work properly
+        $this->crud->baseroute = $config['baseroute'];
+        $this->crud->basename = $config['basename'];
+        $this->crud->controller = $this;
+        $this->crud->setModel($config['model']);
+        $this->crud->setRoute(RouteHelper::parseRoute($config['full_route']));
+        $this->crud->setEntityNameStrings($config['entity_name_strings'][0], $config['entity_name_strings'][1]);
+
+        config(['backpack.base.scripts' => array_merge(config('backpack.base.scripts'), ['bl-backpack/js/core.js'])]);
+    }
+
+    public function getId()
+    {
+        return Route::current()->parameter($this->basename);
+    }
+
+    function getBreadcrumbs()
+    {
+        $parts = explode('/', request()->path());
+        $count = 0;
+        $breadcrumbs = [];
+        $config = [];
+        $last_config = [];
+        foreach ($parts as $part) {
+            // skip admin and global
+            if ($count > 0) {
+                if (((int)$part) > 0) {
+                    // if its an id
+                    if ($config) {
+                        $method = null;
+                        // only if there is a show or dashboard command
+                        $class = $config['controller']['class'];
+                        if (method_exists($class, 'show')) {
+                            $method = 'show';
+                        } elseif (method_exists($class, 'dashboard')) {
+                            $method = 'dashboard';
+                        }
+                        $model = $config['model'];
+                        // we hunt for the name, otherwise we default to the entity name
+                        $breadcrumbs[$model::findOrFail($part)->name ??
+                        $model::findOrFail($part)->username ??
+                        $model::findOrFail($part)->basename ??
+                        ucwords($config['entity_name_strings'][0])] = ($method ? url(config('backpack.base.route_prefix') . "/" . RouteHelper::parseRoute($config['route']) . "/$part/$method") : false);
+                        $last_config = $config;
+                    }
+                } else {
+                    $last_config = $config;
+                    $config = ControllerHelper::getControllerConfigByBasename($part);
+                    if ($config) {
+                        $class = $config['controller']['class'];
+                        if (method_exists($class, 'index')) {
+                            $breadcrumbs[ucwords($config['entity_name_strings'][1])] = url(config('backpack.base.route_prefix') . "/" . RouteHelper::parseRoute($config['route']));
+                        }
+                    } else {
+                        if ($part != 'dashboard') {
+                            // If its a special case
+                            //$breadcrumbs[ucfirst($part) . ($last_config ? " " . ucwords($last_config['entity_name_strings'][0]) : "")] = false;
+                            $breadcrumbs[ucwords(preg_replace('/[_]/', ' ', $part))] = false;
+                        } else {
+                            $breadcrumbs[ucwords(preg_replace('/[_]/', ' ', $part))] = false;
+                        }
+                    }
+                }
+            }
+            $count++;
+        }
+        return $breadcrumbs;
+    }
+
+    /**
+     * Method adds the ids of the parent route parameters to the request for create/update
+     */
+    public function mergeParents()
+    {
+        // check tenant access
+        $parameters = Route::current()->parameters();
+        $merge = [];
+        // Adds the tenant_id
+        if ($this->global_access && TenantHelper::amISuperTenant()) {
+            Log::info("Skipping overriding tenant allocation for route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
+        } else {
+            Log::debug("Merging in tenant foreign key " . config('tenant.foreign_key') . " -> " . session(config('tenant.foreign_key')));
+            $merge = [config('tenant.foreign_key') => session(config('tenant.foreign_key'))];
+        }
+        // Adds all the parameters from the route
+        foreach ($parameters as $parameter => $value) {
+            if ($parameter != $this->basename) {
+                Log::debug("Merging $parameter => $value");
+                $merge[$parameter . "_id"] = $value;
+            }
+        }
+        // we need to add them as fields (or they don't make it into SQL)
+        foreach ($merge as $key => $value) {
+            $this->crud->addField(['type' => 'hidden', 'name' => $key]);
+        }
+        // then add them to the request
+        request()->merge($merge);
+    }
+
+    /**
+     * Method adds parent fields
+     *
+     */
+    public function addParentFields()
+    {
+        $parameters = Route::current()->parameters();
+        $fields = [];
+        if ($this->global_access && TenantHelper::amISuperTenant()) {
+            Log::info("Skipping adding tenant_id for " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
+        } else {
+            $this->crud->addField(['name' => config('tenant.foreign_key'), 'type' => 'hidden']);
+        }
+        // Adds all the parameters from the route
+        foreach ($parameters as $parameter => $value) {
+            if ($parameter != $this->basename) {
+                $this->crud->addField(['name' => $parameter . "_id", 'type' => 'hidden']);
+            }
+        }
+
+
+    }
+
+
+    /**
+     * Checks if a CRUD action is successful or not, helps with post processing of a CRUD request
+     *
+     * @param $return
+     * @return int
+     */
+    protected function isSuccessful($return)
+    {
+        // 1 is for deletes, redirect is for other crud
+        return $return === "1" || preg_match('/^HTTP\/1\.[0-9] 302 Found/', $return);
+    }
+
+    protected function getParentId($basename)
+    {
+        if (in_array($basename, Route::current()->parameterNames())) {
+            $parent = Route::current()->parameter($basename);
+            return $parent;
+        } else {
+            throw new \Exception('Failed to find parent of type ' . $basename);
+        }
+    }
+
+    protected function getParentObject($basename)
+    {
+        $id = $this->getParentId($basename);
+        $config = ControllerHelper::getControllerConfigByBasename($basename);
+        if ($id && $config) {
+            $model = $config['model'];
+            return $model::findOrFail($id);
+        } else {
+            throw new \Exception('Failed to find parent of type ' . $basename);
+        }
+    }
+
+    function removeInputIfBlank($input)
+    {
+        if (request()->input($input) === "") {
+            $this->crud->getRequest()->request->remove($input);
+        }
+    }
+
+    /**
+     * This adds a field to the submitted fields that is preset (like an upstream client_id)
+     *
+     * @param $field_name string the name of the field
+     * @param $value string the preset value of the field
+     */
+    protected function addPresetField($field_name, $value, $options = [])
+    {
+        $this->preset_fields[$field_name] = ['value' => $value, 'options' => $options];
+    }
+
+    /**
+     * This adds the fields in before we process them into the db
+     */
+    protected function preparePresetFieldsForDB()
+    {
+        foreach ($this->preset_fields as $field => $data) {
+            // this is required because we don't submit to SQL any fields which  aren't added to the field list
+            $this->crud->addField(array_merge(['name' => $field, 'type' => 'hidden'], $data['options']));
+            // This sets it in the request
+            request()->merge([$field => $data['value']]);
+        }
+        //dd($this->crud->fields());
+    }
+
+    protected function prepareImpliedFieldsForDB()
+    {
+        foreach ($this->crud->fields() as $name => $field) {
+            // prefix ranges need additional fiels for submission
+            if (isset($field['type']) && $field['type'] == 'prefix_range') {
+                $this->crud->addField(['name' => $field['start_name'], 'type' => 'hidden']);
+                $this->crud->addField(['name' => $field['finish_name'], 'type' => 'hidden']);
+            }
+        }
+    }
+
+    /**
+     * Sets up the dependency field
+     * @param $field_array
+     */
+    protected function setDependencyFields($field_array)
+    {
+        $this->dependency_fields = $field_array;
+    }
+
+    /**
+     * Add a field which behaves like a default, meaning if its not set, it must be, if it is checked, then all others must be unchecked.
+     */
+    protected function addDefaultField($field, $label, $hint = "")
+    {
+        // this part handles adding the field
+        $entries = $this->crud->getEntries();
+        if (!count($entries)) {
+            $this->addPresetField($field, 1);
+        } else {
+            $this->crud->addField(['name' => $field, 'label' => $label, 'type' => 'checkbox', 'hint' => $hint]);
+        }
+        // we need to make a note so we can unset others if this is set
+        $this->default_fields[] = $field;
+    }
+
+    protected function prepareDefaultFieldsForDB()
+    {
+        $model = $this->crud->model;
+        foreach ($this->default_fields as $field) {
+            if (request()->input($field)) {
+                // ok its set, we need to devalue all the others
+                $entries = $this->crud->getEntries();
+                foreach ($entries as $entry) {
+                    if ($entry[$field]) {
+                        // need to do it like this because we have fake fields
+                        $model::where('id', $entry->id)->update([$field => 0]);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * This method runs from the create and edit methods of the various operations to add the javascript assists when required
+     */
+    protected function prepareJavascriptHelpers()
+    {
+        // field dependency helper
+        if ($this->dependency_fields) {
+            $this->crud->scriptlets[] = view('baseline.js.field_management', ["fields" => $this->dependency_fields]);
+        }
+        // If we have a confimed_password field, then we need this view to manage it.
+        $confirmed_password_fields = [];
+        //dd($this->crud->fields());
+        foreach ($this->crud->fields() as $name => $field) {
+            if (isset($field['type']) && $field['type'] == 'confirmed_password') {
+                $confirmed_password_fields[] = $field['name'];
+            }
+        }
+        if ($confirmed_password_fields) {
+            $this->crud->scriptlets[] = view('baseline.js.confirmed_password_check', ['fields' => $confirmed_password_fields]);
+        }
+    }
+
+    protected function setSubHeading($subheading)
+    {
+        $this->subheading = $subheading;
+    }
+
+    private function fixFakeListsFromRepeatableField($new_field, $repeatable_field)
+    {
+        request()->merge([$new_field => json_decode(request()->input($repeatable_field), true)]);
+    }
+
+}

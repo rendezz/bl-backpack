@@ -1,0 +1,95 @@
+<?php
+/**
+ * Created by PhpStorm.
+ * User: darren
+ * Date: 26/04/2020
+ * Time: 00:30
+ */
+
+namespace Baseline\Backpack\Operations;
+
+
+use Baseline\Backpack\Controller\BaselineCoreController;
+use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ControllerHelper;
+use Illuminate\Support\Facades\Route;
+
+trait CreateOperation
+{
+    use CrudSecurity;
+    use BaselineCoreController;
+
+    use \Backpack\CRUD\app\Http\Controllers\Operations\CreateOperation {
+        store as backpackStore;
+        create as backpackCreate;
+        setupCreateDefaults as backpackSetupCreateDefaults;
+    }
+
+    /**
+     * We need to create our own here because theirs doesn't cater for nested routes
+     *
+     * @param $segment
+     * @param $routeName
+     * @param $controller
+     */
+    protected function setupCreateRoutes($segment, $routeName, $controller)
+    {
+        $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        Route::get($config['route'].'/create', [
+            'as'        => $routeName.'.create',
+            'uses'      => $controller.'@create',
+            'operation' => 'create',
+        ]);
+
+        Route::post($config['route'], [
+            'as'        => $routeName.'.store',
+            'uses'      => $controller.'@store',
+            'operation' => 'create',
+        ]);
+    }
+
+    public function setupCreateDefaults()
+    {
+        // we need to add the parent fields
+        //$this->addParentFields();
+        // call the trait method
+        $this->backpackSetupCreateDefaults();
+    }
+
+    public function create() {
+        // Check access
+        $this->checkAccessOrFail();
+        // Stop the ui from printing "Back to list"
+        $this->crud->denyAccess('list');
+        // Prep the javascript helpers for the various fields/options
+        $this->prepareJavascriptHelpers();
+        // Set the heading
+        $this->crud->setHeading("Add ".ucwords($this->crud->entity_name));
+        // Set the subheading
+        $this->crud->setSubHeading($this->subheading ?? 'Create');
+        // Set the breadcrumbs
+        $this->data['breadcrumbs'] = $this->getBreadcrumbs();
+        // Run the backpack edit
+        return $this->backpackCreate();
+    }
+
+    public function store() {
+        // can't check perms on creating a partner
+        if ($this->basename != config('tenant.relation')) {
+            // Check access
+            $this->checkAccessOrFail();
+            // Add all of our parent parameters to our update to ensure that they are correctly set
+            $this->mergeParents();
+        }
+        // Add in the default fields
+        $this->prepareDefaultFieldsForDB();
+        // Add in the preset fields
+        $this->preparePresetFieldsForDB();
+        // Add missing or implied fields
+        $this->prepareImpliedFieldsForDB();
+        // Run the backpack create
+        $result = $this->backpackStore();
+        return $result;
+
+    }
+}

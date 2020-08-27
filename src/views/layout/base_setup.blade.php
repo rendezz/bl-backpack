@@ -1,0 +1,9 @@
+@push('after_styles')
+    @include('baseline.layout.header')
+@endpush
+@push('before_scripts')
+    @include('baseline.layout.modal_holder')
+@endpush
+@push('after_scripts')
+    @include('baseline.layout.footer_scripts')
+@endpush
