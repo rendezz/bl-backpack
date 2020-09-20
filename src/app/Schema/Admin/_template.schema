@@ -1,0 +1,13 @@
+{
+    "type": "object",
+    "required": [ "fingerprint" ],
+    "properties": {
+        "partner": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+$"
+        },
+        "fingerprint": {
+            "type": "string"
+        }
+    }
+}
