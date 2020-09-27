@@ -22,6 +22,7 @@ class BlBpServiceProvider extends ServiceProvider
             // Crud Stuff
             __DIR__.'/../../views/base/layouts' => resource_path('views/vendor/backpack/base/layouts'),
             __DIR__.'/../../views/crud/columns' => resource_path('views/vendor/backpack/crud/columns'),
+            __DIR__.'/../../views/crud/buttons' => resource_path('views/vendor/backpack/crud/buttons'),
             __DIR__.'/../../views/crud/fields' => resource_path('views/vendor/backpack/crud/fields') ,
             // Baseline Stuff
             __DIR__.'/../../public/js' => public_path('bl-backpack/js'),
