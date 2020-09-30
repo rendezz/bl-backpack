@@ -64,6 +64,6 @@ class TenantHelper
     }
 
     public static function validationRuleUniqueInTenant($table,$column,$ignore = 'NULL') {
-        return "unique:$table,$column,$ignore,id,tenant_id,".self::currentTenantId();
+        return "unique:$table,$column,$ignore,id,".config('tenant.foreign_key').",".self::currentTenantId();
     }
 }
