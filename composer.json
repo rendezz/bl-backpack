@@ -2,10 +2,9 @@
     "name": "baseline/bl-backpack",
     "type": "library",
     "description": "Addon to laravel backpack to add multi tenancy and nested routes",
-    "keywords": [
-    ],
+    "keywords": [ "php", "backpack", "laravel" ],
     "homepage": "https://baselinesoftware.co.za",
-    "license": "proprietary",
+    "license": "mit",
     "authors": [
         {
             "name": "Darren Hemphill",
