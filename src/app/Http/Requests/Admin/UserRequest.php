@@ -38,6 +38,7 @@ class UserRequest extends \Illuminate\Foundation\Http\FormRequest
 
     public function addCreateRules(&$rules) {
         $rules['email'] = 'required|max:255|unique:users,email';
+        $rules['password'] = 'required|confirmed|min:6';
     }
 
     public function addUpdateRules(&$rules) {

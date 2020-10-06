@@ -23,6 +23,11 @@
         disabled
 >
 
+{{-- HINT --}}
+@if (isset($field['hint']))
+    <p class="help-block">{!! $field['hint'] !!}</p>
+@endif
+
 @include('crud::fields.inc.wrapper_end')
 
 {{-- Confirmation --}}
@@ -36,11 +41,6 @@
         @include('crud::fields.inc.attributes')
         disabled
 >
-
-{{-- HINT --}}
-@if (isset($field['hint']))
-    <p class="help-block">{!! $field['hint'] !!}</p>
-@endif
 @include('crud::fields.inc.wrapper_end')
 
 {{--

@@ -32,12 +32,12 @@ class UserController extends CrudController
     // for edit/update (add { update as baselineUpdate; } if required to create update)
     use UpdateOperation;
     // for create/store (add { store as baselineStore; } if required to create store)
-    use CreateOperation;
+    use CreateOperation { store as baselineStore; }
     // for the toggle function (add { toggle as baselineToggle; } if required to create toggle)
     use ToggleOperation;
 
     public static $crud_config = [
-        'model' => 'App\User',
+        'model' => 'App\Models\User',
         'entity_name_strings' => ['user', 'users'],
         'basename' => 'user',
     ];
@@ -82,7 +82,10 @@ class UserController extends CrudController
         // Fields for create only
         $this->crud->addField(['name' => 'email', 'label' => 'Email', 'type' => 'email', 'hint' => 'The email address (used as a username)'])
             ->beforeField('name');
-        $this->addPresetField('password',SecurityHelper::random_str(12));
+        $this->crud->addField(['name' => 'password', 'label' => 'Password', 'type' => 'confirmed_password',
+            'hint' => 'Enter the password for the user',
+            'encrypt' => true])->beforeField('enabled');
+        //$this->addPresetField('password',SecurityHelper::random_str(12));
         // Setup dependency fields (optional)
         //$this->setDependencyFields($this->getDependencyFields());
         // Set the save action (optional)

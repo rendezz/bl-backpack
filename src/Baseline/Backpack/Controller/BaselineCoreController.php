@@ -14,6 +14,7 @@ use Baseline\Backpack\Helpers\RouteHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Hash;
 
 trait BaselineCoreController
 {
@@ -263,6 +264,27 @@ trait BaselineCoreController
         // we need to make a note so we can unset others if this is set
         $this->default_fields[] = $field;
     }
+
+    protected function prepareEncryptedFieldsForDB() {
+        foreach ($this->crud->fields() as $name => $field) {
+            if(isset($field['encrypt']) && $field['encrypt']) {
+                // check if they are equal (if they are, we need to equalise the hash as well)
+                $original_value = request()->input($field['name']);
+                request()->merge([$field['name'] => Hash::make($original_value)]);
+                if($field['type'] == 'confirmed_password') {
+                    if($original_value == request()->input($field['name']."_confirmation")) {
+                        // hashes have to be the same because passwords are the same
+                        request()->merge([$field['name']."_confirmation" => request()->input($field['name'])]);
+                    } else {
+                        // hashes will be different but passwords were as well
+                        request()->merge([$field['name']."_confirmation" => Hash::make(request()->input($field['name']."_confirmation"))]);
+                    }
+                } else {
+                }
+            }
+        }
+    }
+
 
     protected function prepareDefaultFieldsForDB()
     {

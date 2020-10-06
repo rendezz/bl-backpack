@@ -13,7 +13,7 @@ class SetupTenantInDatabase extends Command
      *
      * @var string
      */
-    protected $signature = 'tenant:setup_in_database';
+    protected $signature = 'bl-backpack:setup_tenant_in_database';
 
     /**
      * The console command description.

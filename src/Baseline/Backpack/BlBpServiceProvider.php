@@ -17,6 +17,16 @@ class BlBpServiceProvider extends ServiceProvider
         \Baseline\Backpack\Commands\AddUser::class,
         \Baseline\Backpack\Commands\AddTenant::class,
         \Baseline\Backpack\Commands\SetupTenantInDatabase::class,
+        \Baseline\Backpack\Commands\AddDistController::class,
+        \Baseline\Backpack\Commands\AddDistModel::class,
+        \Baseline\Backpack\Commands\CreateMigration::class,
+        \Baseline\Backpack\Commands\CreateController::class,
+        \Baseline\Backpack\Commands\CreateModel::class,
+        \Baseline\Backpack\Commands\CreateRequest::class,
+    ];
+
+    protected $tenant_middleware = [
+        \Baseline\Backpack\Middleware\CheckUserAndTenantEnabled::class,
     ];
 
     /**
@@ -27,7 +37,6 @@ class BlBpServiceProvider extends ServiceProvider
     public function boot(Router $router)
     {
         $this->publish();
-        $this->commands($this->commands);
 
         // Make our crud panel the default
         $this->app->extend('crud', function () {
@@ -44,6 +53,10 @@ class BlBpServiceProvider extends ServiceProvider
     public function register()
     {
         $this->app->register(EventServiceProvider::class);
+        $this->commands($this->commands);
+        foreach ($this->tenant_middleware as $middleware_class) {
+            $this->app->router->pushMiddlewareToGroup('tenant', $middleware_class);
+        }
     }
 
     private function publish()
@@ -68,16 +81,11 @@ class BlBpServiceProvider extends ServiceProvider
             __DIR__ . '/../../routes/backpack' => base_path('/routes/backpack'),
         ];
 
-        $code = [
-            __DIR__ . '/../../app/Models' => base_path('app/Models'),
-        ];
-
         $tenant_migrations = [
             __DIR__ . '/../../migrations' => base_path('database/migrations'),
         ];
 
         $this->publishes($crud_views, 'views');
-        $this->publishes($code, 'code');
         $this->publishes($crud_assets, 'public');
         $this->publishes($crud_config, 'config');
     }
