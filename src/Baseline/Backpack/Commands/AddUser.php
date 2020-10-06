@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Console\Commands;
+namespace Baseline\Backpack\Commands;
 
 use App\Models\Tenant;
-use App\User;
+use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 
@@ -14,7 +14,7 @@ class AddUser extends Command
      *
      * @var string
      */
-    protected $signature = 'tenant:add_user {name} {email} {tenant_basename} {password?}';
+    protected $signature = 'tenant:add_user {name} {email} {tenant_basename} {password}';
 
     /**
      * The console command description.

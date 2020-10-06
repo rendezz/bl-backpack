@@ -5,11 +5,19 @@ namespace Baseline\Backpack;
 
 
 use Baseline\Backpack\Crud\BaselineCrudPanel;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 
 class BlBpServiceProvider extends ServiceProvider
 {
+
+
+    protected $commands = [
+        \Baseline\Backpack\Commands\AddUser::class,
+        \Baseline\Backpack\Commands\AddTenant::class,
+        \Baseline\Backpack\Commands\SetupTenantInDatabase::class,
+    ];
 
     /**
      * Perform post-registration booting of services.
@@ -18,20 +26,8 @@ class BlBpServiceProvider extends ServiceProvider
      */
     public function boot(Router $router)
     {
-        $crud_views = [
-            // Crud Stuff
-            __DIR__.'/../../views/base/layouts' => resource_path('views/vendor/backpack/base/layouts'),
-            __DIR__.'/../../views/crud/columns' => resource_path('views/vendor/backpack/crud/columns'),
-            __DIR__.'/../../views/crud/buttons' => resource_path('views/vendor/backpack/crud/buttons'),
-            __DIR__.'/../../views/crud/fields' => resource_path('views/vendor/backpack/crud/fields') ,
-            // Baseline Stuff
-            __DIR__.'/../../public/js' => public_path('bl-backpack/js'),
-            __DIR__.'/../../views/js' => resource_path('views/baseline/js') ,
-            __DIR__.'/../../views/layout' => resource_path('views/baseline/layout') ,
-        ];
-
-        $this->publishes($crud_views,'views');
-        $this->publishes($crud_views, 'minimum');
+        $this->publish();
+        $this->commands($this->commands);
 
         // Make our crud panel the default
         $this->app->extend('crud', function () {
@@ -49,4 +45,41 @@ class BlBpServiceProvider extends ServiceProvider
     {
         $this->app->register(EventServiceProvider::class);
     }
+
+    private function publish()
+    {
+        $crud_views = [
+            // Crud Stuff
+            __DIR__ . '/../../views/base/layouts' => resource_path('views/vendor/backpack/base/layouts'),
+            __DIR__ . '/../../views/crud/columns' => resource_path('views/vendor/backpack/crud/columns'),
+            __DIR__ . '/../../views/crud/buttons' => resource_path('views/vendor/backpack/crud/buttons'),
+            __DIR__ . '/../../views/crud/fields' => resource_path('views/vendor/backpack/crud/fields'),
+        ];
+
+        $crud_assets = [
+            // Baseline Stuff
+            __DIR__ . '/../../public/js' => public_path('bl-backpack/js'),
+            __DIR__ . '/../../views/js' => resource_path('views/baseline/js'),
+            __DIR__ . '/../../views/layout' => resource_path('views/baseline/layout'),
+        ];
+
+        $crud_config = [
+            __DIR__ . '/../../config' => config_path('/'),
+            __DIR__ . '/../../routes/backpack' => base_path('/routes/backpack'),
+        ];
+
+        $code = [
+            __DIR__ . '/../../app/Models' => base_path('app/Models'),
+        ];
+
+        $tenant_migrations = [
+            __DIR__ . '/../../migrations' => base_path('database/migrations'),
+        ];
+
+        $this->publishes($crud_views, 'views');
+        $this->publishes($code, 'code');
+        $this->publishes($crud_assets, 'public');
+        $this->publishes($crud_config, 'config');
+    }
+
 }

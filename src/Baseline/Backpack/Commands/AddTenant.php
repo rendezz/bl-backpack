@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Console\Commands;
+namespace Baseline\Backpack\Commands;
 
 use App\Models\Tenant;
 use Illuminate\Console\Command;

@@ -14,7 +14,7 @@
         }
     ],
     "require": {
-        "laravel/framework": ">=7.0",
+        "laravel/framework": ">=8.0",
         "backpack/crud": ">=4.1"
     },
     "autoload": {
