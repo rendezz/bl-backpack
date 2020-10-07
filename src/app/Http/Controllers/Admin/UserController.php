@@ -40,6 +40,26 @@ class UserController extends CrudController
         'model' => 'App\Models\User',
         'entity_name_strings' => ['user', 'users'],
         'basename' => 'user',
+        'menu' => [
+            'group' => [
+                'label' => 'Users',
+                'icon' => 'la la-lg la-users-cog'
+            ],
+            'section' => 'tenant',
+            'priority' => '10',
+            'menuitems' => [
+                [
+                    'operation' => 'list',
+                    'label' => 'List Users',
+                    'icon' => 'la la-list'
+                ],
+                [
+                    'operation' => 'create',
+                    'label' => 'Add User',
+                    'icon' => 'la la-plus'
+                ]
+            ],
+        ]
     ];
 
     public function setup()

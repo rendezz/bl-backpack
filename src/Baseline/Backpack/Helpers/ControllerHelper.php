@@ -19,6 +19,7 @@ class ControllerHelper
 
     private static $controllerConfigs;
     private static $controllerConfigsByClass;
+    private static $menu;
 
     /** This method builds the rootmap from the admin controllers
      *
@@ -83,6 +84,34 @@ class ControllerHelper
                 Route::crud($basename, $config['controller']['class_name']);
             }
         }
+    }
+
+    public static function getMenuConfig() {
+        if(!self::$menu) {
+            $menu = collect([
+                'orphans' => [],
+                'sections' => config('bl-backpack.menu.sections'),
+            ])->recursive();
+            $menu->get('sections')->each(function($section) { $section->put('menuitems',collect([])); });
+            $menu->get('orphans')->put('menuitems',collect([]));
+
+            foreach (self::getControllerConfigs() as $basename => $config) {
+                if($model_menu = $config['menu'] ?? null) {
+                    if($model_menu['section'] ?? null) {
+                        if ($section = $menu['sections']->where('name', $model_menu['section'])->first()) {
+                            $section->get('menuitems')->push($config);
+                        }
+                    } else {
+                        $menu->get('orphans')->get('menuitems')->push($config);
+                    }
+                }
+            }
+            // sort them by priority
+            $menu->get('sections')->each(function($section) { $section->put('menuitems',$section->get('menuitems')->sortBy('menu.priority')); });
+            $menu->get('orphans')->put('menuitems',$menu->get('orphans')->get('menuitems')->sortBy('menu.priority'));
+            self::$menu = $menu->toArray();
+        }
+        return self::$menu;
     }
 
     public static function getControllerConfigByBasename($basename)

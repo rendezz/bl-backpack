@@ -55,6 +55,27 @@ class {{ $model }}Controller extends CrudController
         'entity_name_strings' => ['{{ $name_singular }}', '{{ $name_plural }}'],
         'basename' => '{{ $basename }}',
         @if($parent ?? false)'parent' => '{{ $parent }}', // optional
+@else
+        'menu' => [
+            'group' => [
+                'label' => '{{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
+                'icon' => 'la la-lg la-cog'
+            ],
+            'section' => 'main',
+            'priority' => '5',
+            'menuitems' => [
+                [
+                    'operation' => 'list',
+                    'label' => 'List {{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
+                    'icon' => 'la la-list'
+                ],
+                [
+                    'operation' => 'create',
+                    'label' => 'Add {{ \Illuminate\Support\Str::ucfirst($name_singular) }}',
+                    'icon' => 'la la-plus'
+                ]
+            ],
+        ],
 @endif
         @if($baseroute ?? false)'baseroute' => 'global', // only for global baseroutes
 @endif

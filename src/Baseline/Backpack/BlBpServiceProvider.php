@@ -43,6 +43,16 @@ class BlBpServiceProvider extends ServiceProvider
             return new BaselineCrudPanel();
         });
 
+        // lets add this recursive method to collections
+        \Illuminate\Support\Collection::macro('recursive', function () {
+            return $this->map(function ($value) {
+                if (is_array($value) || is_object($value)) {
+                    return collect($value)->recursive();
+                }
+
+                return $value;
+            });
+        });
     }
 
     /**
@@ -64,6 +74,7 @@ class BlBpServiceProvider extends ServiceProvider
         $crud_views = [
             // Crud Stuff
             __DIR__ . '/../../views/base/layouts' => resource_path('views/vendor/backpack/base/layouts'),
+            __DIR__ . '/../../views/base/inc' => resource_path('views/vendor/backpack/base/inc'),
             __DIR__ . '/../../views/crud/columns' => resource_path('views/vendor/backpack/crud/columns'),
             __DIR__ . '/../../views/crud/buttons' => resource_path('views/vendor/backpack/crud/buttons'),
             __DIR__ . '/../../views/crud/fields' => resource_path('views/vendor/backpack/crud/fields'),

@@ -44,6 +44,15 @@ class RouteHelper
         return $route;
     }
 
+    static function getRouteFromOperation($base_route, $operation) {
+        $result = $base_route;
+        switch ($operation) {
+            case 'create': $result = $base_route.'/create'; break;
+            case 'update': $result = $base_route.'/update'; break;
+        }
+        return $result;
+    }
+
     static function getParsedControllerRoute($basename, $additional_components = null) {
         return self::parseRoute(ControllerHelper::getControllerConfigByBasename($basename)['full_route'].($additional_components ? "/".$additional_components : ""));
     }
