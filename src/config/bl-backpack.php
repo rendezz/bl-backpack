@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'google_api_key' => env('GOOGLE_API_KEY'),
     // schema folders
     'schema_folders' => [
         'default' => 'app/Schema/Admin',

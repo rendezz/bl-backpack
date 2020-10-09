@@ -82,6 +82,7 @@ class BlBpServiceProvider extends ServiceProvider
 
         $crud_assets = [
             // Baseline Stuff
+            __DIR__ . '/../../public/css' => public_path('bl-backpack/css'),
             __DIR__ . '/../../public/js' => public_path('bl-backpack/js'),
             __DIR__ . '/../../views/js' => resource_path('views/baseline/js'),
             __DIR__ . '/../../views/layout' => resource_path('views/baseline/layout'),
