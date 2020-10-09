@@ -3,6 +3,7 @@
 namespace Baseline\Backpack\Commands;
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Console\Command;
 
@@ -39,24 +40,17 @@ class SetupTenantInDatabase extends Command
      */
     public function handle()
     {
-        if(!Schema::hasTable(config('tenant.relation'))) {
-            Schema::create(config('tenant.relation'), function (Blueprint $table) {
-                $table->bigIncrements('id');
-                $table->string('name');
-                $table->string('basename')->unique();
-                $table->boolean('enabled')->default(true);
-                $table->timestamps();
-            });
+        $src = __DIR__ . "/../../../migrations";
+        $target = base_path('/database/migrations');
+        foreach ([
+                     "2020_08_26_000000_create_tenant_table.php",
+                     "2020_08_26_000001_add_tenant_fields_to_user.php",
+                     "2020_08_26_085530_add_enabled_to_user.php"
+                 ] as $file) {
+            copy($src . "/" . $file, $target . '/' . $file);
         }
-
-        Schema::table('users', function (Blueprint $table) {
-            if(!Schema::hasColumn('users',config('tenant.foreign_key'))) {
-                $table->bigInteger(config('tenant.foreign_key'))->after('id');
-            }
-            if(!Schema::hasColumn('users','enabled')) {
-                $table->boolean('enabled')->default(true);
-            }
-        });
-
+        print("Created migrations, running migrate\n");
+        // now run artisan
+        Artisan::call("migrate",['--force' => true]);
     }
 }
