@@ -5,6 +5,7 @@ namespace Baseline\Backpack;
 
 
 use Baseline\Backpack\Crud\BaselineCrudPanel;
+use Baseline\Backpack\Helpers\ValidationHelper;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
@@ -23,6 +24,7 @@ class BlBpServiceProvider extends ServiceProvider
         \Baseline\Backpack\Commands\CreateController::class,
         \Baseline\Backpack\Commands\CreateModel::class,
         \Baseline\Backpack\Commands\CreateRequest::class,
+        \Baseline\Backpack\Commands\CreateMvc::class,
     ];
 
     protected $tenant_middleware = [
@@ -53,6 +55,8 @@ class BlBpServiceProvider extends ServiceProvider
                 return $value;
             });
         });
+
+        $this->addValidators();
     }
 
     /**
@@ -69,6 +73,15 @@ class BlBpServiceProvider extends ServiceProvider
         }
     }
 
+    private function addValidators()
+    {
+        ValidationHelper::addValidator('valid_basename');
+        ValidationHelper::addValidator('valid_long');
+        ValidationHelper::addValidator('valid_lat');
+        ValidationHelper::addValidator('value_if');
+        ValidationHelper::addValidator('in_tenant');
+    }
+
     private function publish()
     {
         $crud_views = [
@@ -78,6 +91,10 @@ class BlBpServiceProvider extends ServiceProvider
             __DIR__ . '/../../views/crud/columns' => resource_path('views/vendor/backpack/crud/columns'),
             __DIR__ . '/../../views/crud/buttons' => resource_path('views/vendor/backpack/crud/buttons'),
             __DIR__ . '/../../views/crud/fields' => resource_path('views/vendor/backpack/crud/fields'),
+        ];
+
+        $crud_lang = [
+            __DIR__ . '/../../lang' => resource_path('lang'),
         ];
 
         $crud_assets = [
@@ -100,6 +117,7 @@ class BlBpServiceProvider extends ServiceProvider
         $this->publishes($crud_views, 'views');
         $this->publishes($crud_assets, 'public');
         $this->publishes($crud_config, 'config');
+        $this->publishes($crud_config, 'lang');
     }
 
 }

@@ -4,6 +4,7 @@ namespace Baseline\Backpack\Commands;
 
 use App\Models\Tenant;
 use App\Models\User;
+use Baseline\Backpack\Build\CreateTool;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +18,7 @@ class CreateRequest extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_request {model}';
+    protected $signature = 'bl-backpack:create_request {model} {ancestors_comma_delimited} {fields_comma_delimited}';
 
     /**
      * The console command description.
@@ -44,18 +45,10 @@ class CreateRequest extends Command
     public function handle()
     {
         $model = $this->argument("model");
+        $fields = $this->argument("fields_comma_delimited") ? explode(",",$this->argument("fields_comma_delimited")) : [];
+        $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
 
-        $filename = $model."Request.php";
-
-        View::addLocation(__DIR__.'/../../../../Templates/views');
-        View::addNamespace('bl-backpack',__DIR__.'/../../../../Templates/views');
-        $php = view('bl-backpack::request',[
-            'model' => $model,
-            'tenant' => config('tenant')
-        ]);
-
-        $path = base_path('app/Http/Requests/Admin/'.$filename);
-        file_put_contents($path,$php);
+        $filename = CreateTool::createRequest($model,$fields,$ancestors);
         print("Created request ".$filename."\n");
     }
 }

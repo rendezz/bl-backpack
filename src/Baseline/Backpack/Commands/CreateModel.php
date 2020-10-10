@@ -4,6 +4,7 @@ namespace Baseline\Backpack\Commands;
 
 use App\Models\Tenant;
 use App\Models\User;
+use Baseline\Backpack\Build\CreateTool;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +18,7 @@ class CreateModel extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_model {model} {table} {field_list_comma_seperated}';
+    protected $signature = 'bl-backpack:create_model {table} {model} {ancestors_comma_delimited} {fields_comma_delimited}';
 
     /**
      * The console command description.
@@ -45,21 +46,10 @@ class CreateModel extends Command
     {
         $model = $this->argument("model");
         $table = strtolower($this->argument("table"));
-        $fields = explode(",",$this->argument("field_list_comma_seperated"));
+        $fields = $this->argument("fields_comma_delimited") ? explode(",",$this->argument("fields_comma_delimited")) : [];
+        $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
 
-        $filename = $model.".php";
-
-        View::addLocation(__DIR__.'/../../../../Templates/views');
-        View::addNamespace('bl-backpack',__DIR__.'/../../../../Templates/views');
-        $php = view('bl-backpack::model',[
-            'model' => $model,
-            'table' => $table,
-            'fields' => $fields,
-            'tenant' => config('tenant')
-        ]);
-
-        $path = base_path('app/Models/'.$filename);
-        file_put_contents($path,$php);
+        $filename = CreateTool::createModel($table,$model,$fields,$ancestors);
         print("Created model ".$filename."\n");
     }
 }

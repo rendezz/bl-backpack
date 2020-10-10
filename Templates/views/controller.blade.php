@@ -54,7 +54,7 @@ class {{ $model }}Controller extends CrudController
         'model' => 'App\Models\{{ $model }}',
         'entity_name_strings' => ['{{ $name_singular }}', '{{ $name_plural }}'],
         'basename' => '{{ $basename }}',
-        @if($parent ?? false)'parent' => '{{ $parent }}', // optional
+        @if($route_parent ?? false)'parent' => '{{ $route_parent }}', // optional
 @else
         'menu' => [
             'group' => [
@@ -77,7 +77,7 @@ class {{ $model }}Controller extends CrudController
             ],
         ],
 @endif
-        @if($baseroute ?? false)'baseroute' => 'global', // only for global baseroutes
+        @if($baseroute ?? false)'baseroute' => '{{ $baseroute }}', // only for global baseroutes
 @endif
     ];
 
@@ -92,17 +92,16 @@ class {{ $model }}Controller extends CrudController
     protected function setupListOperation()
     {
         // Columns
+@foreach($fields ?? [] as $field)
+        $this->crud->column('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}');
+@if($field == 'enabled')
+        $this->crud->column('{{ $field }}')->type('active_checkbox');
+@endif
+@endforeach
         //$this->crud->addColumn(['name' => 'field_name', 'label' => 'Nice Label', 'type' => 'text']);
         //$this->crud->addColumn(['name' => 'enabled', 'label' => 'Enabled', 'type' => 'active_checkbox']);
         // Filters
-        /*
-        FilterHelper::addEnabledFilter($this->crud,"Enabled","enabled");
-        $this->crud->addFilter(['type' => 'simple', 'name' => 'enabled_clients', 'label' => 'Enabled Clients'],
-            false,
-            function () {
-                $this->crud->addClause('where', 'enabled', 1);
-            });
-        */
+        // FilterHelper::addEnabledFilter($this->crud,"Enabled","enabled");
         // Add line buttons
 
         // set default order
@@ -121,7 +120,7 @@ class {{ $model }}Controller extends CrudController
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Fields for create only
-        $this->crud->addField(['name' => 'field_name', 'label' => 'Nice Label', 'type' => 'text', 'hint' => 'Instruction Text']);
+        //$this->crud->field('field_name')->label('Nice Label')->type('text')->hint('Instruction Text');
         // Setup dependency fields (optional)
         //$this->setDependencyFields($this->getDependencyFields());
         // Set the save action (optional)
@@ -153,7 +152,7 @@ class {{ $model }}Controller extends CrudController
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Update specific fields
-        $this->crud->addField(['name' => 'field_name', 'label' => 'Nice Label', 'type' => 'text', 'hint' => 'Instruction Text']);
+        //$this->crud->field('field_name')->label('Nice Label')->type('text')->hint('Instruction Text');
         // Setup dependency fields (optional)
         //$this->setDependencyFields($this->getDependencyFields());
         // Set the save action (optional)
@@ -181,8 +180,26 @@ class {{ $model }}Controller extends CrudController
      */
     private function setupCommonFields()
     {
-        //$this->crud->addField(['name' => 'name', 'label' => 'Client Name', 'hint' => 'The name of the client or business name']);
-        //$this->crud->addField(['name' => 'enabled', 'label' => 'Enabled', 'hint' => 'Is this enabled?', 'default' => 1]);
+@foreach($fields ?? [] as $field)
+@if($field == 'enabled')
+        $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
+            ->type('checkbox')->default(true);
+@elseif($field == 'email')
+        $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
+            ->type('email');
+@elseif($field == 'password')
+    $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
+        ->type('password');
+@elseif($field == 'address')
+       $this->crud->field('location')->type("google_map");
+       $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
+            ->type('textarea');
+@else
+        $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}');
+@endif
+@endforeach
+        //$this->crud->field('name')->label('Client Name')->hint('The name of the client or business name');
+        //$this->crud->field('enabled')->label('Enabled')->hint('Is this enabled?')->default(true);
     }
 
     // If you have dependency fields, you can define them here and link them into create and update

@@ -8,6 +8,9 @@ return [
         // add additional prefixes here
         //'api.enduser' => 'app/Schema/EndUser',
     ],
+    'validation' => [
+        'numbers_supported' => ['ZA', 'US', 'GB'],
+    ],
     'menu' => [
         'sections' => [
             [

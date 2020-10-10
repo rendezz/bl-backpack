@@ -2,8 +2,7 @@
 
 namespace Baseline\Backpack\Commands;
 
-use App\Models\Tenant;
-use App\Models\User;
+use Baseline\Backpack\Build\CreateTool;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +16,7 @@ class CreateMigration extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_migration {table}';
+    protected $signature = 'bl-backpack:create_migration {table} {ancestors_comma_delimited} {fields_comma_delimited}';
 
     /**
      * The console command description.
@@ -44,17 +43,9 @@ class CreateMigration extends Command
     public function handle()
     {
         $table = $this->argument("table");
-        $date = Carbon::now()->format("Y_m_d");
-        $filename = $date."_000000_create_".$table."_table.php";
-        View::addLocation(__DIR__.'/../../../../Templates/views');
-        View::addNamespace('bl-backpack',__DIR__.'/../../../../Templates/views');
-        $php = view('bl-backpack::migration',[
-            'class' => 'Create'.implode('',array_map(function($a) { return Str::ucfirst($a); }, explode('_',$table))).'Table',
-            'table' => $table,
-            'tenant' => config('tenant')
-        ]);
-        $path = base_path('database/migrations/'.$filename);
-        file_put_contents($path,$php);
+        $fields = $this->argument("fields_comma_delimited") ? explode(",",$this->argument("fields_comma_delimited")) : [];
+        $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
+        $filename = CreateTool::createMigration($table,$fields,$ancestors);
         print("Created migration ".$filename."\n");
 
     }

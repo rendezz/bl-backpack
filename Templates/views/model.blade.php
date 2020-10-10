@@ -19,10 +19,24 @@ class {{ $model }} extends Model
     protected $primaryKey = 'id';
     public $timestamps = true;
     protected $hidden = [ "id" ];
+@if($fields ?? null)
+    // uncomment this to review the attribute which should be used to "name" the record in a human readable way
+    //protected $indicatorAttribute = '{{ $fields[0] }}';
+@endif
+    protected $encryptable = [
+@foreach($fields ?? [] as $field)
+@if($field == 'password')
+        '{{ $field }}',
+@endif
+@endforeach
+    ];
     protected $fillable = [
-    @foreach($fields ?? [] as $field)
+@foreach($fields ?? [] as $field)
         "{{ $field }}",
-        @endforeach
+@endforeach
+@foreach($ancestors ?? [] as $ancestor)
+        "{{ $ancestor }}_id",
+@endforeach
     ];
 
     protected $noupdate = [ '{{ $tenant['foreign_key'] }}' ];
@@ -31,4 +45,10 @@ class {{ $model }} extends Model
     {
         parent::boot();
     }
+
+@foreach($ancestors ?? [] as $ancestor)
+    public function {{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToCamelCase($ancestor) }}() {
+        return $this->belongsTo('App\Models\{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToCamelCase($ancestor,true) }}');
+    }
+@endforeach
 }

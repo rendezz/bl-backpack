@@ -34,4 +34,24 @@ class MiscHelper
         return $total;
     }
 
+    public static function camelCaseToUnderscores($string) {
+        return $output = strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $string));
+    }
+
+    public static function underscoresToCamelCase($string, $first_capital = false) {
+        $output = preg_replace_callback('/_(.)/',function ($matches) { return strtoupper($matches[1]); },$string);
+        if($first_capital) {
+            $output = ucfirst($output);
+        }
+        return $output;
+    }
+
+    public static function underscoresToSpaceUcfirst($string, $first_capital = false) {
+        $output = preg_replace_callback('/_(.)/',function ($matches) { return " ".strtoupper($matches[1]); },$string);
+        if($first_capital) {
+            $output = ucfirst($output);
+        }
+        return $output;
+    }
+
 }

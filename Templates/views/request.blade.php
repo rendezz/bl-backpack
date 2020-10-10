@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use Baseline\Backpack\Helpers\RouteHelper;
+use Illuminate\Support\Str;
 
 class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
 {
@@ -24,8 +25,17 @@ class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
     }
 
     public function addCommonRules(&$rules) {
-        //$rules['name'] = 'required|max:255';
-        //$rules['enabled'] = 'required|boolean';
+@foreach($fields ?? [] as $field)
+@if($field == 'enabled')
+        $rules['{{ $field }}'] = 'required|boolean';
+@elseif(Str::contains(strtolower($field),'phone'))
+        $rules['{{ $field }}'] = 'required|phone:AUTO,'.implode(',',config('bl-backpack.validation.numbers_supported',[])).'|max:255';
+@elseif(Str::contains(strtolower($field),'mail'))
+        $rules['{{ $field }}'] = 'required|email:rfc,dns';
+@else
+        $rules['{{ $field }}'] = 'required|max:255';
+@endif
+@endforeach
     }
 
     public function addCreateRules(&$rules) {
@@ -39,7 +49,11 @@ class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
     public function messages()
     {
         return [
-
+@foreach($fields ?? [] as $field)
+    @if(Str::contains(strtolower($field),'phone'))
+        '{{ $field }}.phone' => 'Please enter a valid phone number',
+    @endif
+@endforeach
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace Baseline\Backpack\Commands;
 
 use App\Models\Tenant;
 use App\Models\User;
+use Baseline\Backpack\Build\CreateTool;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +18,7 @@ class CreateController extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_controller {model} {basename} {name_singular} {name_plural} {operation_list_comma_seperated} {parent} {baseroute}';
+    protected $signature = 'bl-backpack:create_controller {model} {basename} {name_singular} {name_plural} {operations_comma_delimited} {ancestors_comma_delimited} {fields_comma_delimited} {route_parent} {baseroute?}';
 
     /**
      * The console command description.
@@ -47,27 +48,23 @@ class CreateController extends Command
         $basename = strtolower($this->argument("basename"));
         $name_singular = strtolower($this->argument("name_singular"));
         $name_plural = strtolower($this->argument("name_plural"));
-        $operations = explode(",",$this->argument("operation_list_comma_seperated"));
-        $parent = strtolower($this->argument("parent"));
+        $operations = $this->argument("operations_comma_delimited") ? explode(",",$this->argument("operations_comma_delimited")) : [];
+        $fields = $this->argument("fields_comma_delimited") ? explode(",",$this->argument("fields_comma_delimited")) : [];
+        $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
+        $route_parent = strtolower($this->argument("route_parent"));
         $baseroute = strtolower($this->argument("baseroute"));
 
-        $filename = $model."Controller.php";
+        $filename = CreateTool::createController(
+            $model,
+            $basename,
+            $name_singular,
+            $name_plural,
+            $operations,
+            $fields,
+            $ancestors,
+            $route_parent,
+            $baseroute);
 
-        View::addLocation(__DIR__.'/../../../../Templates/views');
-        View::addNamespace('bl-backpack',__DIR__.'/../../../../Templates/views');
-        $php = view('bl-backpack::controller',[
-            'model' => $model,
-            'basename' => $basename,
-            'name_singular' => $name_singular,
-            'name_plural' => $name_plural,
-            'operations' => $operations,
-            'parent' => $parent,
-            'baseroute' => $baseroute,
-            'tenant' => config('tenant')
-        ]);
-
-        $path = base_path('app/Http/Controllers/Admin/'.$filename);
-        file_put_contents($path,$php);
         print("Created controller ".$filename."\n");
         print("NB!!!! run composer dump-autoload\n");
 

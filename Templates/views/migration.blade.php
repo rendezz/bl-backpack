@@ -17,7 +17,16 @@ class {{ $class }} extends Migration
             $table->id();
             $table->timestamps();
             $table->bigInteger('{{ $tenant['foreign_key'] }}');
-            $table->boolean('enabled')->default(true);
+@foreach($ancestors ?? [] as $ancestor)
+            $table->bigInteger('{{ $ancestor }}_id');
+@endforeach
+@foreach($fields ?? [] as $field)
+@if($field == 'enabled')
+            $table->boolean('{{ $field }}')->default(true);
+@else
+            $table->string('{{ $field }}')->nullable();
+@endif
+@endforeach
         });
 
     }

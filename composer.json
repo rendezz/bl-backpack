@@ -15,7 +15,8 @@
     ],
     "require": {
         "laravel/framework": ">=8.0",
-        "backpack/crud": ">=4.1"
+        "backpack/crud": ">=4.1",
+        "propaganistas/laravel-phone": "^4.2"
     },
     "autoload": {
         "psr-4": {
