@@ -24,7 +24,7 @@ class ControllerHelper
     /** This method builds the rootmap from the admin controllers
      *
      */
-    private static function getControllerConfigs()
+    public static function getControllerConfigs()
     {
         if (self::$controllerConfigs != null) {
             return self::$controllerConfigs;

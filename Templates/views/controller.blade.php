@@ -54,6 +54,7 @@ class {{ $model }}Controller extends CrudController
         'model' => 'App\Models\{{ $model }}',
         'entity_name_strings' => ['{{ $name_singular }}', '{{ $name_plural }}'],
         'basename' => '{{ $basename }}',
+        'icon' => 'la-cog',
         @if($route_parent ?? false)'parent' => '{{ $route_parent }}', // optional
 @else
         'menu' => [

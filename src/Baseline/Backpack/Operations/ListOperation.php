@@ -75,6 +75,8 @@ trait ListOperation
         $this->limitSearchAndEntries($this);
         // Lets get our count before backpack applies the searches and filters
         $totalRows = $this->crud->count();
+        // Adding the children buttons
+        $this->crud->addButtonFromView('line', 'children', 'children', 'beginning');
         // Call backpacks function()
         $value = $this->backpackSearch();
         // Backpack does the 'total' count without any core where clause, meaning it returns the count of every record in the table
