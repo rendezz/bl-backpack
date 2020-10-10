@@ -60,7 +60,6 @@ class {{ $model }}Controller extends CrudController
         'menu' => [
             'group' => [
                 'label' => '{{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
-                'icon' => 'la la-lg la-cog'
             ],
             'section' => 'main',
             'priority' => '5',
@@ -94,9 +93,11 @@ class {{ $model }}Controller extends CrudController
     {
         // Columns
 @foreach($fields ?? [] as $field)
-        $this->crud->column('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}');
 @if($field == 'enabled')
-        $this->crud->column('{{ $field }}')->type('active_checkbox');
+        $this->crud->column('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
+            ->type('active_checkbox');
+@else
+        $this->crud->column('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}');
 @endif
 @endforeach
         //$this->crud->addColumn(['name' => 'field_name', 'label' => 'Nice Label', 'type' => 'text']);
