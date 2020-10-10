@@ -74,7 +74,13 @@ trait CrudSecurity
 
         // Checks whether current partner has access to the chain of objects
         // one at a time
-        $parameters = Route::current()->parameters();
+        $known_basenames = collect(ControllerHelper::getControllerConfigs())->pluck('basename')->toArray();
+        $parameters = [];
+        foreach(Route::current()->parameters() as $key => $value) {
+            if(in_array($key,$known_basenames)) {
+                $parameters[$key] = $value;
+            }
+        }
         Log::debug("Checking ".$user->email." permissions on ".request()->path().", ". count($parameters) . " parameters . ".json_encode($parameters));
         try {
             // If there are parameters to check
