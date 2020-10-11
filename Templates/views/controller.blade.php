@@ -194,8 +194,8 @@ class {{ $model }}Controller extends CrudController
         ->type('password');
 @elseif($field == 'address')
        $this->crud->field('location')->type("google_map")
-           ->map(['longitude' => 28.047305, 'latitude' => -26.204103])
-           ->target(['longitude' => 'longitude', 'latitude' => 'latitude', 'address' => 'address']);
+            ->map(['longitude' => 0, 'latitude' => 0, 'zoom' => 14])
+            ->target(['longitude' => 'longitude', 'latitude' => 'latitude', 'address' => 'address']);
        $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
             ->type('textarea');
 @else

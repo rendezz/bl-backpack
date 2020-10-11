@@ -12,7 +12,9 @@
                 $('#pac-input'),
                 $('input[name={{ $field['target']['latitude'] ?? 'latitude' }}]'),
                 $('input[name={{ $field['target']['longitude'] ?? 'longitude' }}]'),
-                $('textarea[name={{ $field['target']['address'] ?? 'address' }}]'));
+                $(':input[name={{ $field['target']['address'] ?? 'address' }}]'),
+                {{ $field['map']['zoom'] ?? 14 }}
+            );
             $(document).on('keyup keypress', 'form input[type="text"]', function(e) {
                 if(e.which == 13) {
                     e.preventDefault();

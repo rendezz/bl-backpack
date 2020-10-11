@@ -1,4 +1,4 @@
-function init_map(initialLatitude, initialLongitude, mapDiv, searchBox, latitudeBox, longitudeBox, addressBox) {
+function init_map(initialLatitude, initialLongitude, mapDiv, searchBox, latitudeBox, longitudeBox, addressBox, zoom = 14) {
 
     var latlng;
     if(longitudeBox.val() > 0 && (latitudeBox.val() > 0 || latitudeBox.val() < 0)) {
@@ -8,7 +8,7 @@ function init_map(initialLatitude, initialLongitude, mapDiv, searchBox, latitude
     }
     // Map setup options
     var mapOptions = {
-        zoom: 14,
+        zoom: zoom,
         center: latlng,
         mapTypeId: google.maps.MapTypeId.ROADMAP
     }
