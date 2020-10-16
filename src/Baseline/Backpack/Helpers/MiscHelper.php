@@ -20,6 +20,47 @@ class MiscHelper
         return request()->header('X-Forwarded-For', request()->ip());
     }
 
+    public static $numbersSupported = ['ZA', 'US', 'GB'];
+    public static function formatNumber($number, $countries = 'default')
+    {
+        if ($countries == 'default') {
+            $countries = self::$numbersSupported;
+        }
+        $util = PhoneNumberUtil::getInstance();
+        $done = null;
+
+        try {
+            $parsed = $util->parse($number);
+            if($util->isValidNumber($parsed)) {
+                $done = $util->format($parsed, PhoneNumberFormat::INTERNATIONAL);
+            } else {
+                //Log::debug("Could not autodetect number $number");
+            }
+        } catch (\Exception $e) {
+            //Log::debug("Could not autodetect number $number : " . $e->getMessage());
+        }
+
+        if (!$done) {
+            //Log::debug("Will try parse for " . implode(",", $countries));
+            foreach ($countries as $country) {
+                try {
+                    $parsed = $util->parse($number, $country);
+                    if($util->isValidNumber($parsed)) {
+                        $done = $util->format($util->parse($number, $country), PhoneNumberFormat::INTERNATIONAL);
+                        //Log::debug("Parsed number to $done for $country");
+                        break;
+                    } else {
+                        //Log::debug("Could not parse number $number for $country");
+                    }
+                } catch (\Exception $e) {
+                    //Log::debug("Failed to format $number for $country : " . $e->getMessage());
+                }
+            }
+        }
+
+        return $done ?? $number;
+    }
+
     public static function convertUptimeToSecs($uptime)
     {
         $parts = [];

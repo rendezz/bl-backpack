@@ -81,12 +81,12 @@ trait CrudSecurity
                 $parameters[$key] = $value;
             }
         }
-        Log::debug("Checking ".$user->email." permissions on ".request()->path().", ". count($parameters) . " parameters . ".json_encode($parameters));
+        //Log::debug("Checking ".$user->email." permissions on ".request()->path().", ". count($parameters) . " parameters . ".json_encode($parameters));
         try {
             // If there are parameters to check
             if (count($parameters) > 0) {
                 foreach ($parameters as $parameter => $value) {
-                    Log::debug("Checking user " . $user->email . ", tenant " . TenantHelper::currentTenantId() . " has access to $parameter -> " . $value);
+                    //Log::debug("Checking user " . $user->email . ", tenant " . TenantHelper::currentTenantId() . " has access to $parameter -> " . $value);
                     // Get the model of the parameter
                     $modelType = ControllerHelper::getControllerConfigByBasename($parameter)['model'];
                     //Log::debug("Trying to access $modelType");

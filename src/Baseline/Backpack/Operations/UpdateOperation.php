@@ -79,6 +79,8 @@ trait UpdateOperation
             LogHelper::hack("Hack attempt, trying to edit an id [".request()->input('id')."] that differs from the route's id [".$this->getId()."]");
             abort(403);
         }
+        // process transforms
+        $this->processTransforms();
         // Encrypt the encrypted fields
         $this->prepareEncryptedFieldsForDB();
         // Add in the default fields

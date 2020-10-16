@@ -81,6 +81,8 @@ trait CreateOperation
             // Add all of our parent parameters to our update to ensure that they are correctly set
             $this->mergeParents();
         }
+        // process transforms
+        $this->processTransforms();
         // Encrypt the encrypted fields
         $this->prepareEncryptedFieldsForDB();
         // Add in the default fields

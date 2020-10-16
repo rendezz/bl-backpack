@@ -24,6 +24,7 @@ trait BaselineCoreController
     public $preset_fields = [];
     public $default_fields = [];
     public $subheading;
+    public $transforms = [];
 
     /**
      * This method will build the crud, set entities and every other type of config for this controller
@@ -121,13 +122,13 @@ trait BaselineCoreController
         if ($this->global_access && TenantHelper::amISuperTenant()) {
             Log::info("Skipping overriding tenant allocation for route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
         } else {
-            Log::debug("Merging in tenant foreign key " . config('tenant.foreign_key') . " -> " . session(config('tenant.foreign_key')));
+            //Log::debug("Merging in tenant foreign key " . config('tenant.foreign_key') . " -> " . session(config('tenant.foreign_key')));
             $merge = [config('tenant.foreign_key') => session(config('tenant.foreign_key'))];
         }
         // Adds all the parameters from the route
         foreach ($parameters as $parameter => $value) {
             if ($parameter != $this->basename) {
-                Log::debug("Merging $parameter => $value");
+                //Log::debug("Merging $parameter => $value");
                 $merge[$parameter . "_id"] = $value;
             }
         }
@@ -333,6 +334,18 @@ trait BaselineCoreController
         }
         if ($confirmed_password_fields) {
             $this->crud->scriptlets[] = view('baseline.js.confirmed_password_check', ['fields' => $confirmed_password_fields]);
+        }
+    }
+
+    protected function addTransform($field,$callback) {
+        $this->transforms[$field][] = $callback;
+    }
+
+    protected function processTransforms() {
+        foreach($this->transforms as $field => $callbacks) {
+            foreach($callbacks as $callback) {
+                request()->merge([$field => $callback(request()->input($field))]);
+            }
         }
     }
 
