@@ -18,6 +18,8 @@ trait DeleteOperation
 {
     use CrudSecurity;
 
+    protected $veto_relationships = [];
+
     use \Backpack\CRUD\app\Http\Controllers\Operations\DeleteOperation {
         destroy as backpackDestroy;
     }
@@ -45,10 +47,37 @@ trait DeleteOperation
         $this->checkAccessOrFail();
         // Remember, the $id passed in here is wrong for nested routes, so we replace it
         $id = $this->crud->getCurrentEntryId();
+        // we need to make sure there are no veto relationships, i.e. relationships which can stop a delete
+        if($this->vetodByRelationship($id)) {
+            Log::error("Some relationships veto'd the deletion of this element $id of ".$this->basename);
+            return 0;
+        }
         // we don't need to further check to match $id, because there is only one from the route
         // Run the backpack update
         $result = $this->backpackDestroy($id);
         return $result;
+    }
+
+    protected function addRelationshipVeto($relationshipName) {
+        $model = $this->crud->model;
+        if(method_exists($model,$relationshipName)) {
+            $this->veto_relationships[] = $relationshipName;
+        } else {
+            Log::error("Relationship $relationshipName does not exist on $this->basename, cannot add a veto");
+            throw new \Exception("Relationship $relationshipName does not exist on $this->basename, cannot add a veto");
+        }
+    }
+
+    private function vetodByRelationship($id) {
+        $model = $this->crud->model;
+        $entry = $model::findOrFail($id);
+        foreach($this->veto_relationships as $relationshipName) {
+            if($entry->$relationshipName()->count() > 0) {
+                Log::error("Vetoing deletion of $this->basename $id because '$relationshipName' relationships exist");
+                return true;
+            }
+        }
+        return false;
     }
 
 }
