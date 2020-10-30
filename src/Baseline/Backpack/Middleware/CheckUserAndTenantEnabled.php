@@ -49,7 +49,7 @@ class CheckUserAndTenantEnabled
             return $next($request);
         }
 
-        Log::error("User and/or Tenant is not valid : " .($user ? $user->email : "unknown"));
+        Log::error("User and/or Tenant is not valid [".TenantHelper::currentTenantId()."] : " .($user ? $user->email." [".($user->enabled ? "enabled" : "disabled")."]" : "unknown"));
         session(['tenant' => null, config('tenant.foreign_key') => null]);
         return redirect(route("backpack.auth.logout"));
     }
