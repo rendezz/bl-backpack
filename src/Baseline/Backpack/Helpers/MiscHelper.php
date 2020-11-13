@@ -20,6 +20,23 @@ class MiscHelper
         return request()->header('X-Forwarded-For', request()->ip());
     }
 
+    /**
+     * Checks null at each level and retrieves final value or null
+     *
+     * @param $array
+     * @param $keys
+     */
+    public static function getNestedArrayValuesSafely($array,$keys) {
+        if($keys && count($keys)) {
+            if(is_array($array) && isset($array[$keys[0]])) {
+                return self::getNestedArrayValuesSafely($array[$keys[0]],array_slice($keys,1));
+            } else {
+                return null;
+            }
+        }
+        return $array;
+    }
+
     public static $numbersSupported = ['ZA', 'US', 'GB'];
     public static function formatNumber($number, $countries = 'default')
     {

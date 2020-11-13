@@ -46,8 +46,6 @@ trait DashboardOperation
 
     public function setupDashboardOperation() {
         $this->checkAccessOrFail();
-        // Setup the nav menu
-        $this->setNavMenu();
         $this->crud->setHeading($this->crud->getCurrentEntry()->name);
         $this->crud->setSubHeading($this->subheading ?? 'Dashboard');
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();

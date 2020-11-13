@@ -123,4 +123,13 @@ class ControllerHelper
     {
         return self::$controllerConfigsByClass['\\'.get_class($obj)];
     }
+
+    public static function getParentIndexLabelFromControllerConfig($config)
+    {
+        if ($value = MiscHelper::getNestedArrayValuesSafely($config,['parent_index','label'])) {
+            return $value;
+        } else {
+            return implode(" ", array_map('ucfirst', explode(" ", $config['entity_name_strings'][1])));
+        }
+    }
 }

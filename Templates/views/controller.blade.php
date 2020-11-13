@@ -57,6 +57,12 @@ class {{ $model }}Controller extends CrudController
         'icon' => 'la-cog',
         @if($route_parent ?? false)'parent' => '{{ $route_parent }}', // optional
 @else
+        // The button menu items on parents
+        'parent_index' => [
+            'disabled' => false,
+            'label' => '{{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
+        ],
+        // The main menu
         'menu' => [
             'group' => [
                 'label' => '{{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
