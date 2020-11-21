@@ -12,7 +12,8 @@ class ApiResponse implements Jsonable
 
     public function toJson($options = 0)
     {
-        return json_encode($this->json);
+        $json = json_encode((object)array_filter($this->json));
+        return $json;
     }
 
 }
