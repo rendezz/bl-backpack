@@ -1,1 +1,5 @@
-<div id="modal_holder"></div>
+<div id="modal_holder">
+    @foreach($crud->modals as $modal)
+        {{ $modal }}
+    @endforeach
+</div>

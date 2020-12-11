@@ -23,6 +23,7 @@ class BaselineCrudPanel extends CrudPanel
     public $modules = [];
     public $scriptlets = [];
     public $modulelets = [];
+    public $modals = [];
     public $breadcrumbs = [];
     public $subtitle;
     public $title;
