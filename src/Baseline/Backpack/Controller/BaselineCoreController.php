@@ -15,6 +15,8 @@ use Baseline\Backpack\Helpers\TenantHelper;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
+use Intervention\Image\Facades\Image;
+
 
 trait BaselineCoreController
 {
@@ -357,6 +359,31 @@ trait BaselineCoreController
     private function fixFakeListsFromRepeatableField($new_field, $repeatable_field)
     {
         request()->merge([$new_field => json_decode(request()->input($repeatable_field), true)]);
+    }
+
+    public function convertBase64ImageToResponse($image_data, $width = null,$height = null)
+    {
+        $data = explode(',', $image_data);
+        $content = base64_decode($data[1]);
+        $meta = [];
+        if (preg_match('/data:(.*);base64/', $data[0], $meta)) {
+            $types = explode('/', $meta[1]);
+            $img = Image::make($image_data);
+            if($width && $height) {
+                $img->resize($width,$height);
+            } else if($width || $height) {
+                $img->resize($width,$height, function(Constraint $constraint) {
+                    $constraint->aspectRatio();
+                });
+            }
+            $response = $img->response()
+                //response(base64_decode($data[1]))
+                ->setStatusCode(200)
+                //->header('Content-Type', $meta[1])
+                ->header('Content-disposition', 'attachment; filename="avatar.' . $types[1] . '"');
+            return $response;
+        }
+        abort(404);
     }
 
 }
