@@ -42,6 +42,7 @@ $(document).ready(function() {
                 if(field.attr('type') == 'hidden') {
                     // checkboxes aren't named anymore, so we look for the hidden field, check if the checkbox follows it (linked), then work with that
                     checkbox_field = field.next();
+                    radios = field.parent().find('input[type=radio]');
                     if(checkbox_field.attr('type') == 'checkbox') {
                         field = checkbox_field;
                         field.click(function() {
@@ -68,6 +69,30 @@ $(document).ready(function() {
                             @endforeach
                         });
                         field.trigger("click");field.trigger("click");
+                    } else if(radios.length > 0) {
+                        radios.each(function() {
+                            $(this).on('change',function() {
+                                @php($default = null)
+                                @foreach($changes as $val => $actions)
+                                    @if($val == '*')
+                                        @php($default = $actions)
+                                    @else
+                                        if(field.val() == "{{ $val }}") {
+                                            @foreach($actions as $name => $action)
+                                                @include('baseline.js.field_change', ['action' => $action, 'name' => $name])
+                                            @endforeach
+                                            return;
+                                        }
+                                    @endif
+                                @endforeach
+                                @if($default)
+                                    @foreach($default as $name => $action)
+                                        @include('baseline.js.field_change', ['action' => $action, 'name' => $name])
+                                    @endforeach
+                                @endif
+                            });
+                        });
+                        radios.first().trigger('change');
                     }
                 } else {
                     // We just do the work (nothing will change, so no trigger necessary)

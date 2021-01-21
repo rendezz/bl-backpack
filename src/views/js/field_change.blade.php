@@ -28,8 +28,10 @@ target_field = $("[{!! \Illuminate\Support\Str::contains($name,'=') ? $name : "n
     target_field.parent().css('display','{{ $action['parent_visible'] ? '' : 'none' }}');
     @if($action['parent_visible'])
         //console.log("Triggering change to {{ $name }} because it has become visible");
-        target_field.trigger("change");
-        target_field.trigger("click");
+        @if(!($action['notrigger'] ?? null))
+            target_field.trigger("change");
+            target_field.trigger("click");
+        @endif
     @else
         //console.log("{{ $name }} has become invisible");
     @endif
