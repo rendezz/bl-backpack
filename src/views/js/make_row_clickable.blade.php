@@ -6,5 +6,6 @@ let row = $(this).find('tr').each(function() {
         $(cells[i]).on('click',function() {
             location.href = '{!! $pre_id_url ?? '' !!}/' + id + '{!! $post_id_url ?? '' !!}';
         });
+        $(cells[i]).css('cursor', 'pointer');
     }
 });
