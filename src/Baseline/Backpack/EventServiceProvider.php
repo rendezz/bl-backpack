@@ -2,6 +2,7 @@
 
 namespace Baseline\Backpack;
 
+use Baseline\Backpack\Helpers\DebugHelper;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -29,9 +30,7 @@ class EventServiceProvider extends ServiceProvider
 
         // If we are debugging SQL, this will print the SQL to error log
         if(config('app.db_debug')) {
-            DB::listen(function ($query) {
-                Log::debug($query->sql . " : [" . implode(",", $query->bindings) . "] : " . $query->time);
-            });
+            DebugHelper::logSqlQueries();
         }
 
     }
