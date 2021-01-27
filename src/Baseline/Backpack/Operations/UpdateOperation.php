@@ -62,9 +62,9 @@ trait UpdateOperation
         // Prep the javascript helpers for the various fields/options
         $this->prepareJavascriptHelpers();
         // Set the heading
-        $this->crud->setHeading($this->crud->getCurrentEntry()->name);
+        if(!$this->crud->getHeading()) $this->crud->setHeading($this->crud->getCurrentEntry()->name);
         // Set the subheading
-        $this->crud->setSubHeading($this->subheading ?? 'Edit');
+        if(!$this->crud->getSubHeading()) $this->crud->setSubHeading($this->subheading ?? 'Edit');
         // Set the breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
         // Run the backpack edit
