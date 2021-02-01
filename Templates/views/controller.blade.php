@@ -75,11 +75,13 @@ class {{ $model }}Controller extends CrudController
                     'label' => 'List {{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
                     'icon' => 'la la-list'
                 ],
+@if(in_array('create',$operations))
                 [
                     'operation' => 'create',
                     'label' => 'Add {{ \Illuminate\Support\Str::ucfirst($name_singular) }}',
                     'icon' => 'la la-plus'
                 ]
+@endif
             ],
         ],
 @endif

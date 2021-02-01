@@ -63,6 +63,14 @@ class TenantHelper
         return $model::where(config('tenant.foreign_key'),$tenant_id);
     }
 
+    public static function newOwnedObject($model,$tenant_id = null)
+    {
+        if(!$tenant_id) $tenant_id = self::currentTenantId();
+        return new $model([
+            config('tenant.foreign_key') => $tenant_id
+        ]);
+    }
+
     public static function validationRuleUniqueInTenant($table,$column,$ignore = 'NULL') {
         return "unique:$table,$column,$ignore,id,".config('tenant.foreign_key').",".self::currentTenantId();
     }

@@ -43,6 +43,19 @@ class CreateTool
         return $path;
     }
 
+    public static function createTransformer($model, $fields)
+    {
+        $data = [
+            'model' => $model,
+            'fields' => $fields ?? [],
+        ];
+        $filename = $model . "Transformer.php";
+        $path = base_path('app/Http/Transformers/' . $filename);
+
+        self::writeViewToFile('transformer', $data, $path);
+        return $path;
+    }
+
     public static function createController(
         $model,
         $basename,

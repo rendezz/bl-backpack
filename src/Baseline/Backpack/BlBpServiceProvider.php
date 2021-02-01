@@ -22,6 +22,7 @@ class BlBpServiceProvider extends ServiceProvider
         \Baseline\Backpack\Commands\AddDistModel::class,
         \Baseline\Backpack\Commands\CreateMigration::class,
         \Baseline\Backpack\Commands\CreateController::class,
+        \Baseline\Backpack\Commands\CreateTransformer::class,
         \Baseline\Backpack\Commands\CreateModel::class,
         \Baseline\Backpack\Commands\CreateRequest::class,
         \Baseline\Backpack\Commands\CreateMvc::class,

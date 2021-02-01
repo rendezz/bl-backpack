@@ -1,7 +1,7 @@
 <?php
 
 
-namespace Baseline\Transformers;
+namespace Baseline\Backpack\Transformers;
 
 
 class BaseTransformer extends \League\Fractal\TransformerAbstract
