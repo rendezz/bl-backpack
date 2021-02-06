@@ -30,6 +30,15 @@ class SecurityHelper {
         return $key;
     }
 
+    public static function random_prefixed_str_unique_in_db($length, $query, $field_name, $prefix, $keyspace = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+        $key = "";
+        do {
+            $key = $prefix.Security::random_str($length, $keyspace);
+            $try_query = clone $query;
+        } while ($try_query->where($field_name,$key)->first());
+        return $key;
+    }
+
     static function sshapasswd($input){
         mt_srand((double)(microtime(true) ^ posix_getpid()));
         $salt = pack("CCCC", mt_rand(0,255), mt_rand(0,255), mt_rand(0,255), mt_rand(0,255));
