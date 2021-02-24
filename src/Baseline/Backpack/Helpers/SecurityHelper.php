@@ -24,7 +24,16 @@ class SecurityHelper {
     public static function random_str_unique_in_db($length, $query, $field_name, $keyspace = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') {
         $key = "";
         do {
-            $key = Security::random_str($length, $keyspace);
+            $key = self::random_str($length, $keyspace);
+            $try_query = clone $query;
+        } while ($try_query->where($field_name,$key)->first());
+        return $key;
+    }
+
+    public static function random_prefixed_str_unique_in_db($length, $query, $field_name, $prefix, $keyspace = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+        $key = "";
+        do {
+            $key = $prefix.self::random_str($length, $keyspace);
             $try_query = clone $query;
         } while ($try_query->where($field_name,$key)->first());
         return $key;
