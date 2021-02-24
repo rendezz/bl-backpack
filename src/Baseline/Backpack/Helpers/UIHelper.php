@@ -18,7 +18,7 @@ class UIHelper
         $crud->scriptlets[] = "\$(function() { \$('#crudTable').on('draw.dt',function() { $javascript }); })";
     }
 
-    public static function makeListRowClickable($crud, $pre_id_url, $post_id_url = "") {
-        self::addJsOnListDraw($crud, view('baseline.js.make_row_clickable', [ 'pre_id_url' => $pre_id_url, 'post_id_url' => $post_id_url ]));
-    }
+    public static function makeListRowClickable($crud, $pre_id_url, $post_id_url = "", $target = "_self") {
+        self::addJsOnListDraw($crud, view('baseline.js.make_row_clickable', [ 'pre_id_url' => $pre_id_url, 'post_id_url' => $post_id_url, 'target' => $target]));
+        $crud->addButtonFromView('line', 'row_click', 'row_click', 'end');    }
 }
