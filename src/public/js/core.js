@@ -4,6 +4,7 @@
 function initDataCopiableFields() {
     $('.data-copy').each(function() {
         $(this).click(function(e) {
+            e.stopPropagation();
             copyText($(this).attr('data-copy'));
         });
     });
