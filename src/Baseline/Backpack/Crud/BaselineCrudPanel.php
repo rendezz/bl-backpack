@@ -11,10 +11,12 @@ namespace Baseline\Backpack\Crud;
 
 use Backpack\CRUD\app\Library\CrudPanel\CrudPanel;
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Crud\Traits\Popup;
 
 class BaselineCrudPanel extends CrudPanel
 {
     use CrudSecurity;
+    use Popup;
 
     public $controller;
     public $stylesheets = [];
@@ -37,5 +39,6 @@ class BaselineCrudPanel extends CrudPanel
         $this->limitSearchAndEntries($this->controller);
         return parent::getEntries();
     }
+
 
 }

@@ -106,9 +106,7 @@ class BlBpServiceProvider extends ServiceProvider
             // Baseline Stuff
             __DIR__ . '/../../public/css' => public_path('bl-backpack/css'),
             __DIR__ . '/../../public/js' => public_path('bl-backpack/js'),
-            __DIR__ . '/../../views/baseline/js' => resource_path('views/baseline/js'),
-            __DIR__ . '/../../views/baseline/layout' => resource_path('views/baseline/layout'),
-            __DIR__ . '/../../views/baseline/crud' => resource_path('views/baseline/crud'),
+            __DIR__ . '/../../views/baseline' => resource_path('views/baseline'),
         ];
 
         $crud_config = [

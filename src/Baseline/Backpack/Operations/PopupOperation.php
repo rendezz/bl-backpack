@@ -93,6 +93,6 @@ trait PopupOperation
         $this->crud->removeColumns(['blank_first_column', 'bulk_actions']);
 
         // load the view from /resources/views/vendor/backpack/crud/ if it exists, otherwise load the one in the package
-        return view('vendor.backpack.crud.popup', $this->data);
+        return view($this->crud->getPopupView(), $this->data);
     }
 }

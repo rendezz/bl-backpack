@@ -124,6 +124,22 @@ class {{ $model }}Controller extends CrudController
     }
 @endif
 
+
+@if(in_array('popup',$operations))
+    protected function setupPopupOperation()
+    {
+        /*  // This is for the id card layout
+        $this->crud->column('avatar')->label('Avatar')
+            ->type('image')->height('60px');
+        $this->data['avatar'] = ['column' => 'avatar', 'height' => '100%', 'width' => '100%'];
+        $this->crud->setOperationSetting('view','crud::popup.idcard');
+        */
+
+        // works the same as list
+        // $this->crud->column('first_name')->label('First Name');
+    }
+@endif
+
 @if(in_array('create',$operations))
     /**
      * This method preps the create options, setup validation, add your fields and other functionality prior to create / store method
