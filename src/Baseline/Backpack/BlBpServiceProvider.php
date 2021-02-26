@@ -8,6 +8,7 @@ use Baseline\Backpack\Crud\BaselineCrudPanel;
 use Baseline\Backpack\Helpers\ValidationHelper;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
 class BlBpServiceProvider extends ServiceProvider
@@ -57,7 +58,10 @@ class BlBpServiceProvider extends ServiceProvider
             });
         });
 
+        // our built in validators
         $this->addValidators();
+
+        $this->addBladeDirectives();
     }
 
     /**
@@ -102,8 +106,9 @@ class BlBpServiceProvider extends ServiceProvider
             // Baseline Stuff
             __DIR__ . '/../../public/css' => public_path('bl-backpack/css'),
             __DIR__ . '/../../public/js' => public_path('bl-backpack/js'),
-            __DIR__ . '/../../views/js' => resource_path('views/baseline/js'),
-            __DIR__ . '/../../views/layout' => resource_path('views/baseline/layout'),
+            __DIR__ . '/../../views/baseline/js' => resource_path('views/baseline/js'),
+            __DIR__ . '/../../views/baseline/layout' => resource_path('views/baseline/layout'),
+            __DIR__ . '/../../views/baseline/crud' => resource_path('views/baseline/crud'),
         ];
 
         $crud_config = [
@@ -119,6 +124,14 @@ class BlBpServiceProvider extends ServiceProvider
         $this->publishes($crud_assets, 'public');
         $this->publishes($crud_config, 'config');
         $this->publishes($crud_config, 'lang');
+    }
+
+    private function addBladeDirectives()
+    {
+        Blade::directive('include_once', function($expression) {
+            $expression = Blade::stripParentheses($expression);
+            return "<?php echo \\Baseline\\Backpack\\Helpers\\BladeDirectives::mustInclude($expression) ? \$__env->make({$expression}, \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render() : ''; ?>";
+        });
     }
 
 }

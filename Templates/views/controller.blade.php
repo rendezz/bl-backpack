@@ -15,6 +15,7 @@ use Baseline\Backpack\Operations\ListOperation;
 use Baseline\Backpack\Operations\SecretOperation;
 use Baseline\Backpack\Operations\ToggleOperation;
 use Baseline\Backpack\Operations\UpdateOperation;
+use Baseline\Backpack\Operations\PopupOperation;
 use Illuminate\Support\Facades\Log;
 
 class {{ $model }}Controller extends CrudController
@@ -44,6 +45,10 @@ class {{ $model }}Controller extends CrudController
 @if(in_array('toggle',$operations))
     // for the toggle function (add { toggle as baselineToggle; } if required to create toggle)
     use ToggleOperation;
+@endif
+@if(in_array('popup',$operations))
+    // for the popup function (add { popup as baselinePopup; } if required to create popup)
+    use PopupOperation;
 @endif
 @if(in_array('secret',$operations))
     // for the secret function (check below to set the attribute that holds the secret)
