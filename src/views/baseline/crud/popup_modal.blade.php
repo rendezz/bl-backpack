@@ -1,4 +1,4 @@
-<div class="modal fade" id="popup-modal" tab-index="-1" role="dialog" aria-labelledby="popupModal" aria-hidden="true">
+<div class="modal fade" id="modal-popup" tab-index="-1" role="dialog" aria-labelledby="popupModal" aria-hidden="true">
     <div class="modal-dialog modal-success modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
@@ -12,6 +12,3 @@
     </div>
     <!-- /.modal-dialog -->
 </div>
-<script>
-
-</script>

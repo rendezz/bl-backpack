@@ -4,6 +4,8 @@
 namespace Baseline\Backpack\Helpers;
 
 
+use Illuminate\Support\Str;
+
 class UIHelper
 {
 
@@ -19,9 +21,17 @@ class UIHelper
         $crud->scriptlets[] = "\$(function() { \$('#crudTable').on('draw.dt',function() { $javascript }); })";
     }
 
-    public static function makeListRowClickable($crud, $pre_id_url, $post_id_url = "", $target = "_self")
+
+    public static function makeListRowClickToAddress($crud, $pre_id_url, $post_id_url = "")
     {
-        self::addJsOnListDraw($crud, view('baseline.js.make_row_clickable', ['pre_id_url' => $pre_id_url, 'post_id_url' => $post_id_url, 'target' => $target]));
+        if(!Str::endsWith($pre_id_url,'/')) { $pre_id_url = $pre_id_url."/"; }
+        if($post_id_url && !Str::startsWith($post_id_url,'/')) { $post_id_url = "/".$post_id_url; }
+        self::makeListRowClickable($crud,"function() { location.href = '$pre_id_url' + id + '$post_id_url'; }");
+    }
+
+    public static function makeListRowClickable($crud, $function)
+    {
+        self::addJsOnListDraw($crud, view('baseline.js.on_row_click', ['function' => $function]));
         $crud->addButtonFromView('line', 'row_click', 'row_click', 'end');
     }
 
