@@ -13,4 +13,9 @@ trait Popup
     {
         return $this->get('popup.view') ?? 'crud::popup';
     }
+
+    public function setPopupView($view)
+    {
+        $this->set('popup.view',$view);
+    }
 }

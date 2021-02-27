@@ -13,4 +13,9 @@ trait Dashboard
     {
         return $this->get('dashboard.view') ?? 'crud::dashboard';
     }
+
+    public function setDashboardView($view)
+    {
+        $this->set('dashboard.view',$view);
+    }
 }
