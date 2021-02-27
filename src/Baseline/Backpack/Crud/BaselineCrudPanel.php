@@ -11,6 +11,7 @@ namespace Baseline\Backpack\Crud;
 
 use Backpack\CRUD\app\Library\CrudPanel\CrudPanel;
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Crud\Traits\Buttons;
 use Baseline\Backpack\Crud\Traits\Dashboard;
 use Baseline\Backpack\Crud\Traits\Popup;
 
@@ -19,6 +20,7 @@ class BaselineCrudPanel extends CrudPanel
     use CrudSecurity;
     use Popup;
     use Dashboard;
+    use Buttons;
 
     public $controller;
     public $stylesheets = [];

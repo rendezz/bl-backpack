@@ -66,6 +66,8 @@ class {{ $model }}Controller extends CrudController
         'parent_index' => [
             'disabled' => false,
             'label' => '{{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
+            'type' => 'dropdown', // try 'inline'
+            'priority' => '5', // what order to put them in
         ],
         // The main menu
         'menu' => [

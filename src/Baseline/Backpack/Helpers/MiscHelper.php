@@ -20,6 +20,10 @@ class MiscHelper
         return request()->header('X-Forwarded-For', request()->ip());
     }
 
+    static function ucfirst_all($string) {
+        return implode(" ", array_map('ucfirst', explode(" ", $string)));
+    }
+
     /**
      * Checks null at each level and retrieves final value or null
      *
