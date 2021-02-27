@@ -11,6 +11,7 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Support\Facades\Route;
 
@@ -69,8 +70,16 @@ trait CreateOperation
         if(!$this->crud->getSubHeading()) $this->crud->setSubHeading($this->subheading ?? 'Create');
         // Set the breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
-        // Run the backpack edit
-        return $this->backpackCreate();
+        // Run the backpack create
+        ClassHelper::callIfExists($this,'before_create');
+        try {
+            $result = $this->backpackCreate();
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this,'after_create',null,false,$e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this,'after_create',$result,$this->isSuccessful($result),null)
+            ?? $result;
     }
 
     public function store() {
@@ -91,9 +100,15 @@ trait CreateOperation
         $this->preparePresetFieldsForDB();
         // Add missing or implied fields
         $this->prepareImpliedFieldsForDB();
-        // Run the backpack create
-        $result = $this->backpackStore();
-        return $result;
-
+        // Run the backpack store
+        ClassHelper::callIfExists($this,'before_store');
+        try {
+            $result = $this->backpackStore();
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this,'after_store',null,false,$e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this,'after_store',$result,$this->isSuccessful($result),null)
+            ?? $result;
     }
 }

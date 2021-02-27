@@ -93,9 +93,7 @@ class BlBpServiceProvider extends ServiceProvider
             // Crud Stuff
             __DIR__ . '/../../views/base/layouts' => resource_path('views/vendor/backpack/base/layouts'),
             __DIR__ . '/../../views/base/inc' => resource_path('views/vendor/backpack/base/inc'),
-            __DIR__ . '/../../views/crud/columns' => resource_path('views/vendor/backpack/crud/columns'),
-            __DIR__ . '/../../views/crud/buttons' => resource_path('views/vendor/backpack/crud/buttons'),
-            __DIR__ . '/../../views/crud/fields' => resource_path('views/vendor/backpack/crud/fields'),
+            __DIR__ . '/../../views/crud' => resource_path('views/vendor/backpack/crud'),
         ];
 
         $crud_lang = [

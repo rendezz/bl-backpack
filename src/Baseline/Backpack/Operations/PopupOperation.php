@@ -2,6 +2,7 @@
 
 namespace Baseline\Backpack\Operations;
 
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\UIHelper;
 use Illuminate\Support\Facades\Route;
@@ -92,7 +93,15 @@ trait PopupOperation
         // remove bulk actions colums
         $this->crud->removeColumns(['blank_first_column', 'bulk_actions']);
 
-        // load the view from /resources/views/vendor/backpack/crud/ if it exists, otherwise load the one in the package
-        return view($this->crud->getPopupView(), $this->data);
+        ClassHelper::callIfExists($this, 'before_popup');
+        try {
+            $result = view($this->crud->getPopupView(), $this->data);
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this, 'after_popup', $this->getId(), null, false, $e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this, 'after_popup', $this->getId(), $result, $this->isSuccessful($result), null)
+            ?? $result;
+
     }
 }

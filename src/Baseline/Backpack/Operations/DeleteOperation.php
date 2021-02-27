@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -54,8 +55,15 @@ trait DeleteOperation
         }
         // we don't need to further check to match $id, because there is only one from the route
         // Run the backpack update
-        $result = $this->backpackDestroy($id);
-        return $result;
+        ClassHelper::callIfExists($this,'before_destroy',$id);
+        try {
+            $result = $this->backpackDestroy($id);
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this,'after_destroy',$id,null,false,$e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this,'after_destroy',$id,$result,$this->isSuccessful($result),null)
+        ?? $result;
     }
 
     protected function addRelationshipVeto($relationshipName) {

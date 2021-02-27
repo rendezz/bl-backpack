@@ -17,4 +17,11 @@ class ClassHelper
         $property->setAccessible(true);
         return $property->getValue($obj);
     }
+
+    public static function callIfExists($obj, $function_name, ...$arguments) {
+        if(method_exists($obj,$function_name)) {
+            return $obj->{$function_name}(...$arguments);
+        }
+        return null;
+    }
 }

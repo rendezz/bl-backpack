@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +56,14 @@ trait ToggleOperation
         // save it
         $object->save();
         // redirect
-        return redirect($this->crud->route);
+        ClassHelper::callIfExists($this,'before_toggle',$this->getId());
+        try {
+            $result = response()->redirectTo($this->crud->route);
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this,'after_toggle',$this->getId(),null,false,$e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this,'after_toggle',$this->getId(),$result,$this->isSuccessful($result),null)
+            ?? $result;
     }
 }

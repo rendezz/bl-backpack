@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\LogHelper;
 use Illuminate\Support\Facades\Route;
@@ -68,7 +69,15 @@ trait UpdateOperation
         // Set the breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
         // Run the backpack edit
-        return $this->backpackEdit($id);
+        ClassHelper::callIfExists($this,'before_edit',$id);
+        try {
+            $result = $this->backpackEdit($id);
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this,'after_edit',$id,null,false,$e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this,'after_edit',$id,$result,$this->isSuccessful($result),null)
+            ?? $result;
     }
 
     public function update() {
@@ -90,8 +99,15 @@ trait UpdateOperation
         // Add missing or implied fields
         $this->prepareImpliedFieldsForDB();
         // Run the backpack update
-        $result = $this->backpackUpdate();
-        return $result;
+        ClassHelper::callIfExists($this,'before_update',$this->getId());
+        try {
+            $result = $this->backpackUpdate();
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this,'after_update',$this->getId(),null,false,$e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this,'after_update',$this->getId(),$result,$this->isSuccessful($result),null)
+            ?? $result;
     }
 
 }

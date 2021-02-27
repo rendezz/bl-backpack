@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\LogHelper;
 use Illuminate\Support\Facades\Route;
@@ -53,7 +54,16 @@ trait ShowOperation
         if(!$this->crud->getSubHeading()) $this->crud->setSubHeading($this->subheading ?? 'Edit');
         // Set the breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
-        // Run the backpack edit
-        return $this->backpackShow($id);
+        // Run the backpack
+        ClassHelper::callIfExists($this, 'before_show');
+        try {
+            $result = $this->backpackShow($id);
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this, 'after_show', $this->getId(), null, false, $e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this, 'after_show', $this->getId(), $result, $this->isSuccessful($result), null)
+            ?? $result;
+
     }
 }

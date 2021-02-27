@@ -186,8 +186,8 @@ trait BaselineCoreController
      */
     protected function isSuccessful($return)
     {
-        // 1 is for deletes, redirect is for other crud
-        return $return === "1" || preg_match('/^HTTP\/1\.[0-9] 302 Found/', $return);
+        // 1 is for deletes, array is for json, redirect is for other crud
+        return $return === "1" || is_array($return) || preg_match('/^HTTP\/1\.[0-9] 302 Found/', $return);
     }
 
     protected function getParentId($basename)

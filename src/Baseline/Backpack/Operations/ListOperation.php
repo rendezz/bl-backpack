@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;
 use Illuminate\Support\Facades\Route;
@@ -62,7 +63,15 @@ trait ListOperation
         // Every search result, init the copyable fields
         $this->crud->scriptlets[] = '$(function() { $(\'#crudTable\').on( \'draw.dt\', function() { initDataCopiableFields() }); });';
         // Call backpacks function()
-        return $this->backpackIndex();
+        ClassHelper::callIfExists($this,'before_index');
+        try {
+            $result = $this->backpackIndex();
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this,'after_index',null,false,$e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this,'after_index',$result,$this->isSuccessful($result),null)
+            ?? $result;
     }
 
     /**
@@ -78,10 +87,17 @@ trait ListOperation
         // Adding the children buttons
         $this->crud->addButtonFromView('line', 'children', 'children', 'beginning');
         // Call backpacks function()
-        $value = $this->backpackSearch();
+        ClassHelper::callIfExists($this,'before_search');
+        try {
+            $value = $this->backpackSearch();
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this,'after_search',null,false,$e);
+            throw $e;
+        }
         // Backpack does the 'total' count without any core where clause, meaning it returns the count of every record in the table
         // This is bad (lose partner and parent scope), so we need a 'total' with our limits
         $value['recordsTotal'] = $totalRows;
-        return $value;
+        return ClassHelper::callIfExists($this,'after_search',$value,$this->isSuccessful($value),null)
+            ?? $value;
     }
 }

@@ -9,24 +9,26 @@
 namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Support\Facades\Route;
 
 trait DashboardOperation
 {
     use CrudSecurity;
+    private $dashboard_view;
 
     protected function setupDashboardRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
-        Route::get($config['route'].'/{'.$routeName.'}/dashboard', [
-            'as'        => $routeName.'.dashboard',
-            'uses'      => $controller.'@dashboard',
+        Route::get($config['route'] . '/{' . $routeName . '}/dashboard', [
+            'as' => $routeName . '.dashboard',
+            'uses' => $controller . '@dashboard',
             'operation' => 'dashboard',
         ]);
-        Route::get($config['route'].'/{'.$routeName.'}/show', [
-            'as'        => $routeName.'.redirect_to_dashboard',
-            'uses'      => $controller.'@redirect_to_dashboard',
+        Route::get($config['route'] . '/{' . $routeName . '}/show', [
+            'as' => $routeName . '.redirect_to_dashboard',
+            'uses' => $controller . '@redirect_to_dashboard',
             'operation' => 'redirect_to_dashboard',
         ]);
     }
@@ -40,17 +42,41 @@ trait DashboardOperation
         });
     }
 
-    public function redirect_to_dashboard() {
-        return redirect(preg_replace('%/show$%','dashboard',request()->path())."/dashboard");
+    public function redirect_to_dashboard()
+    {
+        return redirect(preg_replace('%/show$%', 'dashboard', request()->path()) . "/dashboard");
     }
 
-    public function setupDashboardOperation() {
+    public function setDashboardView($view)
+    {
+        $this->dashboard_view = $view;
+    }
+
+    public function dashboard()
+    {
+        // Check access
         $this->checkAccessOrFail();
-        $this->crud->setHeading($this->crud->getCurrentEntry()->name);
-        $this->crud->setSubHeading($this->subheading ?? 'Dashboard');
+        // Set the heading
+        if (!$this->crud->getHeading()) $this->crud->setHeading($this->crud->getCurrentEntry()->name);
+        // Set the subheading
+        if (!$this->crud->getSubHeading()) $this->crud->setSubHeading($this->subheading ?? 'Dashboard');
+        // Set the breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
+        // Make sure entry gets into view
         $this->data['entry'] = $this->crud->getCurrentEntry();
+        // Make sure crud
         $this->data['crud'] = $this->crud;
+        // show the view
+        ClassHelper::callIfExists($this, 'before_dashboard');
+        try {
+            $result = view($this->crud->getDashboardView(), $this->data);
+        } catch (\Exception $e) {
+            ClassHelper::callIfExists($this, 'after_dashboard', $this->getId(), null, false, $e);
+            throw $e;
+        }
+        return ClassHelper::callIfExists($this, 'after_dashboard', $this->getId(), $result, $this->isSuccessful($result), null)
+            ?? $result;
+
     }
 
 }

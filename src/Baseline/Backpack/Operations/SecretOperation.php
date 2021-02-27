@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -49,9 +50,18 @@ trait SecretOperation
         $this->checkAccessOrFail();
         // get current entry
         $object = $this->crud->getCurrentEntry();
+        // get the secret
+        ClassHelper::callIfExists($this,'before_secret',$this->getId());
         if($object) {
-            return json_encode(['secret' => $object->{$this->secret_attribute}]);
+            $result = response()->json(['secret' => $object->{$this->secret_attribute}]);
+            return ClassHelper::callIfExists($this,'after_secret',$this->getId(),$result,$this->isSuccessful($result),null)
+                ?? $result;
+        } else {
+            if($result = ClassHelper::callIfExists($this,'after_secret',$this->getId(),null,false,null)) {
+                return $result;
+            }
         }
         abort(404);
+
     }
 }
