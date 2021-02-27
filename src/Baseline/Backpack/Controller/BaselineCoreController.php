@@ -52,6 +52,18 @@ trait BaselineCoreController
         $this->crud->setEntityNameStrings($config['entity_name_strings'][0], $config['entity_name_strings'][1]);
 
         config(['backpack.base.scripts' => array_merge(config('backpack.base.scripts'), ['bl-backpack/js/core.js'])]);
+
+        $this->runAdditionalSetups();
+    }
+
+    public function runAdditionalSetups() {
+        preg_match_all('/(?<=^|;)setup([^;]+?)Controller(;|$)/', implode(';', get_class_methods($this)), $matches);
+
+        if (count($matches[1])) {
+            foreach ($matches[1] as $methodName) {
+                $this->{'setup'.$methodName.'Controller'}();
+            }
+        }
     }
 
     public function getId()
@@ -298,7 +310,6 @@ trait BaselineCoreController
             }
         }
     }
-
 
     protected function prepareDefaultFieldsForDB()
     {

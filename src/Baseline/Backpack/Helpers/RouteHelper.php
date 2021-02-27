@@ -27,7 +27,8 @@ class RouteHelper
     static function is_update($field = null)
     {
         if(!$field) $field = ControllerHelper::getCurrentController()->basename;
-        if (request()->method() == 'POST' && preg_match("/\\/$field(\\/|\$)/", request()->path()) && Route::current()->hasParameter($field)) {
+//        if (request()->method() == 'POST' && preg_match("/\\/$field(\\/|\$)/", request()->path()) && Route::current()->hasParameter($field)) {
+        if (in_array(request()->method(),['POST','PUT']) && preg_match("/\\/$field(\\/|\$)/", request()->path()) && Route::current()->hasParameter($field)) {
             return true;
         }
         return false;
