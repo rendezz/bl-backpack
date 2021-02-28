@@ -23,6 +23,7 @@ trait ListOperation
     use \Backpack\CRUD\app\Http\Controllers\Operations\ListOperation {
         index as backpackIndex;
         search as backpackSearch;
+        setupListDefaults as backpackSetupListDefaults;
     }
 
     /**
@@ -51,6 +52,11 @@ trait ListOperation
             'uses'      => $controller.'@showDetailsRow',
             'operation' => 'list',
         ]);
+    }
+
+    public function setupListDefaults() {
+        $this->backpackSetupListDefaults();
+        $this->crud->showChildrenButtons(true);
     }
 
     public function index() {
