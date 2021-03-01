@@ -29,6 +29,11 @@ trait SecretOperation
         $this->secret_attribute = $secret_attribute;
     }
 
+
+    public function getSecretAttribute() {
+        return $this->secret_attribute;
+    }
+
     /**
      * @param $segment
      * @param $routeName
@@ -53,7 +58,7 @@ trait SecretOperation
         // get the secret
         ClassHelper::callIfExists($this,'before_secret',$this->getId());
         if($object) {
-            $result = response()->json(['secret' => $object->{$this->secret_attribute}]);
+            $result = response()->json(['secret' => $object->{$this->getSecretAttribute()}]);
             return ClassHelper::callIfExists($this,'after_secret',$this->getId(),$result,$this->isSuccessful($result),null)
                 ?? $result;
         } else {
