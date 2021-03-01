@@ -95,12 +95,12 @@ trait PopupOperation
 
         ClassHelper::callIfExists($this, 'before_popup');
         try {
-            $result = view($this->crud->getPopupView(), $this->data);
+            $result = view($this->crud->getPopupView(), $this->data)->render();
         } catch (\Exception $e) {
             ClassHelper::callIfExists($this, 'after_popup', $this->getId(), null, false, $e);
             throw $e;
         }
-        return ClassHelper::callIfExists($this, 'after_popup', $this->getId(), $result, $this->isSuccessful($result), null)
+        return ClassHelper::callIfExists($this, 'after_popup', $this->getId(), $result, true, null)
             ?? $result;
 
     }

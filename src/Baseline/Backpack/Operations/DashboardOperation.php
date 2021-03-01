@@ -69,12 +69,12 @@ trait DashboardOperation
         // show the view
         ClassHelper::callIfExists($this, 'before_dashboard');
         try {
-            $result = view($this->crud->getDashboardView(), $this->data);
+            $result = view($this->crud->getDashboardView(), $this->data)->render();
         } catch (\Exception $e) {
             ClassHelper::callIfExists($this, 'after_dashboard', $this->getId(), null, false, $e);
             throw $e;
         }
-        return ClassHelper::callIfExists($this, 'after_dashboard', $this->getId(), $result, $this->isSuccessful($result), null)
+        return ClassHelper::callIfExists($this, 'after_dashboard', $this->getId(), $result, true, null)
             ?? $result;
 
     }
