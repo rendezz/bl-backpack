@@ -98,6 +98,10 @@ trait UpdateOperation
         $this->preparePresetFieldsForDB();
         // Add missing or implied fields
         $this->prepareImpliedFieldsForDB();
+        // Fix the confimed passwords which are stored in fake fields
+        $this->fixConfirmedPasswordsInFakeFields();
+        // fix encryptable for fake fields
+        $this->applyEncryptableOnFakeFields();
         // Run the backpack update
         ClassHelper::callIfExists($this,'before_update',$this->getId());
         try {

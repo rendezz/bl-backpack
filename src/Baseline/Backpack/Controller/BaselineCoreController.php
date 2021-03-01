@@ -9,9 +9,11 @@
 namespace Baseline\Backpack\Controller;
 
 
+use App\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\RouteHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
@@ -291,6 +293,9 @@ trait BaselineCoreController
         $this->default_fields[] = $field;
     }
 
+    /*
+     * This method is for 1 way hashing of a password.  set encrypt on the field and we will hash it irreversably
+     */
     protected function prepareEncryptedFieldsForDB() {
         foreach ($this->crud->fields() as $name => $field) {
             if(isset($field['encrypt']) && $field['encrypt']) {
@@ -397,4 +402,48 @@ trait BaselineCoreController
         abort(404);
     }
 
+    // this method checks the model and if it has encryptable on it, it looks through for fake fields to encrypt.
+    protected function applyEncryptableOnFakeFields()
+    {
+        $model = $this->crud->model;
+        if (in_array('Baseline\Backpack\Model\Traits\Encryptable', array_keys(class_uses($model)))
+            && property_exists($model, 'encryptable')) {
+            $obj = new $model();
+            $encryptable = ClassHelper::accessProtected($obj, 'encryptable');
+            if ($encryptable) {
+                $fields = $this->crud->fields();
+                foreach ($encryptable as $encrypt_me) {
+                    $value = request()->input($encrypt_me);
+                    if ($value) {
+                        $field = $fields[$encrypt_me] ?? null;
+                        if ($field && isset($field['fake']) && $field['fake']) {
+                            // this encryptable field is fake
+                            Log::debug("We will encrypt fake field $encrypt_me manually before passing to backpack to store");
+                            $encrypted_value = Crypt::encrypt($value);
+                            request()->merge([$encrypt_me => $encrypted_value]);
+                            // if its a confirmed password field, we also need to encrypt the confirmed value if the values match
+                            if (isset($field['type']) && $field['type'] == 'confirmed_password' && request()->input($encrypt_me."_confirmation") == $value) {
+                                request()->merge([$encrypt_me."_confirmation" => $encrypted_value]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    protected function fixConfirmedPasswordsInFakeFields()
+    {
+        foreach ($this->crud->fields() as $name => $field) {
+            if (isset($field['type']) && $field['type'] == 'confirmed_password' && isset($field['fake']) && $field['fake'] && !request()->input('change_' . $name)) {
+                // ok, so we have a fake field which stores a password, yet the user didn't tick change.
+                // if we don't fix this field, it will not be updated in the DB with the update of its containing field
+                $entry = $this->crud->getCurrentEntry();
+                // change the request so it has its current db value for re-insertion into the DB.
+                request()->merge([$name => $entry->$name, $name . "_confirmation" => $entry->$name]);
+                Log::debug("Fixed $name value as a fake field based confirmed password");
+            }
+        }
+    }
 }

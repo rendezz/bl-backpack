@@ -100,6 +100,8 @@ trait CreateOperation
         $this->preparePresetFieldsForDB();
         // Add missing or implied fields
         $this->prepareImpliedFieldsForDB();
+        // fix encryptable for fake fields
+        $this->applyEncryptableOnFakeFields();
         // Run the backpack store
         ClassHelper::callIfExists($this,'before_store');
         try {
