@@ -1,18 +1,20 @@
 @php
-    $value = data_get($entry, $avatar['column']);
+    if($avatar['column'] ?? null) {
+        $value = data_get($entry, $avatar['column']);
 
-    if($value) {
-       $avatar['height'] = $avatar['height'] ?? "25px";
-        $avatar['width'] = $avatar['width'] ?? "auto";
-        $avatar['radius'] = $avatar['radius'] ?? "3px";
-        $avatar['prefix'] = $avatar['prefix'] ?? '';
+        if($value) {
+           $avatar['height'] = $avatar['height'] ?? "25px";
+            $avatar['width'] = $avatar['width'] ?? "auto";
+            $avatar['radius'] = $avatar['radius'] ?? "3px";
+            $avatar['prefix'] = $avatar['prefix'] ?? '';
 
-        if (preg_match('/^data\:image\//', $value)) { // base64_image
-            $href = $src = $value;
-        } elseif (isset($avatar['disk'])) { // image from a different disk (like s3 bucket)
-            $href = $src = \Illuminate\Support\Facades\Storage::disk($avatar['disk'])->url($avatar['prefix'].$value);
-        } else { // plain-old image, from a local disk
-            $href = $src = asset( $avatar['prefix'] . $value);
+            if (preg_match('/^data\:image\//', $value)) { // base64_image
+                $href = $src = $value;
+            } elseif (isset($avatar['disk'])) { // image from a different disk (like s3 bucket)
+                $href = $src = \Illuminate\Support\Facades\Storage::disk($avatar['disk'])->url($avatar['prefix'].$value);
+            } else { // plain-old image, from a local disk
+                $href = $src = asset( $avatar['prefix'] . $value);
+            }
         }
     }
 @endphp

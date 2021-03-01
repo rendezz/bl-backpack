@@ -14,8 +14,9 @@ trait Popup
         return $this->get('popup.view') ?? 'crud::popup';
     }
 
-    public function setPopupView($view)
+    public function setPopupView($view,$large = false)
     {
         $this->set('popup.view',$view);
+        $this->crud->setOperationSetting('modal_class','modal-info'.($large ? ' modal-lg' : ''),'popup');
     }
 }

@@ -15,5 +15,4 @@
         .on('hide.bs.modal', function (e) {
             $("#modal-popup div.modal-content").empty();
         });
-
 </script>
