@@ -76,7 +76,7 @@ trait UpdateOperation
             ClassHelper::callIfExists($this,'after_edit',$id,null,false,$e);
             throw $e;
         }
-        return ClassHelper::callIfExists($this,'after_edit',$id,$result,$this->isSuccessful($result),null)
+        return ClassHelper::callIfExists($this,'after_edit',$id,$result,true,null)
             ?? $result;
     }
 

@@ -78,7 +78,7 @@ trait CreateOperation
             ClassHelper::callIfExists($this,'after_create',null,false,$e);
             throw $e;
         }
-        return ClassHelper::callIfExists($this,'after_create',$result,$this->isSuccessful($result),null)
+        return ClassHelper::callIfExists($this,'after_create',$result,true,null)
             ?? $result;
     }
 

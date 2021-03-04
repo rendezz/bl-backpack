@@ -76,7 +76,7 @@ trait ListOperation
             ClassHelper::callIfExists($this,'after_index',null,false,$e);
             throw $e;
         }
-        return ClassHelper::callIfExists($this,'after_index',$result,$this->isSuccessful($result),null)
+        return ClassHelper::callIfExists($this,'after_index',$result,true,null)
             ?? $result;
     }
 
