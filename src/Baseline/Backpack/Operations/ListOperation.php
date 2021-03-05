@@ -92,6 +92,8 @@ trait ListOperation
         $totalRows = $this->crud->count();
         // Adding the children buttons
         $this->crud->addButtonFromView('line', 'children', 'children', 'beginning');
+        // Adding the record information holder
+        $this->crud->addButtonFromView('line', 'record_info_holder', 'record_info_holder', 'end');
         // Call backpacks function()
         ClassHelper::callIfExists($this,'before_search');
         try {
