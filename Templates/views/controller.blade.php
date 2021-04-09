@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\{{ $model }}Request;
 @endif
 use Backpack\CRUD\app\Http\Controllers\CrudController;
 use Baseline\Backpack\Controller\BaselineCoreController;
+use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\FilterHelper;
 use Baseline\Backpack\Operations\CreateOperation;
 use Baseline\Backpack\Operations\DashboardOperation;
@@ -17,6 +18,7 @@ use Baseline\Backpack\Operations\ToggleOperation;
 use Baseline\Backpack\Operations\UpdateOperation;
 use Baseline\Backpack\Operations\PopupOperation;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 
 class {{ $model }}Controller extends CrudController
 {
@@ -277,18 +279,19 @@ class {{ $model }}Controller extends CrudController
 
     // Need a new route, you can add it by using setup*****Routes as below
 /*
-    protected function setupStatusRoutes($segment, $routeName, $controller)
+    protected function setup*******Routes($segment, $routeName, $controller)
     {
+        $name = '********'
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
-        Route::get($config['route'] . '/{' . $routeName . '}/status', [
-            'as' => $routeName . '.status',
-            'uses' => $controller . '@status',
-            'operation' => 'status',
+        Route::get($config['route'] . '/{' . $routeName . '}/'.$name, [
+            'as' => $routeName . '.'.$name,
+            'uses' => $controller . '@'.$name,
+            'operation' => $name,
         ]);
     }
 
-    // Now this is the method which will be called for the route above
-    public function status()
+    // Now this is the method which will be called for the route above ($name)
+    public function ********()
     {
         // You need this to make sure this route is accessible by this user
         $this->checkAccessOrFail();
