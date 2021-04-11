@@ -447,14 +447,14 @@ trait BaselineCoreController
         }
     }
 
-    protected function saveReturnAddress($input_name = 'return_address') {
+    protected function saveReturnAddress($current_id = 'create', $input_name = 'return_address') {
         if($return = request()->input($input_name)) {
-            session([$this->basename.'.'.$this->crud->getCurrentEntryId().'.return_address' => $return]);
+            session([$this->basename.'.'.$current_id.'.return_address' => $return]);
         }
     }
 
-    protected function getReturnAddress() {
-        if($return = request()->session()->pull($this->basename.'.'.$this->crud->getCurrentEntryId().'.return_address')) {
+    protected function getReturnAddress($current_id = 'create') {
+        if($return = request()->session()->pull($this->basename.'.'.$current_id.'.return_address')) {
             return $return;
         }
         return null;

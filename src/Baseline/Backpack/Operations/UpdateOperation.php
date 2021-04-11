@@ -59,7 +59,7 @@ trait UpdateOperation
         // Check access
         $this->checkAccessOrFail();
         // Save the return address if we need to
-        $this->saveReturnAddress();
+        $this->saveReturnAddress($this->crud->getCurrentEntryId());
         // Stop the ui from printing "Back to list"
         $this->crud->denyAccess('list');
         // Prep the javascript helpers for the various fields/options
