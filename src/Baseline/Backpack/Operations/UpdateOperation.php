@@ -58,6 +58,8 @@ trait UpdateOperation
     public function edit($id) {
         // Check access
         $this->checkAccessOrFail();
+        // Save the return address if we need to
+        $this->saveReturnAddress();
         // Stop the ui from printing "Back to list"
         $this->crud->denyAccess('list');
         // Prep the javascript helpers for the various fields/options

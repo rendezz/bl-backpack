@@ -162,9 +162,9 @@ class {{ $model }}Controller extends CrudController
             'name' => 'Save',
             'redirect' => function($crud, $request, $itemId) {
                 // return to the list
-                return $this->crud->route;
+                return $this->getReturnAddress() ?? $this->crud->route;
                 // return to a dashboard
-                //return $this->crud->route . "/" . $this->crud->entry->id . "/dashboard";
+                //return $this->getReturnAddress() ?? $this->crud->route . "/" . $this->crud->entry->id . "/dashboard";
             }
         ]);
         // Setup other stuff for the create page
@@ -194,9 +194,9 @@ class {{ $model }}Controller extends CrudController
             'name' => 'Save',
             'redirect' => function($crud, $request, $itemId) {
                 // return to the list
-                return $this->crud->route;
+                return $this->getReturnAddress() ?? $this->crud->route;
                 // return to a dashboard
-                //return $this->crud->route . "/" . $request->input('id') . "/dashboard";
+                //return $this->getReturnAddress() ?? $this->crud->route . "/" . $request->input('id') . "/dashboard";
             }
         ]);
         // Setup other stuff for the create page

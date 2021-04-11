@@ -446,4 +446,17 @@ trait BaselineCoreController
             }
         }
     }
+
+    protected function saveReturnAddress($input_name = 'return_address') {
+        if($return = request()->input($input_name)) {
+            session([$this->basename.'.'.$this->crud->getCurrentEntryId().'.return_address' => $return]);
+        }
+    }
+
+    protected function getReturnAddress() {
+        if($return = request()->session()->pull($this->basename.'.'.$this->crud->getCurrentEntryId().'.return_address')) {
+            return $return;
+        }
+        return null;
+    }
 }
