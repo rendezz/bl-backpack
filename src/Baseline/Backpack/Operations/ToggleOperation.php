@@ -39,7 +39,9 @@ trait ToggleOperation
         // Check access
         $this->checkAccessOrFail();
         // get current entry
-        $object = $this->crud->getCurrentEntry();
+        //$object = $this->crud->getCurrentEntry();
+        // this helps us avoid it attempting to rewrite fake fields
+        $object = $this->getParentObject($this->basename);
         // get attribute to be toggled
         $attribute = request()->get('attribute');
         // is it a default type (have to unselect the others)

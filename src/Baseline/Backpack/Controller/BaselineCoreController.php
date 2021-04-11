@@ -249,10 +249,10 @@ trait BaselineCoreController
     /*
      * Call this in the store/update to add the field and add the value to the request
      */
-    protected function addJustInTimeField($field,$value)
+    protected function addJustInTimeField($field,$value,$other_attributes = [])
     {
         // this is required because we don't submit to SQL any fields which  aren't added to the field list
-        $this->crud->addField(array_merge(['name' => $field, 'type' => 'hidden', 'value' => $value]));
+        $this->crud->addField(array_merge($other_attributes,['name' => $field, 'type' => 'hidden', 'value' => $value]));
         // This sets it in the request
         request()->merge([$field => $value]);
     }
