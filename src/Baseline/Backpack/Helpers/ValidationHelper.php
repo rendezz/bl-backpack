@@ -32,6 +32,29 @@ class ValidationHelper
         return TenantHelper::checkCurrentTenantOwns($value,$parameters[0]);
     }
 
+    public static function unique_in_parent($attribute, $value, $parameters) {
+        // unique_in_parent:site,assets,ignore_id
+        if(count($parameters) < 2) {
+            throw new \Exception('Unique in parent must have at least 2 parameters : unique_in_parent:site,assets,ignore_id');
+        }
+        $parent_name = $parameters[0];
+        $parent_collection_attribute = $parameters[1];
+        $ignore_id = $parameters[2] ?? null;
+        $config = ControllerHelper::getControllerConfigByBasename($parent_name);
+        $parent_id = Route::current()->parameter($parent_name);
+        if ($parent_id && $config) {
+            $model = $config['model'];
+            $parent = $model::findOrFail($parent_id);
+            $query = $parent->$parent_collection_attribute()->where($attribute,$value);
+            if($ignore_id) {
+                $query->where('id','!=',$ignore_id);
+            }
+            return $query->first() == null;
+        } else {
+            throw new \Exception('Failed to find parent of type ' . $parent_name);
+        }
+    }
+
     public static function valid_basename($attribute, $value, $parameters)
     {
         return preg_match('/^[a-z0-9-]+$/', $value);

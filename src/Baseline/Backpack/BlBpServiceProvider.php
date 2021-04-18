@@ -85,6 +85,7 @@ class BlBpServiceProvider extends ServiceProvider
         ValidationHelper::addValidator('valid_lat');
         ValidationHelper::addValidator('value_if');
         ValidationHelper::addValidator('in_tenant');
+        ValidationHelper::addValidator('unique_in_parent');
     }
 
     private function publish()
