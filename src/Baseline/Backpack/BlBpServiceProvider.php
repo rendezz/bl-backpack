@@ -80,12 +80,13 @@ class BlBpServiceProvider extends ServiceProvider
 
     private function addValidators()
     {
-        ValidationHelper::addValidator('valid_basename');
-        ValidationHelper::addValidator('valid_long');
-        ValidationHelper::addValidator('valid_lat');
-        ValidationHelper::addValidator('value_if');
-        ValidationHelper::addValidator('in_tenant');
-        ValidationHelper::addValidator('unique_in_parent');
+        ValidationHelper::addValidator('valid_basename',"The :attribute be a valid basename");
+        ValidationHelper::addValidator('valid_long',"The :attribute be a valid longitude");
+        ValidationHelper::addValidator('valid_lat',"The :attribute be a valid latitude");
+        ValidationHelper::addValidator('value_if',"The :attribute is required");
+        ValidationHelper::addValidator('in_tenant', "The :attribute does not exist");
+        ValidationHelper::addValidator('unique_in_parent', "The :attribute has already been taken");
+        ValidationHelper::addValidator('in_parent', "The :attribute does not exist");
     }
 
     private function publish()

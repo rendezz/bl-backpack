@@ -16,10 +16,15 @@ use Illuminate\Support\Facades\Validator;
 class ValidationHelper
 {
 
-    public static function addValidator($name)
+    public static function addValidator($name, $message = "")
     {
         if (method_exists(__CLASS__, $name)) {
-            Validator::extend($name, '\Baseline\Backpack\Helpers\ValidationHelper::' . $name, trans('bl-backpack.validator_' . $name));
+            $trans_key = 'bl-backpack.validator_' . $name;
+            $translation = trans($trans_key);
+            if (($translation == $trans_key) && $message) {
+                $translation = $message;
+            }
+            Validator::extend($name, '\Baseline\Backpack\Helpers\ValidationHelper::' . $name, $message);
         } else {
             throw new \Exception("There is no validation $name");
         }
@@ -30,6 +35,27 @@ class ValidationHelper
         if(!$value) return true;
         // $paramaters[0] is the model
         return TenantHelper::checkCurrentTenantOwns($value,$parameters[0]);
+    }
+
+    public static function in_parent($attribute, $value, $parameters)
+    {
+        // in_parent:parent,attribute_collection,field_to_check
+        if (count($parameters) < 3) {
+            throw new \Exception('In parent must have at least 3 parameters : in_parent:parent,attribute_collection,field_to_check');
+        }
+        $parent_name = $parameters[0];
+        $parent_child_collection_attribute = $parameters[1];
+        $parent_child_attribute = $parameters[2];
+        $config = ControllerHelper::getControllerConfigByBasename($parent_name);
+        $parent_id = Route::current()->parameter($parent_name);
+        if ($parent_id && $config) {
+            $model = $config['model'];
+            $parent = $model::findOrFail($parent_id);
+            $query = $parent->$parent_child_collection_attribute()->where($parent_child_attribute, $value);
+            return $query->first() != null;
+        } else {
+            throw new \Exception('Failed to find parent of type ' . $parent_name);
+        }
     }
 
     public static function unique_in_parent($attribute, $value, $parameters) {
