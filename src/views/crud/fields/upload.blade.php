@@ -17,16 +17,27 @@
     @if (!empty($field['value']))
     <div class="existing-file">
         @if (isset($field['disk']))
+            {{-- baseline modified this to allow a download_route --}}
+            @if(isset($field['download_route']))
+                <a target="_blank" href="{{ Arr::get($field, 'prefix', '').$field['download_route'] }}">
+            @else
         @if (isset($field['temporary']))
             <a target="_blank" href="{{ (asset(\Storage::disk($field['disk'])->temporaryUrl(Arr::get($field, 'prefix', '').$field['value'], Carbon\Carbon::now()->addMinutes($field['temporary'])))) }}">
         @else
             <a target="_blank" href="{{ (asset(\Storage::disk($field['disk'])->url(Arr::get($field, 'prefix', '').$field['value']))) }}">
         @endif
+            @endif
         @else
             <a target="_blank" href="{{ (asset(Arr::get($field, 'prefix', '').$field['value'])) }}">
         @endif
-            {{-- baseline modified this to allow a display_field --}}
-            {{ $field['display_field'] ?? false ? $entry->{$field['display_field']} : $field['value'] }}
+            {{-- baseline modified this to allow a display_field and add filemanager support --}}
+            @if($field['display_field'] ?? false)
+                {{ $entry->{$field['display_field']} }}
+            @elseif(in_array(\Baseline\Backpack\Model\Traits\FileManager::class, class_uses($entry)) && $fileinfo = $entry->fmGetFileInfo($field['name']))
+                {{ $entry->{$fileinfo['meta_field']}['filename'] ?? null }}
+            @else
+                {{ $field['value'] }}
+            @endif
         </a>
     	<a href="#" class="file_clear_button btn btn-light btn-sm float-right" title="Clear file"><i class="la la-remove"></i></a>
     	<div class="clearfix"></div>
