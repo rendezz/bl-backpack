@@ -43,14 +43,18 @@ class CreateTool
         return $path;
     }
 
-    public static function createTransformer($model, $fields)
+    public static function createTransformer($model, $fields, $name = null, $namespace = 'App\Http\Transformers')
     {
+        $name = $name ?? $model . 'Transformer';
         $data = [
             'model' => $model,
             'fields' => $fields ?? [],
+            'class' => $name,
+            'namespace' => $namespace
         ];
-        $filename = $model . "Transformer.php";
-        $path = base_path('app/Http/Transformers/' . $filename);
+        $filename = "$name.php";
+        $basepath = preg_replace('/^App/', 'app', preg_replace('/\\\\/', '/', $namespace));
+        $path = base_path($basepath . '/' . $filename);
 
         self::writeViewToFile('transformer', $data, $path);
         return $path;
@@ -86,14 +90,15 @@ class CreateTool
         return $path;
     }
 
-    public static function createRequest($model,$fields,$ancestors) {
-        $filename = $model."Request.php";
+    public static function createRequest($model, $fields, $ancestors)
+    {
+        $filename = $model . "Request.php";
         $data = [
             'model' => $model,
             'fields' => $fields,
             'ancestors' => $ancestors,
         ];
-        $path = base_path('app/Http/Requests/Admin/'.$filename);
+        $path = base_path('app/Http/Requests/Admin/' . $filename);
         self::writeViewToFile('request', $data, $path);
         return $path;
     }
@@ -104,6 +109,9 @@ class CreateTool
         View::addLocation(__DIR__ . '/../../../../Templates/views');
         View::addNamespace('bl-backpack', __DIR__ . '/../../../../Templates/views');
         $php = view('bl-backpack::' . $view, $data);
+        if (!file_exists(dirname($file_path))) {
+            mkdir(dirname($file_path), 0755, true);
+        }
         file_put_contents($file_path, $php);
     }
 }

@@ -18,7 +18,7 @@ class CreateTransformer extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_transformer {model} {outbound_fields_comma_delimited}';
+    protected $signature = 'bl-backpack:create_transformer {model} {outbound_fields_comma_delimited} {--namespace= : defaults to App\\\\Http\\\\Transformers} {--name= : class name, defaults to <model>Transformer}';
 
     /**
      * The console command description.
@@ -45,14 +45,21 @@ class CreateTransformer extends Command
     public function handle()
     {
         $model = $this->argument("model");
-        $fields = $this->argument("outbound_fields_comma_delimited") ? explode(",",$this->argument("outbound_fields_comma_delimited")) : [];
+        $fields = $this->argument("outbound_fields_comma_delimited") ? explode(",", $this->argument("outbound_fields_comma_delimited")) : [];
+        $name = $this->option('name');
+        $namespace = $this->option('namespace');
+        if ($namespace && !str_contains($namespace,'\\')) {
+            throw new \Exception("No backslashes found in namespace, please ensure you escape your namespace with double backslashes (\\\\)");
+        }
 
         $filename = CreateTool::createTransformer(
             $model,
-            $fields
-);
+            $fields,
+            $name,
+            $namespace
+        );
 
-        print("Created transformer ".$filename."\n");
+        print("Created transformer " . $filename . "\n");
 
     }
 }
