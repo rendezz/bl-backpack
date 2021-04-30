@@ -13,6 +13,9 @@ class SecurityHelper {
 
     public static function random_str($length, $keyspace = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ')
     {
+        if($keyspace == null || $keyspace == "") {
+            $keyspace = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        }
         $str = '';
         $max = mb_strlen($keyspace, '8bit') - 1;
         for ($i = 0; $i < $length; ++$i) {
@@ -21,10 +24,10 @@ class SecurityHelper {
         return $str;
     }
 
-    public static function random_str_unique_in_db($length, $query, $field_name, $keyspace = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+    public static function random_str_unique_in_db($length, $query, $field_name, $keyspace = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', $prefix = "") {
         $key = "";
         do {
-            $key = self::random_str($length, $keyspace);
+            $key = $prefix.self::random_str($length, $keyspace);
             $try_query = clone $query;
         } while ($try_query->where($field_name,$key)->first());
         return $key;
