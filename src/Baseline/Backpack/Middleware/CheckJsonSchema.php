@@ -24,7 +24,7 @@ class CheckJsonSchema
      */
     public function handle($request, \Closure $next, $guard = null)
     {
-        $type = preg_replace('/[^\w_]/','.',Route::getCurrentRoute()->getName());
+        $type = preg_replace('/[^\w_-]/','.',Route::getCurrentRoute()->getName());
         $body = $request->getContent();
         if(!$this->validateRequestReturnErrors($type,json_decode($body))) {
             return response()->json([ 'errors' => $this->errors ],400);
