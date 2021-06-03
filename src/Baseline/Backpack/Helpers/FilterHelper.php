@@ -81,7 +81,7 @@ class FilterHelper
         $crud->addFilter(['type' => 'dropdown', 'name' => 'whereInArray_'.$attribute, 'label' => $label],
             $selection,
             function ($value) use ($crud, $attribute) {
-                $crud->addClause('where', $attribute, $value);
+                $crud->addClause('where', $crud->model->getTable() . ".".$attribute, $value);
             });
     }
 
