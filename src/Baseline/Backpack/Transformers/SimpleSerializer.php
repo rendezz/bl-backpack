@@ -14,7 +14,7 @@ class SimpleSerializer extends \League\Fractal\Serializer\DataArraySerializer
      *
      * @return array
      */
-    public function collection(string $resourceKey, array $data) : array
+    public function collection(?string $resourceKey, array $data) : array
     {
         return $data;
     }
@@ -27,7 +27,7 @@ class SimpleSerializer extends \League\Fractal\Serializer\DataArraySerializer
      *
      * @return array
      */
-    public function item(string $resourceKey, array $data) : array
+    public function item(?string $resourceKey, array $data) : array
     {
         return $data;
     }
@@ -37,7 +37,7 @@ class SimpleSerializer extends \League\Fractal\Serializer\DataArraySerializer
      *
      * @return array
      */
-    public function null() : array
+    public function null() : ?array
     {
         return [];
     }
