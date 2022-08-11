@@ -22,6 +22,7 @@ use Intervention\Image\Facades\Image;
 
 trait BaselineCoreController
 {
+
     public $basename;
     public $global_access;
     public $dependency_fields;
@@ -52,6 +53,8 @@ trait BaselineCoreController
         $this->crud->setModel($config['model']);
         $this->crud->setRoute(RouteHelper::parseRoute($config['full_route']));
         $this->crud->setEntityNameStrings($config['entity_name_strings'][0], $config['entity_name_strings'][1]);
+        // limits the where queries to tenant and parents
+        ControllerHelper::limitSearchAndEntries($this);
 
         config(['backpack.base.scripts' => array_merge(config('backpack.base.scripts'), ['bl-backpack/js/core.js'])]);
 

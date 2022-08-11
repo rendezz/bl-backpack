@@ -5,6 +5,9 @@ namespace Baseline\Backpack;
 
 
 use Baseline\Backpack\Crud\BaselineCrudPanel;
+use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\Helpers\MiscHelper;
+use Baseline\Backpack\Helpers\UIHelper;
 use Baseline\Backpack\Helpers\ValidationHelper;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Routing\Router;
@@ -42,10 +45,8 @@ class BlBpServiceProvider extends ServiceProvider
     {
         $this->publish();
 
-        // Make our crud panel the default
-        $this->app->extend('crud', function () {
-            return new BaselineCrudPanel();
-        });
+        // setup the crud panel
+        $this->setupCrudPanel();
 
         // lets add this recursive method to collections
         \Illuminate\Support\Collection::macro('recursive', function () {
@@ -80,10 +81,10 @@ class BlBpServiceProvider extends ServiceProvider
 
     private function addValidators()
     {
-        ValidationHelper::addValidator('valid_basename',"The :attribute be a valid basename");
-        ValidationHelper::addValidator('valid_long',"The :attribute be a valid longitude");
-        ValidationHelper::addValidator('valid_lat',"The :attribute be a valid latitude");
-        ValidationHelper::addValidator('value_if',"The :attribute is required");
+        ValidationHelper::addValidator('valid_basename', "The :attribute be a valid basename");
+        ValidationHelper::addValidator('valid_long', "The :attribute be a valid longitude");
+        ValidationHelper::addValidator('valid_lat', "The :attribute be a valid latitude");
+        ValidationHelper::addValidator('value_if', "The :attribute is required");
         ValidationHelper::addValidator('in_tenant', "The :attribute does not exist");
         ValidationHelper::addValidator('unique_in_parent', "The :attribute has already been taken");
         ValidationHelper::addValidator('in_parent', "The :attribute does not exist");
@@ -126,9 +127,81 @@ class BlBpServiceProvider extends ServiceProvider
 
     private function addBladeDirectives()
     {
-        Blade::directive('include_once', function($expression) {
+        Blade::directive('include_once', function ($expression) {
             $expression = Blade::stripParentheses($expression);
             return "<?php echo \\Baseline\\Backpack\\Helpers\\BladeDirectives::mustInclude($expression) ? \$__env->make({$expression}, \Illuminate\Support\Arr::except(get_defined_vars(), ['__data', '__path']))->render() : ''; ?>";
+        });
+    }
+
+    private function setupCrudPanel(): void
+    {
+        $crud = app('crud');
+
+        $crud->controller = null;
+        $crud->stylesheets = [];
+        $crud->stylelets = [];
+        $crud->scripts = [];
+        $crud->modules = [];
+        $crud->scriptlets = [];
+        $crud->modulelets = [];
+        $crud->modals = [];
+        $crud->breadcrumbs = [];
+        $crud->subtitle = null;
+        $crud->title = null;
+        $crud->table_loading = "";
+        $crud->data = [];
+        $crud->basename = "";
+        $crud->baseroute = "";
+
+        // Buttons
+        $crud->macro('setButtonsIconsOnly', function (bool $iconsOnly) {
+            $this->setOperationSetting('buttons.iconsOnly', $iconsOnly);
+        });
+        $crud->macro('showChildrenButtons', function (bool $show) {
+            $this->setOperationSetting('children.buttons.show', $show);
+        });
+
+        $crud->macro('getChildrenButtons', function () {
+            if ($this->getOperationSetting('children.buttons.show')) {
+                $inline = [];
+                $dropdown = [];
+                $children = collect(ControllerHelper::getControllerConfigs())->where('parent', $this->basename)->toArray();
+                foreach ($children as $child) {
+                    if (!MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'disabled'])) {
+                        if (MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'type']) == 'inline') {
+                            $inline[] = UIHelper::buildButton($child);
+                        } else {
+                            $dropdown[] = UIHelper::buildButton($child);
+                        }
+                    }
+                }
+                uasort($inline, function ($a, $b) {
+                    return $a['priority'] <=> $b['priority'];
+                });
+                uasort($dropdown, function ($a, $b) {
+                    return $a['priority'] <=> $b['priority'];
+                });
+                return ['dropdown' => $dropdown, 'inline' => $inline];
+            }
+        });
+
+        // Popup
+        $crud->macro('getPopupView', function () {
+            return $this->get('popup.view') ?? 'crud::popup';
+        });
+
+        $crud->macro('setPopupView', function ($view, $large = false) {
+            $this->set('popup.view', $view);
+            $this->setOperationSetting('modal_class', 'modal-info' . ($large ? ' modal-lg' : ''), 'popup');
+        });
+
+        // Dashboard
+        $crud->macro('getDashboardView', function () {
+            return $this->get('dashboard.view') ?? 'crud::dashboard';
+        });
+
+        $crud->macro('setDashboardView', function ($view) {
+            $this->set('dashboard.view', $view);
         });
     }
 

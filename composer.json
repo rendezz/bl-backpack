@@ -14,9 +14,9 @@
         }
     ],
     "require": {
-	"php": "^8.0",
+	    "php": ">=8.0",
         "laravel/framework": ">=8.0",
-        "backpack/crud": ">=4.1",
+        "backpack/crud": "^5.0",
         "propaganistas/laravel-phone": "^4.2",
         "intervention/image": "^2.5"
     },

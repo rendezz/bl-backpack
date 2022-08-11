@@ -86,8 +86,6 @@ trait ListOperation
     public function search() {
         // Checks if we have access to this route
         $this->checkAccessOrFail();
-        // Adds additional parameters to the SQL to ensure partner and parent route parameter scope
-        $this->limitSearchAndEntries($this);
         // Lets get our count before backpack applies the searches and filters
         $totalRows = $this->crud->count();
         // Adding the children buttons

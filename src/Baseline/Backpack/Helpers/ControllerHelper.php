@@ -132,4 +132,44 @@ class ControllerHelper
             return implode(" ", array_map('ucfirst', explode(" ", $config['entity_name_strings'][1])));
         }
     }
+
+    /**
+     * Adds the required SQL clauses to ensure that the scope is defined according to partner and route parameters
+     *
+     * @param $controller The controller running the route
+     */
+    public static function limitSearchAndEntries($controller)
+    {
+        $wheres = [];
+        // If we are requesting global access and we are the super partner, we don't apply the partner_id limit
+        if ($controller->global_access && TenantHelper::amISuperTenant()) {
+            Log::info("Skipping tenant check for this route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
+        } else {
+            // in every other circumstance we do (SECURITY!!)
+            //$controller->crud->addClause('where', $controller->crud->model->getTable().'.'.(config('tenant.foreign_key')), session(config('tenant.foreign_key')));
+            $wheres[$controller->crud->model->getTable().'.'.(config('tenant.foreign_key'))] = session(config('tenant.foreign_key'));
+        }
+        $parameters = Route::current()->parameters();
+        // Make sure all parameters are in the where clause
+        //Log::debug(print_r($controller->ignore_parents,true));
+        foreach ($parameters as $param => $value) {
+            if ($controller->basename != $param) {
+                //$controller->crud->addClause('where', $param . '_id', $value);
+                if($controller->ignore_parents[$controller->basename][$param] ?? null) {
+                    //Log::warning("We are not adding parent $param to security where clause because it is listed as being ignored on $controller->basename");
+                } else {
+                    //Log::debug("Adding $controller->basename - ".$param." ".(debug_backtrace()[1]['function']));
+                    $wheres[$param . '_id'] = $value;
+                }
+            }
+        }
+        if($wheres) {
+            $controller->crud->addClause('where',function($query) use ($wheres) {
+                foreach($wheres as $field => $value) {
+                    $query->where($field,$value);
+                }
+            });
+        }
+    }
+
 }

@@ -24,9 +24,13 @@ class UIHelper
 
     public static function makeListRowClickToAddress($crud, $pre_id_url, $post_id_url = "")
     {
-        if(!Str::endsWith($pre_id_url,'/')) { $pre_id_url = $pre_id_url."/"; }
-        if($post_id_url && !Str::startsWith($post_id_url,'/')) { $post_id_url = "/".$post_id_url; }
-        self::makeListRowClickable($crud,"function() { location.href = '$pre_id_url' + id + '$post_id_url'; }");
+        if (!Str::endsWith($pre_id_url, '/')) {
+            $pre_id_url = $pre_id_url . "/";
+        }
+        if ($post_id_url && !Str::startsWith($post_id_url, '/')) {
+            $post_id_url = "/" . $post_id_url;
+        }
+        self::makeListRowClickable($crud, "function() { location.href = '$pre_id_url' + id + '$post_id_url'; }");
     }
 
     public static function makeListRowClickable($crud, $function)
@@ -38,5 +42,20 @@ class UIHelper
     public static function addLoaderToSave($crud, $title = null, $text = null, $icon = null)
     {
         $crud->scriptlets[] = view('baseline.js.add_loader_to_save', ['title' => $title, 'text' => $text, 'icon' => $icon]);
+    }
+
+    /**
+     * @param $child
+     * @return array
+     */
+    public static function buildButton($child): array
+    {
+        return [
+            'icon' => MiscHelper::getNestedArrayValuesSafely($child, ['icon']) ?? 'la-cog',
+            'basename' => MiscHelper::getNestedArrayValuesSafely($child, ['basename']),
+            'type' => MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'type']) ?? 'inline',
+            'label' => MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'label']) ?? MiscHelper::ucfirst_all($child['entity_name_strings'][1]),
+            'priority' => MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'priority']) ?? 10,
+        ];
     }
 }
