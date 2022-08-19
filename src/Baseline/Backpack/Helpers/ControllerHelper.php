@@ -146,8 +146,12 @@ class ControllerHelper
             Log::info("Skipping tenant check for this route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
         } else {
             // in every other circumstance we do (SECURITY!!)
-            //$controller->crud->addClause('where', $controller->crud->model->getTable().'.'.(config('tenant.foreign_key')), session(config('tenant.foreign_key')));
-            $wheres[$controller->crud->model->getTable().'.'.(config('tenant.foreign_key'))] = session(config('tenant.foreign_key'));
+            if($controller->crud->basename == config('tenant.relation')) {
+                // we can't add the standard here, we need to add the key, not the foreign key
+                $wheres[$controller->crud->model->getTable() . '.id'] = session(config('tenant.foreign_key'));
+            } else {
+                $wheres[$controller->crud->model->getTable() . '.' . (config('tenant.foreign_key'))] = session(config('tenant.foreign_key'));
+            }
         }
         $parameters = Route::current()->parameters();
         // Make sure all parameters are in the where clause
