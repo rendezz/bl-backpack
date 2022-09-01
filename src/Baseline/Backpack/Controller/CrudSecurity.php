@@ -17,9 +17,14 @@ use Illuminate\Support\Facades\Route;
 trait CrudSecurity
 {
     public $ignore_parents = [];
+    public $map_parents = [];
 
     public function ignoreParentsWithEntries($controller,$parent_name) {
         $controller->ignore_parents[$controller->basename][$parent_name] = 1;
+    }
+
+    public function mapParentToAlternateId($controller,$parent_name,$mapped_name) {
+        $controller->map_parents[$controller->basename][$parent_name] = $mapped_name;
     }
 
     /**

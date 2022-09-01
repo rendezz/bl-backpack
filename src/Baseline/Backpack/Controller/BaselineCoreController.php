@@ -53,6 +53,11 @@ trait BaselineCoreController
         $this->crud->setModel($config['model']);
         $this->crud->setRoute(RouteHelper::parseRoute($config['full_route']));
         $this->crud->setEntityNameStrings($config['entity_name_strings'][0], $config['entity_name_strings'][1]);
+        if($config['map_parents'] ?? null) {
+            foreach($config['map_parents'] as $parent => $map) {
+                $this->mapParentToAlternateId($this, $parent, $map);
+            }
+        }
         // limits the where queries to tenant and parents
         ControllerHelper::limitSearchAndEntries($this);
 

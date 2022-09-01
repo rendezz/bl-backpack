@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Helpers;
 
 
 use Baseline\Backpack\Helpers\ClassFinder;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -157,11 +158,16 @@ class ControllerHelper
         // Make sure all parameters are in the where clause
         //Log::debug(print_r($controller->ignore_parents,true));
         foreach ($parameters as $param => $value) {
+            // we check if the column exists
+            //  && Schema::hasColumn($controller->crud->model->getTable(),($param."_id"))
             if ($controller->basename != $param) {
                 //$controller->crud->addClause('where', $param . '_id', $value);
                 if($controller->ignore_parents[$controller->basename][$param] ?? null) {
                     //Log::warning("We are not adding parent $param to security where clause because it is listed as being ignored on $controller->basename");
-                } else {
+                } elseif (($controller->map_parents[$controller->basename][$param] ?? null) !== null) {
+                    // map a parent to another foreign key
+                    $wheres[$controller->map_parents[$controller->basename][$param]."_id"] = $value;
+                }else {
                     //Log::debug("Adding $controller->basename - ".$param." ".(debug_backtrace()[1]['function']));
                     $wheres[$param . '_id'] = $value;
                 }
