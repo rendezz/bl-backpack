@@ -107,7 +107,8 @@ trait BaselineCoreController
                         $breadcrumbs[$model::findOrFail($part)->name ??
                         $model::findOrFail($part)->username ??
                         $model::findOrFail($part)->basename ??
-                        ucwords($config['entity_name_strings'][0])] = ($method ? url(config('backpack.base.route_prefix') . "/" . RouteHelper::parseRoute($config['route']) . "/$part/$method") : false);
+                        ucwords($config['entity_name_strings'][0])] = ($method ? url(($config['baseroute'] ?? config('backpack.base.route_prefix'))
+                            . "/" . RouteHelper::parseRoute($config['route']) . "/$part/$method") : false);
                         $last_config = $config;
                     }
                 } else {
@@ -116,7 +117,8 @@ trait BaselineCoreController
                     if ($config) {
                         $class = $config['controller']['class'];
                         if (method_exists($class, 'index')) {
-                            $breadcrumbs[ucwords($config['entity_name_strings'][1])] = url(config('backpack.base.route_prefix') . "/" . RouteHelper::parseRoute($config['route']));
+                            $breadcrumbs[ucwords($config['entity_name_strings'][1])] = url(($config['baseroute'] ?? config('backpack.base.route_prefix'))
+                                . "/" . RouteHelper::parseRoute($config['route']));
                         }
                     } else {
                         if ($part != 'dashboard') {
