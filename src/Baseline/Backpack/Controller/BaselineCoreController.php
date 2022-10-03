@@ -103,8 +103,9 @@ trait BaselineCoreController
                             $method = 'dashboard';
                         }
                         $model = $config['model'];
+                        $descriptor_attribute = $config['descriptor_attribute'] ?? 'name';
                         // we hunt for the name, otherwise we default to the entity name
-                        $breadcrumbs[$model::findOrFail($part)->name ??
+                        $breadcrumbs[$model::findOrFail($part)->{$descriptor_attribute} ??
                         $model::findOrFail($part)->username ??
                         $model::findOrFail($part)->basename ??
                         ucwords($config['entity_name_strings'][0])] = ($method ? url(($config['baseroute'] ?? config('backpack.base.route_prefix'))
