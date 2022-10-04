@@ -203,8 +203,9 @@ trait BaselineCoreController
         return $return === "1" || is_array($return) || preg_match('/^HTTP\/1\.[0-9] 302 Found/', $return);
     }
 
-    protected function getParentId($basename)
+    protected function getParentId($basename = null)
     {
+        if($basename == null) { $basename = collect(\Illuminate\Support\Facades\Route::current()->parameterNames())->last(); }
         if (in_array($basename, Route::current()->parameterNames())) {
             $parent = Route::current()->parameter($basename);
             return $parent;
@@ -213,8 +214,9 @@ trait BaselineCoreController
         }
     }
 
-    protected function getParentObject($basename)
+    protected function getParentObject($basename = null)
     {
+        if($basename == null) { $basename = collect(\Illuminate\Support\Facades\Route::current()->parameterNames())->last(); }
         $id = $this->getParentId($basename);
         $config = ControllerHelper::getControllerConfigByBasename($basename);
         if ($id && $config) {
