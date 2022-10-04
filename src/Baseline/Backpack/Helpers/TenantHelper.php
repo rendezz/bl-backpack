@@ -9,6 +9,7 @@
 namespace Baseline\Backpack\Helpers;
 
 
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Log;
 
 class TenantHelper
@@ -39,11 +40,15 @@ class TenantHelper
 
     public static function checkCurrentTenantOwns($id,$class) {
         $current_tenant_id = self::currentTenant()->id;
+        if($morph = Relation::getMorphedModel($class)) {
+            $class = $morph;
+        }
         $obj = $class::find($id);
         if($obj) {
-            $result = $obj->{config('tenant.foreign_key')} == $current_tenant_id;
+            $tenant_key = config('tenant.model') == $class ? 'id' : config('tenant.foreign_key');
+            $result = $obj->{$tenant_key} == $current_tenant_id;
             if(!$result) {
-                LogHelper::hack("Possible hack attempt, trying to access a $class with id $id to tenant ".$current_tenant_id." when its tenant is ".$obj->{config('tenant.foreign_key')});
+                LogHelper::hack("Possible hack attempt, trying to access a $class with id $id to tenant ".$current_tenant_id." when its tenant is ".$obj->{$tenant_key});
             }
             return $result;
         } else {
