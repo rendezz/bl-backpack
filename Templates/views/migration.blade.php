@@ -21,11 +21,13 @@ class {{ $class }} extends Migration
             $table->bigInteger('{{ $ancestor }}_id');
 @endforeach
 @foreach($fields ?? [] as $field)
-@if($field == 'enabled')
+    @if($field == 'enabled')
             $table->boolean('{{ $field }}')->default(true);
-@else
+    @elseif($field == 'basename')
+            $table->string('{{ $field }}');
+    @else
             $table->string('{{ $field }}')->nullable();
-@endif
+   @endif
 @endforeach
         });
 

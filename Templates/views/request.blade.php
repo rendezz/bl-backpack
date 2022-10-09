@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use Baseline\Backpack\Helpers\RouteHelper;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
 {
@@ -28,6 +29,7 @@ class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
 @foreach($fields ?? [] as $field)
 @if($field == 'enabled')
         $rules['{{ $field }}'] = 'required|boolean';
+@elseif($field == 'basename')
 @elseif(Str::contains(strtolower($field),'phone'))
         $rules['{{ $field }}'] = 'required|phone:AUTO,'.implode(',',config('bl-backpack.validation.numbers_supported',[])).'|max:255';
 @elseif(Str::contains(strtolower($field),'mail'))
@@ -39,6 +41,16 @@ class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
     }
 
     public function addCreateRules(&$rules) {
+@if(in_array('basename',$fields ?? []))
+        $rules['basename'] = ['required','min:2','max:100','valid_basename',Rule::unique('{{ $table }}')->where(fn ($query) =>
+@if($route_parent ?? null)
+            $query->where('{{ $route_parent }}_id', request()->input('{{ $route_parent }}_id')
+@else
+            $query->where('partner_id', PartnerHelper::currentPartnerId())
+@endif
+        //
+        ))];
+@endif
         //$rules['basename'] = 'required|valid_basename|unique:form,basename,'.request('id','NULL').',id,partner_id,'.PartnerHelper::currentPartnerId();
     }
 

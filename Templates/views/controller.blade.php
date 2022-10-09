@@ -63,7 +63,7 @@ class {{ $model }}Controller extends CrudController
         'basename' => '{{ $basename }}',
         'icon' => 'la-cog',
         @if($route_parent ?? false)'parent' => '{{ $route_parent }}', // optional
-@else
+
         // The button menu items on parents
         'parent_index' => [
             'disabled' => false,
@@ -120,7 +120,13 @@ class {{ $model }}Controller extends CrudController
         //$this->crud->addColumn(['name' => 'field_name', 'label' => 'Nice Label', 'type' => 'text']);
         //$this->crud->addColumn(['name' => 'enabled', 'label' => 'Enabled', 'type' => 'active_checkbox']);
         // Filters
+@if(in_array('enabled',$fields))
+        FilterHelper::addEnabledFilter($this->crud,"Enabled","enabled");
+@else
         // FilterHelper::addEnabledFilter($this->crud,"Enabled","enabled");
+@endif
+        // Top Buttons
+        // $this->crud->addButton('top', 'back', 'view', 'vendor.backpack.crud.buttons.back_to_dashboard', 'beginning');
         // Add line buttons
 
         // set default order
@@ -155,6 +161,10 @@ class {{ $model }}Controller extends CrudController
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Fields for create only
+@if(in_array('basename',$fields))
+        $this->crud->field('basename')->label('Basename')
+            ->type('basename')->generate_from('name')->after('name')->wrapper(['class' => 'form-group col-md-6']);
+@endif
         //$this->crud->field('field_name')->label('Nice Label')->type('text')->hint('Instruction Text');
         // Setup dependency fields (optional)
         //$this->setDependencyFields($this->getDependencyFields());
@@ -164,9 +174,9 @@ class {{ $model }}Controller extends CrudController
             'name' => 'Save',
             'redirect' => function($crud, $request, $itemId) {
                 // return to the list
-                return $this->getReturnAddress() ?? $this->crud->route;
+                {{ in_array('dashboard',$operations) ? '// ' : '' }}return $this->getReturnAddress() ?? $this->crud->route;
                 // return to a dashboard
-                //return $this->getReturnAddress() ?? $this->crud->route . "/" . $this->crud->entry->id . "/dashboard";
+                {{ in_array('dashboard',$operations) ? '' : '// ' }}return $this->getReturnAddress() ?? $this->crud->route . "/" . $this->crud->entry->id . "/dashboard";
             }
         ]);
         // Setup other stuff for the create page
@@ -187,6 +197,10 @@ class {{ $model }}Controller extends CrudController
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Update specific fields
+@if(in_array('basename',$fields))
+    $this->crud->field('basename')->label('Basename')
+            ->after('name')->type('immutable')->wrapper(['class' => 'form-group col-md-6']);
+@endif
         //$this->crud->field('field_name')->label('Nice Label')->type('text')->hint('Instruction Text');
         // Setup dependency fields (optional)
         //$this->setDependencyFields($this->getDependencyFields());
@@ -196,9 +210,9 @@ class {{ $model }}Controller extends CrudController
             'name' => 'Save',
             'redirect' => function($crud, $request, $itemId) {
                 // return to the list
-                return $this->getReturnAddress($this->crud->getCurrentEntryId()) ?? $this->crud->route;
+                {{ in_array('dashboard',$operations) ? '// ' : '' }}return $this->getReturnAddress($this->crud->getCurrentEntryId()) ?? $this->crud->route;
                 // return to a dashboard
-                //return $this->getReturnAddress($this->crud->getCurrentEntryId()) ?? $this->crud->route . "/" . $request->input('id') . "/dashboard";
+                {{ in_array('dashboard',$operations) ? '' : '// ' }}return $this->getReturnAddress($this->crud->getCurrentEntryId()) ?? $this->crud->route . "/" . $request->input('id') . "/dashboard";
             }
         ]);
         // Setup other stuff for the create page
@@ -231,6 +245,10 @@ class {{ $model }}Controller extends CrudController
             ->target(['longitude' => 'longitude', 'latitude' => 'latitude', 'address' => 'address']);
        $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
             ->type('textarea');
+@elseif($field == 'name' && in_array('basename',$fields))
+        $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
+            ->wrapper(['class' => 'form-group col-md-6']);
+@elseif($field == 'basename') {{-- No basename field, handled in setupC/U --}}
 @else
         $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}');
 @endif

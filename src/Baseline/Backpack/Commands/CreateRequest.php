@@ -18,7 +18,7 @@ class CreateRequest extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_request {model} {ancestors_comma_delimited} {fields_comma_delimited}';
+    protected $signature = 'bl-backpack:create_request {table} {model} {ancestors_comma_delimited} {fields_comma_delimited} {route_parent}';
 
     /**
      * The console command description.
@@ -47,8 +47,10 @@ class CreateRequest extends Command
         $model = $this->argument("model");
         $fields = $this->argument("fields_comma_delimited") ? explode(",",$this->argument("fields_comma_delimited")) : [];
         $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
+        $table = $this->argument('table');
+        $route_parent = $this->argument('route_parent');
 
-        $filename = CreateTool::createRequest($model,$fields,$ancestors);
+        $filename = CreateTool::createRequest($model,$fields,$ancestors,$table,$route_parent);
         print("Created request ".$filename."\n");
     }
 }

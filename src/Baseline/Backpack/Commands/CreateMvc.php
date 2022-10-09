@@ -62,7 +62,7 @@ class CreateMvc extends Command
         print("Created model ".$filename."\n");
         $filename = CreateTool::createController($model,$route_basename,$name_singular,$name_plural,$operations,$fields,$ancestors,$route_parent,$baseroute);
         print("Created controller ".$filename."\n");
-        $filename = CreateTool::createRequest($model,$fields,$ancestors);
+        $filename = CreateTool::createRequest($model,$fields,$ancestors,$table,$route_parent);
         print("Created request ".$filename."\n");
         print("!!!!NB!!!! run composer dump-autoload\n");
 

@@ -39,7 +39,12 @@ class {{ $model }} extends Model
 @endforeach
     ];
 
-    protected $noupdate = [ '{{ $tenant['foreign_key'] }}' ];
+    protected $noupdate = [
+        '{{ $tenant['foreign_key'] }}',
+@if(in_array('basename',$fields ?? []))
+        'basename',
+@endif
+    ];
 
     protected static function boot()
     {

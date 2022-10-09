@@ -90,13 +90,15 @@ class CreateTool
         return $path;
     }
 
-    public static function createRequest($model, $fields, $ancestors)
+    public static function createRequest($model, $fields, $ancestors, $table, $route_parent)
     {
         $filename = $model . "Request.php";
         $data = [
             'model' => $model,
             'fields' => $fields,
             'ancestors' => $ancestors,
+            'table' => $table,
+            'route_parent' => $route_parent,
         ];
         $path = base_path('app/Http/Requests/Admin/' . $filename);
         self::writeViewToFile('request', $data, $path);
