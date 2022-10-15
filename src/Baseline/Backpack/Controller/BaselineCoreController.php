@@ -353,11 +353,12 @@ trait BaselineCoreController
     {
         // field dependency helper
         if ($this->dependency_fields) {
-            $this->crud->scriptlets[] = view('baseline.js.field_management', ["fields" => $this->dependency_fields]);
+            //$this->crud->scriptlets[] = view('baseline.js.field_management', ["fields" => $this->dependency_fields]);
+            $this->crud->scripts[] = '/bl-backpack/js/field_management.js';
+            $this->crud->scriptlets[] = '$(function() { fm_apply('.json_encode($this->dependency_fields, JSON_HEX_TAG).'); })';
         }
         // If we have a confimed_password field, then we need this view to manage it.
         $confirmed_password_fields = [];
-        //dd($this->crud->fields());
         foreach ($this->crud->fields() as $name => $field) {
             if (isset($field['type']) && $field['type'] == 'confirmed_password') {
                 $confirmed_password_fields[] = $field['name'];
