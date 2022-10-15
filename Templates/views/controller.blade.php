@@ -261,7 +261,12 @@ class {{ $model }}Controller extends CrudController
 /*
     private function getDependencyFields() {
         return [
-            // field name
+            // this will get run as before any of the other changes (used to hide everything before something is shown)
+            '_unset' => [
+                'webhook_url' => ['disabled' => true, 'parent_visible' => false ],
+                'msg_app_password' => ['disabled' => true, 'parent_visible' => false ],
+            ],
+            // field name or selector [name=applies_to]
             'applies_to' => [
                 // switch/case values
                 'site' => [
