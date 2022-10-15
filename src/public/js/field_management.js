@@ -10,6 +10,7 @@ function fm_apply(fields) {
         }
         if (field.is('select')) {
             field.change(function () {
+                //console.log(`Select ${$(this).prev().attr('name')} changed and ${$(this).find(':selected').val()} selected`);
                 fm_apply_changes_to_default(changes, $(this), fm_unset);
             });
             // run now
@@ -22,10 +23,9 @@ function fm_apply(fields) {
                     // checkboxes aren't named anymore, so we look for the hidden field, check if the checkbox follows it (linked), then work with that
                     checkbox_field = field.next();
                     radios = field.parent().find('input[type=radio]');
-                    if (checkbox_field.attr('type') == 'checkbox') {
-                        field = checkbox_field;
-                        field.click(function (e) {
-                            //console.log(`Checkbox ${$(this).prev().attr('name')} clicked and set checked to ${$(this).prop('checked')}`);
+                    if (checkbox_field && checkbox_field.attr('type') == 'checkbox') {
+                        checkbox_field.on('change',function (e) {
+                            //console.log(`Checkbox ${$(this).prev().attr('name')} clicked and set checked to ${$(this).prop('checked') ?? 'false'}`);
                             fm_apply_changes_to_checkbox(changes, $(this), fm_unset);
                         });
                         // run now
@@ -61,7 +61,7 @@ function fm_apply_changes_to_default(changes, field, unset, init_field_change = 
     if (unset) {
         fm_process_actions(unset, init_field_change);
     }
-    //console.log(`Processing triggers on ${field.attr('name')}`);
+    //console.log(`Processing triggers on ${field.attr('name')}${init_field_change ? ' (init)' : ''}`);
     let mydefault = undefined;
     for (const val in changes) {
         let actions = changes[val];
@@ -99,7 +99,7 @@ function fm_apply_changes_to_checkbox(changes, field, unset, init_field_change =
 
 function fm_process_actions(actions, init_field_change = false) {
     for (const name in actions) {
-        //console.log(`  Taking actions on ${name}`);
+        //console.log(`  Taking actions on ${name}${init_field_change ? ' (init)' : ''}`);
         let target_field = $("[" + (name.indexOf("=") >= 0 ? '' : "name=") + name + "]");
         let action = actions[name];
 
@@ -116,7 +116,7 @@ function fm_process_value(target_field, action, init_field_change = false) {
     if ('value' in action) {
         // don't erase startup values during init
         if (target_field.val() == "" || !init_field_change) {
-            //console.log(`    Setting ${target_field.attr('name')} to ${action.value}`);
+            //console.log(`    Setting ${target_field.attr('name')} to ${action.value}${init_field_change ? ' (init)' : ''}`);
             target_field.val(action.value);
         }
     }
@@ -130,7 +130,7 @@ function fm_process_disabled(target_field, action, init_field_change = false) {
 
 function fm_process_checked(target_field, action, init_field_change = false) {
     if ('checked' in action && !init_field_change) {
-        //console.log(`    ${action.checked ? 'checking' : 'unchecking'} ${target_field.attr('name')}`);
+        //console.log(`    ${action.checked ? 'checking' : 'unchecking'} ${target_field.attr('name')}${init_field_change ? ' (init)' : ''}`);
         // change the attached hidden value
         target_field.val(action.checked ? 1 : 0);
         // tick the actual checkbox (next field)
@@ -140,10 +140,17 @@ function fm_process_checked(target_field, action, init_field_change = false) {
 
 function fm_process_parent_visible(target_field, action, init_field_change = false) {
     if ('parent_visible' in action) {
-        //console.log(`    Making parent of ${target_field.attr('name')} ${action.parent_visible ? 'visible' : 'invisible'}`);
+        //console.log(`    Making parent of ${target_field.attr('name')} ${action.parent_visible ? 'visible' : 'invisible'}${init_field_change ? ' (init)' : ''}`);
         target_field.parent().css('display', action.parent_visible ? '' : 'none');
-        target_field.trigger("change");
-        target_field.trigger("click");
+        if(!init_field_change) {
+            if (target_field.next().attr('type') == 'checkbox') {
+                target_field.next().trigger("change");
+                //target_field.next().trigger("click");
+            } else {
+                target_field.trigger("change");
+                target_field.trigger("click");
+            }
+        }
     }
 }
 
@@ -152,7 +159,7 @@ function fm_process_grand_parent_visible(target_field, action, init_field_change
     if ('grand_parent_visible' in action) key = 'grand_parent_visible';
     if ('parent2_visible' in action) key = 'parent2_visible';
     if (key) {
-        //console.log(`    Making grandparent of ${target_field.attr('name')} ${action[key] ? 'visible' : 'invisible'}`);
+        //console.log(`    Making grandparent of ${target_field.attr('name')} ${action[key] ? 'visible' : 'invisible'}${init_field_change ? ' (init)' : ''}`);
         target_field.parent().parent().css('display', action[key] ? '' : 'none');
         target_field.trigger("change");
         target_field.trigger("click");
@@ -161,13 +168,13 @@ function fm_process_grand_parent_visible(target_field, action, init_field_change
 
 function fm_process_function(target_field, action, init_field_change = false) {
     if ('function' in action) {
-        //console.log(`    Executing function because of change on ${target_field.attr('name')}`);
+        //console.log(`    Executing function because of change on ${target_field.attr('name')}${init_field_change ? ' (init)' : ''}`);
         eval(action.function);
     }
 }
 
 function fm_enable_input(target_field, enabled, init_field_change = false) {
-    //console.log(`    ${enabled ? 'Enabling' : 'Disabling'} ${target_field.attr('name')}`);
+    //console.log(`    ${enabled ? 'Enabling' : 'Disabling'} ${target_field.attr('name')}${init_field_change ? ' (init)' : ''}`);
     // special case of checkbox combo
     if (target_field.attr('type') == 'hidden' && target_field.next().attr('type') == 'checkbox') {
         // do the checkbox too
