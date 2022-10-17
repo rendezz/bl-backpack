@@ -1,6 +1,11 @@
 function fm_apply(fields) {
     let fm_unset = fields._unset ? fields._unset : false;
+    let fm_init = fields._init ? fields._init : false;
     let postSetup = [];
+    postSetup.push(function() {
+        if (fm_init) fm_process_actions(fm_init, true);
+        if (fm_unset) fm_process_actions(fm_unset, true);
+    });
     for (const fieldkey in fields) {
         if (fieldkey == '_unset') continue;
         let changes = fields[fieldkey];
@@ -10,11 +15,13 @@ function fm_apply(fields) {
         }
         if (field.is('select')) {
             field.change(function () {
-                //console.log(`Select ${$(this).prev().attr('name')} changed and ${$(this).find(':selected').val()} selected`);
+                if (fm_unset) fm_process_actions(fm_unset);
+                //console.log(`Select ${$(this).attr('name')} changed and ${$(this).find(':selected').val()} selected`);
                 fm_apply_changes_to_default(changes, $(this), fm_unset);
             });
             // run now
             postSetup.push(function () {
+                //console.log(`Initialised ${field.attr('name')} as ${field.find(':selected').val()}`);
                 fm_apply_changes_to_default(changes, field, fm_unset, true);
             });
         } else {
@@ -25,16 +32,20 @@ function fm_apply(fields) {
                     let radios = field.parent().find('input[type=radio]');
                     if (checkbox_field && checkbox_field.attr('type') == 'checkbox') {
                         checkbox_field.on('change',function (e) {
+                            if (fm_unset) fm_process_actions(fm_unset);
                             //console.log(`Checkbox ${$(this).prev().attr('name')} clicked and set checked to ${$(this).prop('checked') ?? 'false'}`);
                             fm_apply_changes_to_checkbox(changes, $(this), fm_unset);
                         });
                         // run now
                         postSetup.push(function () {
+                            if (fm_unset) fm_process_actions(fm_unset);
+                            //console.log(`Initialised ${field.attr('name')} as ${checkbox_field.prop('checked')}`);
                             fm_apply_changes_to_checkbox(changes, checkbox_field, fm_unset, true);
                         });
                     } else if (radios.length > 0) {
                         radios.each(function () {
                             $(this).on('change', function () {
+                                if (fm_unset) fm_process_actions(fm_unset);
                                 fm_apply_changes_to_default(changes, $(this), fm_unset);
                             });
                         });
@@ -58,9 +69,6 @@ function fm_apply(fields) {
 }
 
 function fm_apply_changes_to_default(changes, field, unset, init_field_change = false) {
-    if (unset) {
-        fm_process_actions(unset, init_field_change);
-    }
     //console.log(`Processing triggers on ${field.attr('name')}${init_field_change ? ' (init)' : ''}`);
     let mydefault = undefined;
     for (const val in changes) {
@@ -80,9 +88,6 @@ function fm_apply_changes_to_default(changes, field, unset, init_field_change = 
 }
 
 function fm_apply_changes_to_checkbox(changes, field, unset, init_field_change = false) {
-    if (unset) {
-        fm_process_actions(unset);
-    }
     for (const state in changes) {
         let actions = changes[state];
         if (state == 'checked') {
@@ -103,12 +108,14 @@ function fm_process_actions(actions, init_field_change = false) {
         let target_field = $("[" + (name.indexOf("=") >= 0 ? '' : "name=") + name + "]");
         let action = actions[name];
 
-        fm_process_disabled(target_field, action, init_field_change);
-        fm_process_value(target_field, action, init_field_change);
-        fm_process_checked(target_field, action, init_field_change);
-        fm_process_parent_visible(target_field, action, init_field_change);
-        fm_process_grand_parent_visible(target_field, action, init_field_change);
-        fm_process_function(target_field, action, init_field_change);
+        if(!init_field_change || (init_field_change && !action.skip_init)) {
+            fm_process_disabled(target_field, action, init_field_change);
+            fm_process_value(target_field, action, init_field_change);
+            fm_process_checked(target_field, action, init_field_change);
+            fm_process_parent_visible(target_field, action, init_field_change);
+            fm_process_grand_parent_visible(target_field, action, init_field_change);
+            fm_process_function(target_field, action, init_field_change);
+        }
     }
 }
 
@@ -129,7 +136,7 @@ function fm_process_disabled(target_field, action, init_field_change = false) {
 }
 
 function fm_process_checked(target_field, action, init_field_change = false) {
-    if ('checked' in action && !init_field_change) {
+    if ('checked' in action) {
         //console.log(`    ${action.checked ? 'checking' : 'unchecking'} ${target_field.attr('name')}${init_field_change ? ' (init)' : ''}`);
         // change the attached hidden value
         target_field.val(action.checked ? 1 : 0);
