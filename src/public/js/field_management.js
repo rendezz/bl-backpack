@@ -21,8 +21,8 @@ function fm_apply(fields) {
             if (field.is('input')) {
                 if (field.attr('type') == 'hidden') {
                     // checkboxes aren't named anymore, so we look for the hidden field, check if the checkbox follows it (linked), then work with that
-                    checkbox_field = field.next();
-                    radios = field.parent().find('input[type=radio]');
+                    let checkbox_field = field.next();
+                    let radios = field.parent().find('input[type=radio]');
                     if (checkbox_field && checkbox_field.attr('type') == 'checkbox') {
                         checkbox_field.on('change',function (e) {
                             //console.log(`Checkbox ${$(this).prev().attr('name')} clicked and set checked to ${$(this).prop('checked') ?? 'false'}`);
@@ -142,7 +142,7 @@ function fm_process_parent_visible(target_field, action, init_field_change = fal
     if ('parent_visible' in action) {
         //console.log(`    Making parent of ${target_field.attr('name')} ${action.parent_visible ? 'visible' : 'invisible'}${init_field_change ? ' (init)' : ''}`);
         target_field.parent().css('display', action.parent_visible ? '' : 'none');
-        if(!init_field_change) {
+        if(!init_field_change && action.parent_visible) {
             if (target_field.next().attr('type') == 'checkbox') {
                 target_field.next().trigger("change");
                 //target_field.next().trigger("click");
@@ -161,8 +161,15 @@ function fm_process_grand_parent_visible(target_field, action, init_field_change
     if (key) {
         //console.log(`    Making grandparent of ${target_field.attr('name')} ${action[key] ? 'visible' : 'invisible'}${init_field_change ? ' (init)' : ''}`);
         target_field.parent().parent().css('display', action[key] ? '' : 'none');
-        target_field.trigger("change");
-        target_field.trigger("click");
+        if(!init_field_change && action.parent_visible) {
+            if (target_field.next().attr('type') == 'checkbox') {
+                target_field.next().trigger("change");
+                //target_field.next().trigger("click");
+            } else {
+                target_field.trigger("change");
+                target_field.trigger("click");
+            }
+        }
     }
 }
 

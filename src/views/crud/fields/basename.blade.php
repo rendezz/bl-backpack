@@ -9,6 +9,8 @@
             @include('crud::fields.inc.attributes')
             data-toggle="basename"
             data-generate-from="{{ $field['generate_from'] ?? '' }}"
+            data-no-dash="{{ ($field['nodash'] ?? false) ? 'true' : 'false' }}"
+            data-max-length="{{ $field['maxlength'] ?? 'false' }}"
         >
 
     {{-- HINT --}}
