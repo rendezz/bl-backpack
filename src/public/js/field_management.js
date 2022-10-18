@@ -11,7 +11,7 @@ function fm_apply(fields) {
         let changes = fields[fieldkey];
         let field = $(fieldkey);
         if (fieldkey.match(/^\w+$/)) {
-            field = $("[name=" + fieldkey + "]");
+            field = $("[name='" + fieldkey + "']");
         }
         if (field.is('select')) {
             field.change(function () {
@@ -105,7 +105,7 @@ function fm_apply_changes_to_checkbox(changes, field, unset, init_field_change =
 function fm_process_actions(actions, init_field_change = false) {
     for (const name in actions) {
         //console.log(`  Taking actions on ${name}${init_field_change ? ' (init)' : ''}`);
-        let target_field = $("[" + (name.indexOf("=") >= 0 ? '' : "name=") + name + "]");
+        let target_field = $("[" + (name.indexOf("=") >= 0 ? '' : "name='") + name + "']");
         let action = actions[name];
 
         if(!init_field_change || (init_field_change && !action.skip_init)) {
