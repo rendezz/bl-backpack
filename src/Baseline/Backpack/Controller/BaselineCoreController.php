@@ -216,7 +216,15 @@ trait BaselineCoreController
 
     protected function getParentObject($basename = null)
     {
-        if($basename == null) { $basename = collect(\Illuminate\Support\Facades\Route::current()->parameterNames())->last(); }
+        if($basename == null) {
+            $paramNames = collect(\Illuminate\Support\Facades\Route::current()->parameterNames());
+            foreach($paramNames->reverse() as $param) {
+                if($param != $this->basename) {
+                    $basename = $param;
+                    break;
+                }
+            }
+        }
         $id = $this->getParentId($basename);
         $config = ControllerHelper::getControllerConfigByBasename($basename);
         if ($id && $config) {
