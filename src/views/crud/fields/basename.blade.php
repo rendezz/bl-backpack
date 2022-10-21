@@ -8,6 +8,7 @@
             value="{{ old_empty_or_null($field['name'], '') ??  $field['value'] ?? $field['default'] ?? '' }}"
             @include('crud::fields.inc.attributes')
             data-toggle="basename"
+            data-spacer-char="{{ $field['spacer_char'] ?? '-' }}"
             data-generate-from="{{ $field['generate_from'] ?? '' }}"
             data-no-dash="{{ ($field['nodash'] ?? false) ? 'true' : 'false' }}"
             data-max-length="{{ $field['maxlength'] ?? 'false' }}"

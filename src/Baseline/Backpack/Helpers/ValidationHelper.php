@@ -83,7 +83,11 @@ class ValidationHelper
 
     public static function valid_basename($attribute, $value, $parameters)
     {
-        return preg_match('/^[a-z0-9-]+$/', $value);
+        $dash = '-';
+        if($parameters) {
+            $dash = $parameters[0];
+        }
+        return preg_match('/^[a-z][a-z0-9'.$dash.']+[a-z]$/', $value);
     }
 
     public static function valid_long($attribute, $value, $parameters)

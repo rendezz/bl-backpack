@@ -81,7 +81,7 @@ class BlBpServiceProvider extends ServiceProvider
 
     private function addValidators()
     {
-        ValidationHelper::addValidator('valid_basename', "The :attribute be a valid basename");
+        ValidationHelper::addValidator('valid_basename', "The :attribute must contain only lowercase alpha-numeric characters and/or dashes");
         ValidationHelper::addValidator('valid_long', "The :attribute be a valid longitude");
         ValidationHelper::addValidator('valid_lat', "The :attribute be a valid latitude");
         ValidationHelper::addValidator('value_if', "The :attribute is required");
