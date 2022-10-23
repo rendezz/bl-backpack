@@ -156,7 +156,15 @@ trait BaselineCoreController
         foreach ($parameters as $parameter => $value) {
             if ($parameter != $this->basename) {
                 //Log::debug("Merging $parameter => $value");
-                $merge[$parameter . "_id"] = $value;
+                if($this->ignore_parents[$this->basename][$parameter] ?? null) {
+                    //Log::warning("We are not adding parent $param to security where clause because it is listed as being ignored on $controller->basename");
+                } elseif (($this->map_parents[$this->basename][$parameter] ?? null) !== null) {
+                    // map a parent to another foreign key
+                    $merge[$this->map_parents[$this->basename][$parameter]."_id"] = $value;
+                }else {
+                    //Log::debug("Adding $controller->basename - ".$param." ".(debug_backtrace()[1]['function']));
+                    $merge[$parameter . "_id"] = $value;
+                }
             }
         }
         // we need to add them as fields (or they don't make it into SQL)
@@ -183,7 +191,14 @@ trait BaselineCoreController
         // Adds all the parameters from the route
         foreach ($parameters as $parameter => $value) {
             if ($parameter != $this->basename) {
-                $this->crud->addField(['name' => $parameter . "_id", 'type' => 'hidden']);
+                if($this->ignore_parents[$this->basename][$parameter] ?? null) {
+                    //Log::warning("We don't add parents who are ignored as fields");
+                } elseif (($this->map_parents[$controller->basename][$parameter] ?? null) !== null) {
+                    // map a parent to another foreign key
+                    $this->crud->addField(['name' => $this->map_parents[$this->basename][$parameter]."_id", 'type' => 'hidden']);
+                }else {
+                    $this->crud->addField(['name' => $parameter . "_id", 'type' => 'hidden']);
+                }
             }
         }
 
