@@ -58,7 +58,11 @@ trait BaselineCoreController
                 $this->mapParentToAlternateId($this, $parent, $map);
             }
         }
-        // limits the where queries to tenant and parents
+        if($config['ignore_parents'] ?? null) {
+            foreach($config['ignore_parents'] as $parent) {
+                $this->ignoreParentsWithEntries($this, $parent);
+            }
+        }        // limits the where queries to tenant and parents
         ControllerHelper::limitSearchAndEntries($this);
 
         config(['backpack.base.scripts' => array_merge(config('backpack.base.scripts'), ['bl-backpack/js/core.js'])]);
