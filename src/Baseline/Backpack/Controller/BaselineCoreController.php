@@ -30,6 +30,7 @@ trait BaselineCoreController
     public $default_fields = [];
     public $subheading;
     public $transforms = [];
+    public $trust_count = false;
 
     /**
      * This method will build the crud, set entities and every other type of config for this controller

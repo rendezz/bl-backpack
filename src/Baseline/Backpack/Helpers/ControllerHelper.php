@@ -65,7 +65,6 @@ class ControllerHelper
         foreach($new_route_map as $basename => $config) {
             self::$controllerConfigsByClass[$config['controller']['class']] = $config;
         }
-        //dd(self::$controllerConfigs);
         return self::$controllerConfigs;
     }
 

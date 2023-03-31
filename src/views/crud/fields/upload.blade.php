@@ -1,14 +1,10 @@
 @php
-   if (!isset($field['wrapper']) || !isset($field['wrapper']['data-init-function'])){
-        $field['wrapper']['data-init-function'] = 'bpFieldInitUploadElement';
-    }
-
-    if (!isset($field['wrapper']) || !isset($field['wrapper']['data-field-name'])) {
-        $field['wrapper']['data-field-name'] = $field['name'];
-    }
+    $field['wrapper'] = $field['wrapper'] ?? $field['wrapperAttributes'] ?? [];
+    $field['wrapper']['data-init-function'] = $field['wrapper']['data-init-function'] ?? 'bpFieldInitUploadElement';
+    $field['wrapper']['data-field-name'] = $field['wrapper']['data-field-name'] ?? $field['name'];
 @endphp
 
-<!-- text input -->
+{{-- text input --}}
 @include('crud::fields.inc.wrapper_start')
     <label>{!! $field['label'] !!}</label>
     @include('crud::fields.inc.translatable_icon')
@@ -17,27 +13,16 @@
     @if (!empty($field['value']))
     <div class="existing-file">
         @if (isset($field['disk']))
-            {{-- baseline modified this to allow a download_route --}}
-            @if(isset($field['download_route']))
-                <a target="_blank" href="{{ Arr::get($field, 'prefix', '').$field['download_route'] }}">
-            @else
         @if (isset($field['temporary']))
             <a target="_blank" href="{{ (asset(\Storage::disk($field['disk'])->temporaryUrl(Arr::get($field, 'prefix', '').$field['value'], Carbon\Carbon::now()->addMinutes($field['temporary'])))) }}">
         @else
             <a target="_blank" href="{{ (asset(\Storage::disk($field['disk'])->url(Arr::get($field, 'prefix', '').$field['value']))) }}">
         @endif
-            @endif
         @else
             <a target="_blank" href="{{ (asset(Arr::get($field, 'prefix', '').$field['value'])) }}">
         @endif
-            {{-- baseline modified this to allow a display_field and add filemanager support --}}
-            @if($field['display_field'] ?? false)
-                {{ $entry->{$field['display_field']} }}
-            @elseif(in_array(\Baseline\Backpack\Model\Traits\FileManager::class, class_uses($entry)) && $fileinfo = $entry->fmGetFileInfo($field['name']))
-                {{ $entry->{$fileinfo['meta_field']}['filename'] ?? null }}
-            @else
-                {{ $field['value'] }}
-            @endif
+            {{-- baseline modified this to allow a display_field --}}
+            {{ $field['display_field'] ?? false ? $entry->{$field['display_field']} : $field['value'] }}
         </a>
     	<a href="#" class="file_clear_button btn btn-light btn-sm float-right" title="Clear file"><i class="la la-remove"></i></a>
     	<div class="clearfix"></div>
@@ -49,6 +34,7 @@
         <input
             type="file"
             name="{{ $field['name'] }}"
+            {{-- baseline modified this to allow a display_field (show) --}}
             value="{{ old(square_brackets_to_dots($field['name'])) ?? $field['value'] ?? $field['default'] ?? '' }}"
             @include('crud::fields.inc.attributes', ['default_class' =>  isset($field['value']) && $field['value']!=null?'file_input backstrap-file-input':'file_input backstrap-file-input'])
         >
@@ -66,12 +52,9 @@
 {{-- ########################################## --}}
 {{-- Extra CSS and JS for this particular field --}}
 {{-- If a field type is shown multiple times on a form, the CSS and JS will only be loaded once --}}
-@if ($crud->fieldTypeNotLoaded($field))
-    @php
-        $crud->markFieldTypeAsLoaded($field);
-    @endphp
 
     @push('crud_fields_styles')
+        @loadOnce('upload_field_styles')
         <style type="text/css">
             .existing-file {
                 border: 1px solid rgba(0,40,100,.12);
@@ -152,10 +135,11 @@
               border-radius: 0 0.25rem 0.25rem 0;
             }
         </style>
+        @endLoadOnce
     @endpush
 
     @push('crud_fields_scripts')
-        <!-- no scripts -->
+        @loadOnce('bpFieldInitUploadElement')
         <script>
             function bpFieldInitUploadElement(element) {
                 var fileInput = element.find(".file_input");
@@ -185,8 +169,27 @@
                     // remove the hidden input, so that the setXAttribute method is no longer triggered
                     $(this).next("input[type=hidden]").remove();
                 });
+                element.on('CrudField:disable', function(e) {
+                    element.children('.backstrap-file').find('input').prop('disabled', 'disabled');
+
+                    let $deleteButton = element.children('.existing-file').children('a.file_clear_button');
+
+                    if($deleteButton.length > 0) {
+                        $deleteButton.on('click.prevent', function(e) {
+                            e.stopImmediatePropagation();
+                            return false;
+                        });
+                        // make the event we just registered, the first to be triggered
+                        $._data($deleteButton.get(0), "events").click.reverse();
+                    }
+                });
+
+                element.on('CrudField:enable', function(e) {
+                    element.children('.backstrap-file').find('input').removeAttr('disabled');
+                    element.children('.existing-file').children('a.file_clear_button').unbind('click.prevent');
+                });
 
             }
         </script>
+        @endLoadOnce
     @endpush
-@endif

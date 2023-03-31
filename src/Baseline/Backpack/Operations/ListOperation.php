@@ -57,6 +57,7 @@ trait ListOperation
     public function setupListDefaults() {
         $this->backpackSetupListDefaults();
         $this->crud->showChildrenButtons(true);
+        $this->crud->scripts[] = '/bl-backpack/js/filters.js';
     }
 
     public function index() {
@@ -86,8 +87,11 @@ trait ListOperation
     public function search() {
         // Checks if we have access to this route
         $this->checkAccessOrFail();
-        // Lets get our count before backpack applies the searches and filters
-        $totalRows = $this->crud->count();
+        // Backpack does the 'total' count without any core where clause, meaning it returns the count of every record in the table
+        // This is bad (lose partner and parent scope), so we need a 'total' with our limits
+        // Lets get our count before backpack applies the searches and filters (but with our clause)
+        // we override this because we might not be actually searching the DB
+        $totalRows = $this->trust_count ? 0 : $this->crud->count();
         // Adding the children buttons
         $this->crud->addButtonFromView('line', 'children', 'children', 'beginning');
         // Adding the record information holder
@@ -100,9 +104,9 @@ trait ListOperation
             ClassHelper::callIfExists($this,'after_search',null,false,$e);
             throw $e;
         }
-        // Backpack does the 'total' count without any core where clause, meaning it returns the count of every record in the table
-        // This is bad (lose partner and parent scope), so we need a 'total' with our limits
-        $value['recordsTotal'] = $totalRows;
+        if(!$this->trust_count) {
+            $value['recordsTotal'] = $totalRows;
+        }
         return ClassHelper::callIfExists($this,'after_search',$value,$this->isSuccessful($value),null)
             ?? $value;
     }

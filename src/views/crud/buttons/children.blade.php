@@ -1,7 +1,7 @@
 @if($children = $crud->getChildrenButtons())
     @foreach($children['inline'] as $item)
         <a href="{{ url($crud->route.'/'.$entry->id.'/'.$item['basename']) }}" class="btn btn-sm btn-link"><i
-                    class="la {{ $item['icon'] ?? '' }}"></i> {{ $item['label'] }}
+                class="la {{ $item['icon'] ?? '' }}"></i> {{ $item['label'] }}
         </a>
     @endforeach
     @if($children['dropdown'])
@@ -13,7 +13,7 @@
             @foreach($children['dropdown'] as $item)
                 <a href="{{ url($crud->route.'/'.$entry->id.'/'.$item['basename']) }}"
                    class="btn dropdown-item btn-sm btn-link"><i
-                            class="la {{ $item['icon'] ?? '' }}"></i> {{ $item['label'] }}
+                        class="la {{ $item['icon'] ?? '' }}"></i> {{ $item['label'] }}
                 </a>
             @endforeach
         </div>

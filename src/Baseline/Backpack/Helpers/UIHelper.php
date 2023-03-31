@@ -4,6 +4,7 @@
 namespace Baseline\Backpack\Helpers;
 
 
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class UIHelper
@@ -57,5 +58,31 @@ class UIHelper
             'label' => MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'label']) ?? MiscHelper::ucfirst_all($child['entity_name_strings'][1]),
             'priority' => MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'priority']) ?? 10,
         ];
+    }
+
+    public static function getThresholdBadge($value, $first_threshold, $second_threshold, $reverse = false)
+    {
+        if ($value <= $first_threshold) {
+            return $reverse ? 'badge-danger' : 'badge-success';
+        } else if ($value <= $second_threshold) {
+            return 'badge-warning';
+        } else {
+            return $reverse ? 'badge-success' : 'badge-danger';
+        }
+    }
+    
+    public static function mapBadge($value,$reverse_map,$default_badge = 'danger') {
+        foreach($reverse_map as $badge => $values) {
+            if(is_array($values)) {
+                if(in_array($value,$values)) {
+                    return "badge-$badge";
+                }
+            } else {
+                if($values == $value) {
+                    return "badge-$badge";
+                }
+            }
+        }
+        return $default_badge ? "badge-$default_badge" : "";
     }
 }
