@@ -8,10 +8,11 @@ $('.dashboard-datatable').each(function () {
     datatable.find('thead > tr > th').each(function (index) {
         let col = $(this);
         columns.push({
-            data: col.data('key') ?? null,
+            data: (col.data('key') ?? null),
             defaultContent: col.data('default') ?? '',
             orderable: col.data('orderable') ?? true,
             visible: col.data('visible') ?? true,
+            render: col.data('render') ? window[col.data('render')] : null,
         });
         if(col.data('order')) {
             order.push([index,col.data('order-direction') ?? 'desc']);
@@ -35,7 +36,7 @@ $('.dashboard-datatable').each(function () {
                     if (datatable.data('fn-data')) {
                         let fn = window[datatable.data('fn-data')];
                         if (fn) {
-                            data = fn(data);
+                            data = fn(json) ?? data;
                         }
                     }
                     return data;
