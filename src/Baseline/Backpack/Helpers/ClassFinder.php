@@ -42,19 +42,27 @@ final class ClassFinder
 
     public function getClassesByNamespace($namespace)
     {
-        if (0 !== strpos($namespace, '\\')) {
-            $namespace = '\\' . $namespace;
+        if(is_scalar($namespace)) {
+            $namespace = [$namespace];
+        }
+        for($i = 0; $i < count($namespace);$i++) {
+            if (0 !== strpos($namespace[$i], '\\')) {
+                $namespace[$i] = '\\' . $namespace[$i];
+            }
+            $namespace[$i] = strtoupper($namespace[$i]);
         }
 
-        $termUpper = strtoupper($namespace);
-        return array_filter($this->getClasses(), function($class) use ($termUpper) {
+//        $termUpper = strtoupper($namespace);
+        return array_filter($this->getClasses(), function($class) use ($namespace) {
             $className = strtoupper($class);
-            if (
-                0 === strpos($className, $termUpper) and
-                false === strpos($className, strtoupper('Abstract')) and
-                false === Str::endsWith($className, strtoupper('Interface'))
-            ){
-                return $class;
+            foreach($namespace as $termUpper) {
+                if (
+                    0 === strpos($className, $termUpper) and
+                    false === strpos($className, strtoupper('Abstract')) and
+                    false === Str::endsWith($className, strtoupper('Interface'))
+                ) {
+                    return $class;
+                }
             }
             return false;
         });

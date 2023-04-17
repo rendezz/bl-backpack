@@ -1,1 +1,1 @@
-<a href="{{ url($crud->route.'/'.$entry->getKey().'/dashboard') }}" class="btn btn-sm btn-link"><i class="la la-dashboard"></i> Dashboard</a>
+<a href="{{ url($crud->route.'/'.$entry->getKey().'/dashboard') }}" target="{{ $crud->get('dashboard.link_target') ?? '_self' }}" class="btn btn-sm btn-link"><i class="la la-dashboard"></i> Dashboard</a>

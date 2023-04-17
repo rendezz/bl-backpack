@@ -32,7 +32,7 @@ class ControllerHelper
         }
         // we have to build it
         $classfinder = new ClassFinder();
-        $classes = $classfinder->getClassesByNamespace('App\Http\Controllers\Admin');
+        $classes = $classfinder->getClassesByNamespace(array_merge(['App\Http\Controllers\Admin'],array_map(fn($a) => 'App\\Integration\\'.$a.'\\Http\\Controllers\\Admin',config('bl-backpack.integration') ?? [])));
         $configs = [];
         foreach ($classes as $class) {
             if (isset($class::$crud_config) && !Str::endsWith($class,'TemplateCrudController') && (!(new \ReflectionClass($class))->isAbstract())) {
@@ -48,7 +48,15 @@ class ControllerHelper
         foreach($configs as $basename => $crud_config) {
             $routeObj = $crud_config;
             $routeObj['route'] = $basename;
-            if(!isset($routeObj['baseroute'])) { $routeObj['baseroute'] = config('backpack.base.route_prefix'); }
+            if(!isset($routeObj['baseroute'])) {
+                foreach(config('bl-backpack.integration') ?? [] as $integration) {
+                    if(Str::startsWith($crud_config['controller']['class'],'\App\Integration\\'.$integration)) {
+                        $routeObj['baseroute'] = config('backpack.base.route_prefix').'/'.strtolower($integration);
+                        continue;
+                    }
+                }
+                $routeObj['baseroute'] ??= config('backpack.base.route_prefix'); 
+            }
             $parent = key_exists('parent', $crud_config) ? $crud_config['parent'] : null;
             if ($parent) {
                 while ($parent) {

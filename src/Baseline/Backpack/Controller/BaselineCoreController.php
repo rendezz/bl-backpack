@@ -416,7 +416,7 @@ trait BaselineCoreController
 
     private function fixFakeListsFromRepeatableField($new_field, $repeatable_field)
     {
-        request()->merge([$new_field => json_decode(request()->input($repeatable_field), true)]);
+        request()->merge([$new_field => request()->input($repeatable_field)]);
     }
 
     public function convertBase64ImageToResponse($image_data, $width = null,$height = null)

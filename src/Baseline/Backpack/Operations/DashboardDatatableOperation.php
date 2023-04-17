@@ -17,20 +17,20 @@ trait DashboardDatatableOperation
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
         foreach ($this->getRoutes() as $route => $settings) {
             $uri = $config['route'] . '/{' . $routeName . '}/' . $route;
-            $ettings = [
+            $route_data = [
                 'as' => $routeName . '.' . $route,
-                'uses' => $controller . '@' . $route,
+                'uses' => $controller . '@' . ($settings['uses'] ?? $route),
                 'operation' => $route,
             ];
             switch ($settings['method'] ?? 'GET') {
                 case 'GET':
                 {
-                    Route::get($uri, $ettings);
+                    Route::get($uri, $route_data);
                     break;
                 }
                 case 'POST':
                 {
-                    Route::POST($uri, $ettings);
+                    Route::POST($uri, $route_data);
                     break;
                 }
                 default:

@@ -203,7 +203,7 @@ class BlBpServiceProvider extends ServiceProvider
         $crud->macro('setDashboardView', function ($view) {
             $this->set('dashboard.view', $view);
         });
-        
+
     }
 
 }
