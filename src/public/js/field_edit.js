@@ -1,6 +1,7 @@
 function setOptions(select, options, field_id, nullable) {
+    console.log(options);
     select.empty();
-    if(nullable) {
+    if (nullable) {
         select.append(new Option("-", null));
     }
     $.each(options, function (index, option) {
@@ -14,141 +15,235 @@ function setOptions(select, options, field_id, nullable) {
     }, 50);
 }
 
-$(function () {
-    $('#crudTable').on('draw.dt', function () {
-        $('.field_edit').on('show.bs.dropdown', function () {
-            let field_edit = $(this);
-            let nullable = field_edit.data('nullable');
-            let options = field_edit.data('options');
-            let field_id = field_edit.data('fieldId');
-            let field = field_edit.data('field');
-            let entry_id = field_edit.data('entryId');
-            let dropdown_menu = field_edit.find('.dropdown-menu');
-            let select = dropdown_menu.find('select');
-            if (!select.hasClass('select2-hidden-accessible')) {
-                // only create the select2 once
-                select.select2({
-                    allowClear: true,
-                    closeOnSelect: false,
-                    theme: "bootstrap",
-                    dropdownParent: select.parent('.form-group'),
-                    placeholder: "",
-                }).on('select2:unselecting', function (e) {
-                    //
-                    select.val(null)
-                    field_edit.removeClass("active");
-                    dropdown_menu.removeClass("show");
 
-                    // e.stopPropagation();
-                    // return false;
-                }).on('select2:select', function (e) {
-                    field_edit.removeClass("active");
-                    dropdown_menu.removeClass("show");
-                // }).on('change', function(e) {
-                    let value = $(this).val();
-                    if(value === "null") {
-                        value = null;
-                    }
-                    if(value) {
-                        field_edit.find('.data-field-null').hide();
-                    }
-                    let prev_text= field_edit.find('.data-field-display').text();
-                    let prev_id= field_id;
-                    let display_value = $(this).find('option:selected').text();
-                    if(display_value == '-') {
-                        field_edit.find('.data-field-display').text("");
-                        field_edit.find('.data-field-null').show();
-                    } else {
-                        field_edit.find('.data-field-display').text(display_value);
-                        field_edit.data('fieldId',value);
-                        field_edit.attr('data-field-id',value);
-                    }
-                    // console.log(`Change ${field_id} to ${value}`);
-                    // if (value != field_id) {
-                        // we need to update
-                        field_edit.find('.update_success').hide();
-                        field_edit.find('.update_error').hide();
-                        field_edit.find(".update_spinner").show();
-                        $.ajax({
-                            url: window.location.pathname + `/${entry_id}/field_update`,
-                            dataType: 'json',
-                            method: 'POST',
-                            data: {
-                                'field': field,
-                                [field]: value
-                            },
-                            success: function (data) {
-                                field_edit.find('.update_success').show();
-                                field_edit.closest('tr').find('.field_edit').each(function() {
-                                    let update_field_edit = $(this);
-                                    let update_field_value_key = update_field_edit.data('updateFieldValue');
-                                    let update_field_id_key = update_field_edit.data('updateFieldId');
-                                    if(update_field_id_key) {
-                                        let id = update_field_id_key.split('.').reduce((a,b) => a ? a[b] : null,data);
-                                        // I want these to be both the same (in sync)
-                                        update_field_edit.attr('data-field-id',id);
-                                        update_field_edit.data('fieldId',id);
-                                    }
-                                    if(update_field_value_key) {
-                                        let value = update_field_value_key.split('.').reduce((a,b) => a ? a[b] : null,data);
-                                        update_field_edit.find('.data-field-display').text(value);
-                                        // console.log(`Value is ${value}`);
-                                        if(!value) {
-                                            // console.log(`showing null selector`);
-                                            // set the null selector
-                                            update_field_edit.find('.data-field-null').show();
-                                        }
-                                    }
-                                    let update_url = update_field_edit.data('updateUrl');
-                                    if(update_url) {
-                                        update_field_edit.find('a.data-field-display').attr('href',update_url.replace(/\{(.*?)\}/g, (match, key) => {
-                                            return key.split('.').reduce((a,b) => a ? a[b] : null,data);
-                                        }));
-                                    }
-                                    let update_tooltip = update_field_edit.data('updateTooltip');
-                                    if(update_tooltip) {
-                                        update_field_edit.find('a.data-field-display').attr('data-original-title',update_tooltip.replace(/\{(.*?)\}/g, (match, key) => {
-                                            return key.split('.').reduce((a,b) => a ? a[b] : null,data);
-                                        }));
-                                    }
-                                });
-                            },
-                            error: function(data) {
-                                field_edit.find('.update_error').show();
-                                // lets reset our original values
-                                field_edit.find('.data-field-display').text(prev_text);
-                                field_edit.data('fieldId',prev_id);
-                                field_edit.attr('data-field-id',prev_id);
-                            },
-                            complete: function() {
-                                field_edit.find(".update_spinner").hide();
-                                setTimeout(function() {
-                                    // field_edit.find('.update_error').hide();
-                                    field_edit.find('.update_success').hide();
-                                },5000);
-                            }
-                        })
-                    // }
-                });
+function completeTextEdit(text_field, display_field, edit_button) {
+    text_field.off('keydown');
+    text_field.off('blur');
+    text_field.blur();
+    text_field.hide();
+    text_field.val("");
+    display_field.show();
+    edit_button.show();
+}
+
+function textFieldEditSetValue(value, display_field, field_edit) {
+    let display_value = value;
+    display_field.attr('data-original-title', value);
+    if (value.length > field_edit.data('fieldLimit')) {
+        display_value = value.substring(0, field_edit.data("fieldLimit")) + "...";
+        display_field.attr('data-toggle', 'tooltip');
+        display_field.tooltip();
+    }
+    display_field.text(display_value);
+    field_edit.data('fieldValue', value);
+    field_edit.attr('data-field-value', value);
+}
+
+function saveTextEdit(text_field, field_edit, display_field) {
+    let prev_value = field_edit.data('fieldId');
+    let value = text_field.val();
+    textFieldEditSetValue(value, display_field, field_edit);
+    field_update(field_edit,value,function(field_edit) {
+        textFieldEditSetValue(prev_value, display_field, field_edit);
+    });
+}
+
+function processTextFieldEdits() {
+    $('.field_edit_text.field_edit').find('button').on('click', function (e) {
+        let field_edit = $(this).parent();
+        let edit_button = $(this);
+        let text_field = field_edit.find('input');
+        let field_id = field_edit.data('fieldId');
+        let field = field_edit.data('field');
+        let entry_id = field_edit.data('entryId');
+        let display_field = field_edit.find('span').first();
+        display_field.hide();
+        edit_button.hide();
+        text_field.val(field_id.trim());
+        text_field.show();
+        text_field.focus();
+        text_field.select();
+        text_field.on('keydown', function (e) {
+            if (e.keyCode === 13) {
+                // enter was pressed
+                saveTextEdit(text_field, field_edit, display_field);
+                completeTextEdit(text_field, display_field, edit_button);
+            } else if (e.keyCode === 27) {
+                // escape was pressed
+                completeTextEdit(text_field, display_field, edit_button);
             }
+        }).on('blur', function (e) {
+            // focus moved away
+            saveTextEdit(text_field, field_edit, display_field);
+            completeTextEdit(text_field, display_field, edit_button);
+        })
+    });
+}
+
+function field_update(field_edit, new_value, undo_function) {
+    let field_id = field_edit.data('fieldId');
+    let field = field_edit.data('field');
+    let entry_id = field_edit.data('entryId');
+    field_edit.find('.update_success').hide();
+    field_edit.find('.update_error').hide();
+    field_edit.find(".update_spinner").show();
+
+    $.ajax({
+        url: window.location.pathname + `/${entry_id}/field_update`,
+        dataType: 'json',
+        method: 'POST',
+        data: {
+            'field': field,
+            [field]: new_value
+        },
+        success: function (data) {
+            field_edit.find('.update_success').show();
+            field_edit.closest('tr').find('.field_edit').each(function () {
+                let update_field_edit = $(this);
+                let update_field_id_key = update_field_edit.data('updateFieldId');
+                if (update_field_id_key) {
+                    let id = update_field_id_key.split('.').reduce((a, b) => a ? a[b] : null, data);
+                    // I want these to be both the same (in sync)
+                    update_field_edit.attr('data-field-id', id);
+                    update_field_edit.data('fieldId', id);
+                }
+                let update_field_value_key = update_field_edit.data('updateFieldValue');
+                if (update_field_value_key) {
+                    let value = update_field_value_key.split('.').reduce((a, b) => a ? a[b] : null, data);
+                    if(update_field_edit.hasClass('field_edit_text')) {
+                        update_field_edit.find('span').text(value);
+                    } else {
+                        update_field_edit.find('.data-field-display').text(value);
+                    }
+                    if (!value) {
+                        // set the null selector
+                        update_field_edit.find('.data-field-null').show();
+                    }
+                }
+                let update_url = update_field_edit.data('updateUrl');
+                if (update_url) {
+                    update_field_edit.find('a.data-field-display').attr('href', update_url.replace(/\{(.*?)\}/g, (match, key) => {
+                        return key.split('.').reduce((a, b) => a ? a[b] : null, data);
+                    }));
+                }
+                let update_tooltip = update_field_edit.data('updateTooltip');
+                if (update_tooltip) {
+                    let tooltip_element = null;
+                    if(update_field_edit.hasClass('field_edit_text')) {
+                        tooltip_element = update_field_edit.find('span');
+                    } else {
+                        tooltip_element = update_field_edit.find('.data-field-display');
+                    }
+                    if(tooltip_element) {
+                        tooltip_element.attr('data-original-title', update_tooltip.replace(/\{(.*?)\}/g, (match, key) => {
+                            return key.split('.').reduce((a, b) => a ? a[b] : null, data);
+                        }));
+                    }
+                }
+            });
+        },
+        error: function (data) {
+            field_edit.find('.update_error').show();
+            // lets reset our original values
+            undo_function(field_edit);
+        },
+        complete: function () {
+            field_edit.find(".update_spinner").hide();
+            setTimeout(function () {
+                // field_edit.find('.update_error').hide();
+                field_edit.find('.update_success').hide();
+            }, 5000);
+        }
+    })
+}
+
+function processSelect2FieldEdits() {
+    $('.dropdown.field_edit').on('show.bs.dropdown', function () {
+        let field_edit = $(this);
+        let nullable = field_edit.data('nullable');
+        let options = field_edit.data('options');
+        let field_id = field_edit.data('fieldId');
+        let field = field_edit.data('field');
+        let entry_id = field_edit.data('entryId');
+        let dropdown_menu = field_edit.find('.dropdown-menu');
+        let select = dropdown_menu.find('select');
+        if (!select.hasClass('select2-hidden-accessible')) {
+            // only create the select2 once
+            select.select2({
+                allowClear: true,
+                closeOnSelect: false,
+                theme: "bootstrap",
+                dropdownParent: select.parent('.form-group'),
+                placeholder: "",
+            }).on('select2:unselecting', function (e) {
+                //
+                select.val(null)
+                field_edit.removeClass("active");
+                dropdown_menu.removeClass("show");
+
+                // e.stopPropagation();
+                // return false;
+            }).on('select2:select', function (e) {
+                field_edit.removeClass("active");
+                dropdown_menu.removeClass("show");
+                // }).on('change', function(e) {
+                let new_id = $(this).val();
+                if (new_id === "null") {
+                    new_id = null;
+                }
+                let display_value = $(this).find('option:selected').text();
+
+                // console.log(`Change ${field_id} to ${value}`);
+                if (display_value == '-') {
+                    field_edit.find('.data-field-display').text("");
+                    field_edit.find('.data-field-null').show();
+                } else {
+                    field_edit.find('.data-field-display').text(display_value);
+                    field_edit.data('fieldId', new_id);
+                    field_edit.attr('data-field-id', new_id);
+                }
+
+                if (new_id) {
+                    field_edit.find('.data-field-null').hide();
+                }
+
+                let prev_text = field_edit.find('.data-field-display').text();
+                let prev_id = field_id;
+
+                field_update(field_edit, new_id, function(field_edit) {
+                    field_edit.find('.data-field-display').text(prev_text);
+                    field_edit.data('fieldId', prev_id);
+                    field_edit.attr('data-field-id', prev_id);
+                });
+            });
+        }
 
 
-            // now lets populate options
-            if (typeof options == 'string') {
+        // now lets populate options
+        if (typeof options == 'string') {
+            try {
+                options = JSON.parse(options);
+            } catch(error) {
                 let fn = window[options];
                 if (typeof fn == 'function') {
                     // call the method with the success function
                     fn(field_edit, function (options) {
                         setOptions(select, options, field_id, nullable);
                     });
-                } else {
-                    options = fn;
                 }
             }
-            // if we got an array out then process it
-            if (Array.isArray(options)) {
-                setOptions(select, options, field_id, nullable);
-            }
-        });
+        }
+
+        // if we got an array out then process it
+        if (Array.isArray(options) || typeof options == 'object') {
+            setOptions(select, options, field_id, nullable);
+        }
+    });
+}
+
+$(function () {
+    $('#crudTable').on('draw.dt', function () {
+        processSelect2FieldEdits();
+        processTextFieldEdits();
     })
 });

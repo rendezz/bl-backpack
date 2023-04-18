@@ -3,7 +3,7 @@
     $settings = ($column['settings'] ?? null) ? (is_callable($column['settings']) ? ($column['settings'])($entry) : $column['settings']) : [];
     $on_update = ($column['on_update'] ?? []);
 @endphp
-<div class="dropdown field_edit" style="display: flex"
+<div class="dropdown field_edit field_edit_select2" style="display: flex"
      data-nullable="{{ $column['nullable'] ?? true }}"
      data-field="{{ $column['name'] }}"
      data-field-id="{{ $entry->{$column['name']} }}"
@@ -19,13 +19,25 @@
            @if(isset($settings['tooltip']))
                data-toggle="tooltip" title="{{ $settings['tooltip'] }}"
            @endif
-        >{{ $value }}</a>
+        >
+            @if($column['escaped'] ?? true)
+                {{ $value }}
+            @else
+                {!! $value !!}
+            @endif
+        </a>
     @else
         <span class="data-field-display"
           @if(isset($settings['tooltip']))
               data-toggle="tooltip" title="{{ $settings['tooltip'] }}"
           @endif
-        >{{ $value }}</span>
+        >
+            @if($column['escaped'] ?? true)
+                {{ $value }}
+            @else
+                {!! $value !!}
+            @endif
+        </span>
     @endif
     <a href="#" class="nav-link dropdown-toggle p-0"
        data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
