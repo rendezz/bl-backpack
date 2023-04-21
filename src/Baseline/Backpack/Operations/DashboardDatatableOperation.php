@@ -50,6 +50,7 @@ trait DashboardDatatableOperation
             $this->crud->scripts[] = '/packages/datatables.net-fixedheader/js/dataTables.fixedHeader.min.js';
             $this->crud->scripts[] = '/packages/datatables.net-fixedheader-bs4/js/fixedHeader.bootstrap4.min.js';
             $this->crud->scripts[] = '/bl-backpack/js/dashboard_datatable.js';
+            $this->crud->scripts[] = '/bl-backpack/js/field_edit.js';
 
             $this->crud->stylesheets[] = '/packages/datatables.net-bs4/css/dataTables.bootstrap4.min.css';
             $this->crud->stylesheets[] = '/packages/datatables.net-fixedheader-bs4/css/fixedHeader.bootstrap4.min.css';

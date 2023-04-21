@@ -6,12 +6,12 @@
 <div class="field_edit_text field_edit" style="display: flex; align-items: center"
      data-nullable="{{ $column['nullable'] ?? true }}"
      data-field="{{ $column['name'] }}"
-     data-field-id="{{ $value }}"
+     data-field-label="{{ $column['label'] }}"
+     data-field-value="{{ $value }}"
      data-field-limit="{{ $column['limit'] ?? 32 }}"
      data-entry-id="{{ $entry->getKey() }}"
-     data-update-field-value="{{ $on_update['field_value'] ?? "" }}"
-     data-update-field-id="{{ $on_update['field_id'] ?? $column['name'] }}"
-     data-update-tooltip="{{ $on_update['tooltip'] ?? null }}"
+     data-update-field-value="{{ $on_update['field_value'] ?? ("{".$column['name']."}") }}"
+     data-tooltip="{{ $on_update['tooltip'] ?? null }}"
 >
     @include('crud::columns.text')
     <button class="btn btn-sm"

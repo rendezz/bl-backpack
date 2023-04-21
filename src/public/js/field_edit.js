@@ -1,5 +1,4 @@
 function setOptions(select, options, field_id, nullable) {
-    console.log(options);
     select.empty();
     if (nullable) {
         select.append(new Option("-", null));
@@ -40,7 +39,7 @@ function textFieldEditSetValue(value, display_field, field_edit) {
 }
 
 function saveTextEdit(text_field, field_edit, display_field) {
-    let prev_value = field_edit.data('fieldId');
+    let prev_value = field_edit.data('fieldValue');
     let value = text_field.val();
     textFieldEditSetValue(value, display_field, field_edit);
     field_update(field_edit,value,function(field_edit) {
@@ -53,13 +52,13 @@ function processTextFieldEdits() {
         let field_edit = $(this).parent();
         let edit_button = $(this);
         let text_field = field_edit.find('input');
-        let field_id = field_edit.data('fieldId');
+        let field_value = field_edit.data('fieldValue');
         let field = field_edit.data('field');
         let entry_id = field_edit.data('entryId');
         let display_field = field_edit.find('span').first();
         display_field.hide();
         edit_button.hide();
-        text_field.val(field_id.trim());
+        text_field.val(field_value.trim());
         text_field.show();
         text_field.focus();
         text_field.select();
@@ -81,15 +80,15 @@ function processTextFieldEdits() {
 }
 
 function field_update(field_edit, new_value, undo_function) {
-    let field_id = field_edit.data('fieldId');
     let field = field_edit.data('field');
     let entry_id = field_edit.data('entryId');
+    let field_update_url = field_edit.data('updateUrl');
     field_edit.find('.update_success').hide();
     field_edit.find('.update_error').hide();
     field_edit.find(".update_spinner").show();
 
     $.ajax({
-        url: window.location.pathname + `/${entry_id}/field_update`,
+        url: field_update_url ?? `${window.location.pathname}/${entry_id}/field_update`,
         dataType: 'json',
         method: 'POST',
         data: {
@@ -100,18 +99,25 @@ function field_update(field_edit, new_value, undo_function) {
             field_edit.find('.update_success').show();
             field_edit.closest('tr').find('.field_edit').each(function () {
                 let update_field_edit = $(this);
-                let update_field_id_key = update_field_edit.data('updateFieldId');
-                if (update_field_id_key) {
-                    let id = update_field_id_key.split('.').reduce((a, b) => a ? a[b] : null, data);
+                let update_field_id = update_field_edit.data('updateFieldId');
+                if (update_field_id) {
+                    let id = bl_simple_template(update_field_id, data);
                     // I want these to be both the same (in sync)
                     update_field_edit.attr('data-field-id', id);
                     update_field_edit.data('fieldId', id);
                 }
-                let update_field_value_key = update_field_edit.data('updateFieldValue');
-                if (update_field_value_key) {
-                    let value = update_field_value_key.split('.').reduce((a, b) => a ? a[b] : null, data);
+                let update_field_value = update_field_edit.data('updateFieldValue');
+                if (update_field_value) {
+                    let value = bl_simple_template(update_field_value, data);
+                    update_field_edit.attr('data-field-value', value);
+                    update_field_edit.data('fieldValue', value);
                     if(update_field_edit.hasClass('field_edit_text')) {
-                        update_field_edit.find('span').text(value);
+                        let limit = update_field_edit.data('fieldLimit');
+                        let text = value ?? "";
+                        if(limit && text.length > limit) {
+                            text = text.substring(0,limit) + '...';
+                        }
+                        update_field_edit.find('span:first').text(text);
                     } else {
                         update_field_edit.find('.data-field-display').text(value);
                     }
@@ -120,13 +126,11 @@ function field_update(field_edit, new_value, undo_function) {
                         update_field_edit.find('.data-field-null').show();
                     }
                 }
-                let update_url = update_field_edit.data('updateUrl');
-                if (update_url) {
-                    update_field_edit.find('a.data-field-display').attr('href', update_url.replace(/\{(.*?)\}/g, (match, key) => {
-                        return key.split('.').reduce((a, b) => a ? a[b] : null, data);
-                    }));
+                let field_url = update_field_edit.data('url');
+                if (field_url) {
+                    update_field_edit.find('a.data-field-display').attr('href', bl_simple_template(field_url,data));
                 }
-                let update_tooltip = update_field_edit.data('updateTooltip');
+                let update_tooltip = update_field_edit.data('tooltip');
                 if (update_tooltip) {
                     let tooltip_element = null;
                     if(update_field_edit.hasClass('field_edit_text')) {
@@ -135,17 +139,33 @@ function field_update(field_edit, new_value, undo_function) {
                         tooltip_element = update_field_edit.find('.data-field-display');
                     }
                     if(tooltip_element) {
-                        tooltip_element.attr('data-original-title', update_tooltip.replace(/\{(.*?)\}/g, (match, key) => {
-                            return key.split('.').reduce((a, b) => a ? a[b] : null, data);
-                        }));
+                        tooltip_element.attr('data-original-title', bl_simple_template(update_tooltip,data));
                     }
                 }
             });
         },
-        error: function (data) {
+        error: function (xhr) {
             field_edit.find('.update_error').show();
             // lets reset our original values
             undo_function(field_edit);
+            // lets alert
+            let response = xhr.responseText;
+            if(response) {
+                try {
+                    let data = JSON.parse(response);
+                    new Noty({
+                        type: "error",
+                        text: 'Failed to update ' + field_edit.data('fieldLabel') + " : " + data.message,
+                    }).show();
+                    return;
+                } catch {
+                    // not json
+                }
+            }
+            new Noty({
+                type: "error",
+                text: 'Failed to update ' + field_edit.data('fieldLabel'),
+            }).show();
         },
         complete: function () {
             field_edit.find(".update_spinner").hide();
@@ -158,7 +178,7 @@ function field_update(field_edit, new_value, undo_function) {
 }
 
 function processSelect2FieldEdits() {
-    $('.dropdown.field_edit').on('show.bs.dropdown', function () {
+    $('.field_edit_select2.field_edit').on('show.bs.dropdown', function () {
         let field_edit = $(this);
         let nullable = field_edit.data('nullable');
         let options = field_edit.data('options');
@@ -241,9 +261,13 @@ function processSelect2FieldEdits() {
     });
 }
 
+function processFieldEdits() {
+    processSelect2FieldEdits();
+    processTextFieldEdits();
+}
+
 $(function () {
     $('#crudTable').on('draw.dt', function () {
-        processSelect2FieldEdits();
-        processTextFieldEdits();
+        processFieldEdits();
     })
 });

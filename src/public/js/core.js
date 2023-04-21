@@ -44,6 +44,15 @@ function moveModalsToHolder(modal_type) {
     });
 }
 
+function bl_data_get(key, data) {
+    return key.split('.').reduce((a, b) => a ? a[b] : null, data);
+}
+
+function bl_simple_template(string, data) {
+    return string?.replace(/\{(.*?)\}/g, (match, key) => {
+        return bl_data_get(key, data) ?? "";
+    });
+}
 
 $(function () {
     // Load the tooltips

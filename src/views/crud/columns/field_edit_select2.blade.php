@@ -3,16 +3,17 @@
     $settings = ($column['settings'] ?? null) ? (is_callable($column['settings']) ? ($column['settings'])($entry) : $column['settings']) : [];
     $on_update = ($column['on_update'] ?? []);
 @endphp
-<div class="dropdown field_edit field_edit_select2" style="display: flex"
+<div class="field_edit field_edit_select2" style="display: flex"
      data-nullable="{{ $column['nullable'] ?? true }}"
      data-field="{{ $column['name'] }}"
+     data-field-label="{{ $column['label'] }}"
      data-field-id="{{ $entry->{$column['name']} }}"
      data-entry-id="{{ $entry->id }}"
      data-options="{{ $column['dropdown_options'] }}"
-     data-update-field-value="{{ $on_update['field_value'] ?? "" }}"
-     data-update-field-id="{{ $on_update['field_id'] ?? $column['name'] }}"
-     data-update-url="{{ $on_update['url'] ?? null }}"
-     data-update-tooltip="{{ $on_update['tooltip'] ?? null }}"
+     data-update-field-value="{{ $on_update['field_value'] ?? "{".$column['name']."}" }}"
+     data-update-field-id="{{ $on_update['field_id'] ?? "{".$column['name']."}" }}"
+     data-url="{{ $on_update['url'] ?? null }}"
+     data-tooltip="{{ $on_update['tooltip'] ?? null }}"
 >
     @if(isset($settings['url']))
         <a href="{{ $settings['url'] }}" class="data-field-display"

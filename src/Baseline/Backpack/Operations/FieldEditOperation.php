@@ -14,6 +14,7 @@ use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Transformers\BaseTransformer;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
@@ -44,7 +45,7 @@ trait FieldEditOperation {
             $this->crud->scripts[] = 'bl-backpack/js/field_edit.js';
         });
     }
-    
+
     public function field_update() {
         // Check access
         $this->checkAccessOrFail();
