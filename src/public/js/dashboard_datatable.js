@@ -90,6 +90,7 @@ function ddt_render_field_edit_text(data, type, row, meta, column) {
                  data-update-field-value='${column.value ?? "{"+column.name+"}"}'
                  data-tooltip='${settings.tooltip ?? ""}'
                  data-update-url='${update_url ?? ""}'
+                 data-other='${JSON.stringify(column.other ?? [])}'
     >`;
 
     result += `<span`;
@@ -137,6 +138,7 @@ function ddt_render_field_edit_select2(data, type, row, meta, column) {
                  data-tooltip='${settings.tooltip ?? ""}'
                  data-url='${settings.url ?? ""}'
                  data-options='${column.dropdown_options ? encodeDropdownOptions(column) : "[]"}'
+                 data-other='${JSON.stringify(column.other ?? [])}'
     >`;
     let open_tag = '<span';
     let close_tag = '</span>';
