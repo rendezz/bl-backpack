@@ -99,7 +99,9 @@ function field_update(field_edit, new_value, undo_function) {
             field_edit.find('.update_success').show();
             field_edit.closest('tr').find('.field_edit').each(function () {
                 let update_field_edit = $(this);
+                let update_field = update_field_edit.data('field');
                 let update_field_id = update_field_edit.data('updateFieldId');
+                let update_field_escaped = update_field_edit.data('fieldEscaped');
                 if (update_field_id) {
                     let id = bl_simple_template(update_field_id, data);
                     // I want these to be both the same (in sync)
@@ -107,6 +109,10 @@ function field_update(field_edit, new_value, undo_function) {
                     update_field_edit.data('fieldId', id);
                 }
                 let update_field_value = update_field_edit.data('updateFieldValue');
+                let fn = window[update_field_value];
+                if (typeof fn == 'function') {
+                    update_field_value = fn(data[update_field],data);
+                }
                 if (update_field_value) {
                     let value = bl_simple_template(update_field_value, data);
                     update_field_edit.attr('data-field-value', value);
@@ -117,9 +123,17 @@ function field_update(field_edit, new_value, undo_function) {
                         if(limit && text.length > limit) {
                             text = text.substring(0,limit) + '...';
                         }
-                        update_field_edit.find('span:first').text(text);
+                        if(update_field_escaped) {
+                            update_field_edit.find('span:first').text(text);
+                        } else {
+                            update_field_edit.find('span:first').html(text);
+                        }
                     } else {
-                        update_field_edit.find('.data-field-display').text(value);
+                        if(update_field_escaped) {
+                            update_field_edit.find('.data-field-display').text(value);
+                        } else {
+                            update_field_edit.find('.data-field-display').html(value);
+                        }
                     }
                     if (!value) {
                         // set the null selector
@@ -241,9 +255,13 @@ function processSelect2FieldEdits() {
 
         // now lets populate options
         if (typeof options == 'string') {
+            let json = false;
             try {
                 options = JSON.parse(options);
-            } catch(error) {
+                json = true;
+            } catch(error) {}
+
+            if(!json) {
                 let fn = window[options];
                 if (typeof fn == 'function') {
                     // call the method with the success function

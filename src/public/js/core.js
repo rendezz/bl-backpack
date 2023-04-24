@@ -44,6 +44,10 @@ function moveModalsToHolder(modal_type) {
     });
 }
 
+function bl_escape(value) {
+    return $('<div/>').text(value ?? "").html();
+}
+
 function bl_data_get(key, data) {
     return key.split('.').reduce((a, b) => a ? a[b] : null, data);
 }

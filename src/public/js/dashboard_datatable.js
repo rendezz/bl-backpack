@@ -2,6 +2,7 @@ var dashboard_datatables = [];
 
 $('.dashboard-datatable').each(function () {
     let datatable = $(this);
+    let ddt_id = datatable.attr('id');
     let columns = [];
     let order = [];
 
@@ -13,6 +14,7 @@ $('.dashboard-datatable').each(function () {
             orderable: col.data('orderable') ?? true,
             visible: col.data('visible') ?? true,
             render: col.data('render') ? function (data, type, row, meta) {
+                // console.log(col.data('render'));
                 return window[col.data('render')](data, type, row, meta, col.data());
             } : null,
         });
@@ -21,7 +23,7 @@ $('.dashboard-datatable').each(function () {
         }
     });
 
-    let dt = dashboard_datatables[datatable.attr('id')] = {
+    let dt = dashboard_datatables[ddt_id] = {
         dt: datatable.DataTable({
             processing: true,
             serverSide: true,
@@ -76,6 +78,7 @@ $('.dashboard-datatable').each(function () {
 
 function ddt_render_field_edit_text(data, type, row, meta, column) {
     let settings = column.settings ?? [];
+    let escaped = !!column?.escaped;
     let update_url = column.update_url ? bl_simple_template(column.update_url,row) : "";
     let value = ddt_get_value(data,type,row,meta,column);
     let text = ddt_render_simple_value(column, value) ?? "";
@@ -87,6 +90,7 @@ function ddt_render_field_edit_text(data, type, row, meta, column) {
                  data-field-value='${data ?? ""}'
                  data-field-limit='${limit}'
                  data-entry-id='${row.id ?? ""}'
+                 data-field-escaped="${escaped}"
                  data-update-field-value='${column.value ?? "{"+column.name+"}"}'
                  data-tooltip='${settings.tooltip ?? ""}'
                  data-update-url='${update_url ?? ""}'
@@ -125,7 +129,9 @@ function encodeDropdownOptions(column) {
 function ddt_render_field_edit_select2(data, type, row, meta, column) {
     let settings = column.settings ?? [];
     let update_url = column.update_url ? bl_simple_template(column.update_url,row) : "";
+    console.log(column);
     let value = ddt_get_value(data,type,row,meta,column);
+    console.log(value);
     let result = `<div class='field_edit field_edit_select2' style='display: flex; align-items: center; padding: 0.375rem 0rem;'
                  data-nullable='${(!!column.nullable)}'
                  data-field='${column.name ?? ""}'
@@ -135,6 +141,7 @@ function ddt_render_field_edit_select2(data, type, row, meta, column) {
                  data-update-url='${update_url ?? ""}'
                  data-update-field-id='${("{"+column.name+"}") ?? ""}'
                  data-update-field-value='${column.value ?? "{"+column.name+"}"}'
+                 data-field-escaped="${!!column?.escaped}"
                  data-tooltip='${settings.tooltip ?? ""}'
                  data-url='${settings.url ?? ""}'
                  data-options='${column.dropdown_options ? encodeDropdownOptions(column) : "[]"}'

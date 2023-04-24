@@ -9,6 +9,7 @@
      data-field-label="{{ $column['label'] }}"
      data-field-value="{{ $value }}"
      data-field-limit="{{ $column['limit'] ?? 32 }}"
+     data-field-escaped="{{ $column['escaped'] ?? true }}"
      data-entry-id="{{ $entry->getKey() }}"
      data-update-field-value="{{ $on_update['field_value'] ?? ("{".$column['name']."}") }}"
      data-tooltip="{{ $on_update['tooltip'] ?? null }}"
