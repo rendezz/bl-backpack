@@ -1,6 +1,7 @@
 function setOptions(select, options, field_id, nullable) {
     select.empty();
-    if (nullable) {
+    // if there is nothing selected, we need to add a null option anyway or a selection of the first item doesn't trigger the change
+    if (nullable || !field_id) {
         select.append(new Option("-", null));
     }
     $.each(options, function (index, option) {
@@ -97,7 +98,8 @@ function field_update(field_edit, new_value, undo_function) {
         },
         success: function (data) {
             field_edit.find('.update_success').show();
-            field_edit.closest('tr').find('.field_edit').each(function () {
+            let row = field_edit.closest('tr');
+            row.find('.field_edit').each(function () {
                 let update_field_edit = $(this);
                 let update_field = update_field_edit.data('field');
                 let update_field_id = update_field_edit.data('updateFieldId');
@@ -157,6 +159,7 @@ function field_update(field_edit, new_value, undo_function) {
                     }
                 }
             });
+            row.trigger('field_edit.updated',[data]);
         },
         error: function (xhr) {
             field_edit.find('.update_error').show();
