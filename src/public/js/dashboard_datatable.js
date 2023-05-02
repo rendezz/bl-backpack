@@ -129,9 +129,7 @@ function encodeDropdownOptions(column) {
 function ddt_render_field_edit_select2(data, type, row, meta, column) {
     let settings = column.settings ?? [];
     let update_url = column.update_url ? bl_simple_template(column.update_url,row) : "";
-    console.log(column);
     let value = ddt_get_value(data,type,row,meta,column);
-    console.log(value);
     let result = `<div class='field_edit field_edit_select2' style='display: flex; align-items: center; padding: 0.375rem 0rem;'
                  data-nullable='${(!!column.nullable)}'
                  data-field='${column.name ?? ""}'
