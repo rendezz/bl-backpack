@@ -1,54 +1,54 @@
 <!DOCTYPE html>
-@include('baseline.layout.base_setup')
+@include('bl-backpack.layout.base_setup')
 <html lang="{{ app()->getLocale() }}" dir="{{ config('backpack.base.html_direction') }}">
 
 <head>
-  @include(backpack_view('inc.head'))
-  @include('baseline.layout.favicon')
+    @include(backpack_view('inc.head'))
+    @include('bl-backpack.layout.favicon')
 </head>
 
 <body class="{{ config('backpack.base.body_class') }}">
 
-  @include(backpack_view('inc.main_header'))
+@include(backpack_view('inc.main_header'))
 
-  <div class="app-body">
+<div class="app-body">
 
     @include(backpack_view('inc.sidebar'))
 
     <main class="main pt-2">
 
-       @yield('before_breadcrumbs_widgets')
+        @yield('before_breadcrumbs_widgets')
 
-       @includeWhen(isset($breadcrumbs), backpack_view('inc.breadcrumbs'))
+        @includeWhen(isset($breadcrumbs), backpack_view('inc.breadcrumbs'))
 
-       @yield('after_breadcrumbs_widgets')
+        @yield('after_breadcrumbs_widgets')
 
-       @yield('header')
+        @yield('header')
 
         <div class="container-fluid animated fadeIn">
 
-          @yield('before_content_widgets')
+            @yield('before_content_widgets')
 
-          @yield('content')
+            @yield('content')
 
-          @yield('after_content_widgets')
+            @yield('after_content_widgets')
 
         </div>
 
     </main>
 
-  </div>{{-- ./app-body --}}
+</div>{{-- ./app-body --}}
 
-  <footer class="{{ config('backpack.base.footer_class') }}">
+<footer class="{{ config('backpack.base.footer_class') }}">
     @include(backpack_view('inc.footer'))
-  </footer>
+</footer>
 
-  @yield('before_scripts')
-  @stack('before_scripts')
+@yield('before_scripts')
+@stack('before_scripts')
 
-  @include(backpack_view('inc.scripts'))
+@include(backpack_view('inc.scripts'))
 
-  @yield('after_scripts')
-  @stack('after_scripts')
+@yield('after_scripts')
+@stack('after_scripts')
 </body>
 </html>

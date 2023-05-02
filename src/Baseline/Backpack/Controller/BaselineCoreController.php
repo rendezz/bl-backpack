@@ -381,7 +381,7 @@ trait BaselineCoreController
     {
         // field dependency helper
         if ($this->dependency_fields) {
-            //$this->crud->scriptlets[] = view('baseline.js.field_management', ["fields" => $this->dependency_fields]);
+            //$this->crud->scriptlets[] = view('bl-backpack.js.field_management', ["fields" => $this->dependency_fields]);
             $this->crud->scripts[] = '/bl-backpack/js/field_management.js';
             $this->crud->scriptlets[] = '$(function() { fm_apply('.json_encode($this->dependency_fields, JSON_HEX_TAG).'); })';
         }
@@ -393,7 +393,7 @@ trait BaselineCoreController
             }
         }
         if ($confirmed_password_fields) {
-            $this->crud->scriptlets[] = view('baseline.js.confirmed_password_check', ['fields' => $confirmed_password_fields]);
+            $this->crud->scriptlets[] = view('bl-backpack.js.confirmed_password_check', ['fields' => $confirmed_password_fields]);
         }
     }
 

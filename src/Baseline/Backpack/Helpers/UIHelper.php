@@ -4,6 +4,7 @@
 namespace Baseline\Backpack\Helpers;
 
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -36,13 +37,13 @@ class UIHelper
 
     public static function makeListRowClickable($crud, $function)
     {
-        self::addJsOnListDraw($crud, view('baseline.js.on_row_click', ['function' => $function]));
+        self::addJsOnListDraw($crud, view('bl-backpack.js.on_row_click', ['function' => $function]));
         $crud->addButtonFromView('line', 'row_click', 'row_click', 'end');
     }
 
     public static function addLoaderToSave($crud, $title = null, $text = null, $icon = null)
     {
-        $crud->scriptlets[] = view('baseline.js.add_loader_to_save', ['title' => $title, 'text' => $text, 'icon' => $icon]);
+        $crud->scriptlets[] = view('bl-backpack.js.add_loader_to_save', ['title' => $title, 'text' => $text, 'icon' => $icon]);
     }
 
     /**
@@ -60,25 +61,50 @@ class UIHelper
         ];
     }
 
-    public static function getThresholdBadge($value, $first_threshold, $second_threshold, $reverse = false)
+    public static function getThresholdBadge(int|float|Carbon $value, int|float|Carbon $first_threshold, int|float|Carbon $second_threshold, $reverse = false)
     {
-        if ($value <= $first_threshold) {
+//        return self::getThresholdMarker($value, $first_threshold, $second_threshold,
+//            $reverse ? 'badge-success' : 'badge-danger',
+//            'badge-warning',
+//            $reverse ? 'badge-danger' : 'badge-success');
+        if(self::thresholdCompareLtEq($value,$first_threshold)) {
             return $reverse ? 'badge-danger' : 'badge-success';
-        } else if ($value <= $second_threshold) {
+        } else if (self::thresholdCompareLtEq($value,$second_threshold)) {
             return 'badge-warning';
         } else {
             return $reverse ? 'badge-success' : 'badge-danger';
         }
     }
-    
-    public static function mapBadge($value,$reverse_map,$default_badge = 'danger') {
-        foreach($reverse_map as $badge => $values) {
-            if(is_array($values)) {
-                if(in_array($value,$values)) {
+
+    public static function getThresholdMarker(int|float|Carbon $value, int|float|Carbon $first_threshold, int|float|Carbon $second_threshold, $default_marker, $first_threshold_marker, $second_threshold_marker)
+    {
+        if (self::thresholdCompareLtEq($value, $first_threshold)) {
+            return $first_threshold;
+        } else if (self::thresholdCompareLtEq($value, $second_threshold)) {
+            return $second_threshold;
+        } else {
+            return $default_marker;
+        }
+    }
+
+    private static function thresholdCompareLtEq(int|float|Carbon $first, int|float|Carbon $second)
+    {
+        if ($first instanceof Carbon) {
+            // same as saying $first <= $second
+            return $second->isAfter($first);
+        }
+        return $first <= $second;
+    }
+
+    public static function mapBadge($value, $reverse_map, $default_badge = 'danger')
+    {
+        foreach ($reverse_map as $badge => $values) {
+            if (is_array($values)) {
+                if (in_array($value, $values)) {
                     return "badge-$badge";
                 }
             } else {
-                if($values == $value) {
+                if ($values == $value) {
                     return "badge-$badge";
                 }
             }
