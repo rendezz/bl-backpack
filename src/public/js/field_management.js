@@ -104,8 +104,13 @@ function fm_apply_changes_to_checkbox(changes, field, unset, init_field_change =
 
 function fm_process_actions(actions, init_field_change = false) {
     for (const name in actions) {
-        //console.log(`  Taking actions on ${name}${init_field_change ? ' (init)' : ''}`);
-        let target_field = $("[" + (name.indexOf("=") >= 0 ? '' : "name='") + name + "']");
+        // console.log(`  Taking actions on ${name}${init_field_change ? ' (init)' : ''}`);
+        let target_field = $("[" + (name.indexOf("=") >= 0 ? name : "name='" + name + "'") + "]");
+        // console.log(target_field);
+        if(!target_field?.length) {
+            console.log(`Failed to find field_management field ${name}`);
+            continue;
+        }
         let action = actions[name];
 
         if(!init_field_change || (init_field_change && !action.skip_init)) {
@@ -147,7 +152,7 @@ function fm_process_checked(target_field, action, init_field_change = false) {
 
 function fm_process_parent_visible(target_field, action, init_field_change = false) {
     if ('parent_visible' in action) {
-        //console.log(`    Making parent of ${target_field.attr('name')} ${action.parent_visible ? 'visible' : 'invisible'}${init_field_change ? ' (init)' : ''}`);
+        // console.log(`    Making parent of ${target_field.attr('name')} ${action.parent_visible ? 'visible' : 'invisible'}${init_field_change ? ' (init)' : ''}`);
         target_field.parent().css('display', action.parent_visible ? '' : 'none');
         if(!init_field_change && action.parent_visible) {
             if (target_field.next().attr('type') == 'checkbox') {
