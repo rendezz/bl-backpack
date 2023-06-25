@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 trait FieldEditOperation {
     use CrudSecurity;
 
-    protected $json_fetch_entry_transformer = null;
+    public abstract function getTransformer();
 
     /**
      * @param $segment
@@ -31,31 +31,52 @@ trait FieldEditOperation {
     protected function setupFieldEditRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
-        Route::post($config['route'].'/{'.$routeName.'}/field_update', [
-            'as'        => $routeName.'.field_update',
-            'uses'      => $controller.'@field_update',
-            'operation' => 'field_update',
+        Route::post($config['route'].'/{'.$routeName.'}/field_edit', [
+            'as'        => $routeName.'.field_edit',
+            'uses'      => $controller.'@field_edit',
+            'operation' => 'field_edit',
         ]);
     }
     protected function setupFieldEditDefaults()
     {
         $this->crud->allowAccess('dashboard');
 
-        $this->crud->operation('list', function () {
+        $this->crud->operation(['list','dashboard'], function () {
             $this->crud->scripts[] = 'bl-backpack/js/field_edit.js';
         });
     }
 
-    public function field_update() {
+    public function field_edit() {
         // Check access
         $this->checkAccessOrFail();
         // validate
-        //if($this->)
+        if($formRequestClass = $this->crud->getFormRequest()) {
+            // we don't want the form request
+            $this->crud->setFormRequest(null);
+            // replace it with individual rule
+            $formRequest = new $formRequestClass();
+            $rules = $formRequest->rules();
+            $messages = $formRequest->messages();
+            $field = request()->input('field');
+            if ($rules[$field] ?? null) {
+                $this->crud->setValidation([$field => $rules[$field]],$messages);
+            }
+        }
+        // execute the FormRequest authorization and validation, if one is required
+        $request = $this->crud->validateRequest();
+        // register any Model Events defined on fields
+        $this->crud->registerFieldEvents();
         // redirect
         ClassHelper::callIfExists($this,'before_field_update',$this->getId());
+        $result = null;
         try {
-            $entry = $this->crud->getCurrentEntry();
-            $result = new JsonResponse($this->$relationship());
+            // update the row in the db
+            $item = $this->crud->update(
+                $this->getId(),
+                $request->only($request->input('field')),
+            );
+            $this->data['entry'] = $this->crud->entry = $item;
+            $result = fractal($item,$this->getTransformer())->toArray();
         } catch (\Exception $e) {
             ClassHelper::callIfExists($this,'after_field_update',$this->getId(),null,false,$e);
             throw $e;

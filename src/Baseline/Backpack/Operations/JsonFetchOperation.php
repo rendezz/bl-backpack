@@ -60,9 +60,9 @@ trait JsonFetchOperation {
         // Check access
         $this->checkAccessOrFail();
         // get the relationship we are fetching
-        $relationship = request()->input('fetch');
-        if(!$relationship || !method_exists($this,$relationship)) {
-            Log::error("Failed to fetch json from a relationship which doesn't exist [$relationship]");
+        $relationship = "json_fetch_".request()->input('fetch');
+        if(!method_exists($this,$relationship)) {
+            Log::error("Failed to fetch json from a relationship which doesn't exist [".get_class($this)."->$relationship]");
             abort(404);
         }
         // redirect
