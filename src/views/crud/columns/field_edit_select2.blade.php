@@ -2,6 +2,7 @@
     $value = ($column['value'] ?? null) ? (is_callable($column['value']) ? ($column['value'])($entry) : $column['value']) : $entry->{$column['name']};
     $settings = ($column['settings'] ?? null) ? (is_callable($column['settings']) ? ($column['settings'])($entry) : $column['settings']) : [];
     $on_update = ($column['on_update'] ?? []);
+    $dropdown_options = is_array($column['dropdown_options'] ?? null) ? collect($column['dropdown_options']) : ($column['dropdown_options'] ?? '');
 @endphp
 <div class="field_edit field_edit_select2" style="display: flex"
      data-nullable="{{ $column['nullable'] ?? true }}"
@@ -10,7 +11,7 @@
      data-field-id="{{ $entry->{$column['name']} }}"
      data-entry-id="{{ $entry->id }}"
      data-field-escaped="{{ $column['escaped'] ?? true }}"
-     data-options="{{ $column['dropdown_options'] ?? '' }}"
+     data-options="{{ $dropdown_options ?? '' }}"
      data-update-field-value="{{ $on_update['field_value'] ?? "{".$column['name']."}" }}"
      data-update-field-id="{{ $on_update['field_id'] ?? "{".$column['name']."}" }}"
      data-url="{{ $on_update['url'] ?? null }}"
