@@ -29,9 +29,10 @@ $('.dashboard-datatable').each(function () {
             serverSide: true,
             stateSave: true,
             order: order,
-            dom: "<'row'<'col-sm-4'f><'col-sm-4'i><'col-sm-4'p>>" +
+            dom:
+                (datatable.data('no-topbar') ? '' : "<'row'<'col-sm-4'f><'col-sm-4'i><'col-sm-4'p>>") +
                 "<'row'<'col-sm-12'tr>>" +
-                "<'row'<'col-sm-6'l><'col-sm-6'p>>",
+                (datatable.data('no-bottombar') ? '' : "<'row'<'col-sm-6'l><'col-sm-6'p>>"),
             //searchDelay: 1000,
             ajax: {
                 url: datatable.data('url'),
