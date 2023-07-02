@@ -21,7 +21,12 @@ class TenantHelper
     }
 
     public static function currentTenantId() {
-        return session(config('tenant.foreign_key'));
+        if($tenant_id = session(config('tenant.foreign_key'))) {
+            return $tenant_id;
+        } else {
+            return auth()?->user()?->{config('tenant.foreign_key')};
+        }
+        return null;
     }
 
     public static function getTenantFromUser($user) {
