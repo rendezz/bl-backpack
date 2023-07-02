@@ -89,7 +89,7 @@ function field_update(field_edit, new_value, undo_function) {
     field_edit.find(".update_spinner").show();
 
     $.ajax({
-        url: field_update_url ?? `${window.location.pathname}/${entry_id}/field_update`,
+        url: field_update_url ?? `${window.location.pathname}/${entry_id}/field_edit`,
         dataType: 'json',
         method: 'POST',
         data: {
@@ -98,7 +98,8 @@ function field_update(field_edit, new_value, undo_function) {
         },
         success: function (data) {
             field_edit.find('.update_success').show();
-            let row = field_edit.closest('tr');
+            let scope_closest = field_edit.data('scope_closest') ?? 'tr';
+            let row = field_edit.closest(scope_closest);
             row.find('.field_edit').each(function () {
                 let update_field_edit = $(this);
                 let update_field = update_field_edit.data('field');
