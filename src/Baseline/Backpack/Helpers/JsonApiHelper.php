@@ -4,7 +4,7 @@
 namespace Baseline\Backpack\Helpers;
 
 
-use Neomerx\JsonApi\Schema\SchemaProvider;
+use CloudCreativity\LaravelJsonApi\Schema\SchemaProvider;
 
 class JsonApiHelper
 {

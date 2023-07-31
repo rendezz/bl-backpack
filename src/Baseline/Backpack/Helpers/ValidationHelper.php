@@ -36,7 +36,7 @@ class ValidationHelper
         // $paramaters[0] is the model
         return TenantHelper::checkCurrentTenantOwns($value,$parameters[0]);
     }
-
+    
     public static function in_parent($attribute, $value, $parameters)
     {
         // in_parent:parent,attribute_collection,field_to_check
