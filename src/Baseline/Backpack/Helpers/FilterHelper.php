@@ -16,29 +16,29 @@ class FilterHelper
 {
     public static function addEnabledFilter(CrudPanel $crud, $label, $field = 'enabled')
     {
-        $crud->addFilter(['type' => 'simple', 'name' => $field == 'enabled' ? 'enabled' : 'enabled_'.$field, 'label' => $label],
+        $crud->addFilter(['type' => 'simple', 'name' => $field == 'enabled' ? 'enabled' : 'enabled_' . $field, 'label' => $label],
             false,
-            function () use ($crud,$field) {
-                $crud->addClause('where', $crud->model->getTable() . ".".$field, 1);
+            function () use ($crud, $field) {
+                $crud->addClause('where', $crud->model->getTable() . "." . $field, 1);
             });
 
     }
 
     public static function addNotNullFilter(CrudPanel $crud, $label, $field)
     {
-        $crud->addFilter(['type' => 'simple', 'name' => 'not_null_'.$field, 'label' => $label],
+        $crud->addFilter(['type' => 'simple', 'name' => 'not_null_' . $field, 'label' => $label],
             false,
-            function () use ($crud,$field) {
-                $crud->addClause('whereNotNull', $crud->model->getTable() . ".".$field);
+            function () use ($crud, $field) {
+                $crud->addClause('whereNotNull', $crud->model->getTable() . "." . $field);
             });
     }
 
     public static function addNullFilter(CrudPanel $crud, $label, $field)
     {
-        $crud->addFilter(['type' => 'simple', 'name' => 'null_'.$field, 'label' => $label],
+        $crud->addFilter(['type' => 'simple', 'name' => 'null_' . $field, 'label' => $label],
             false,
-            function () use ($crud,$field) {
-                $crud->addClause('whereNull', $crud->model->getTable() . ".".$field);
+            function () use ($crud, $field) {
+                $crud->addClause('whereNull', $crud->model->getTable() . "." . $field);
             });
 
     }
@@ -60,7 +60,7 @@ class FilterHelper
         foreach ($list as $element) {
             $selection[$element->{$key_attribute}] = $element->{$value_attribute};
         }
-        $crud->addFilter(['type' => 'dropdown', 'name' => 'wherehas_'.$whereHasAttribute, 'label' => $label],
+        $crud->addFilter(['type' => 'dropdown', 'name' => 'wherehas_' . $whereHasAttribute, 'label' => $label],
             $selection,
             function ($value) use ($crud, $whereHasAttribute, $foreign_key_attribute) {
                 $crud->addClause('whereHas', $whereHasAttribute, function (Builder $q) use ($value, $foreign_key_attribute) {
@@ -78,20 +78,21 @@ class FilterHelper
      */
     public static function addInArrayFilter(CrudPanel $crud, $label, $selection, $attribute)
     {
-        $crud->addFilter(['type' => 'dropdown', 'name' => 'whereInArray_'.$attribute, 'label' => $label],
+        $crud->addFilter(['type' => 'dropdown', 'name' => 'whereInArray_' . $attribute, 'label' => $label],
             $selection,
             function ($value) use ($crud, $attribute) {
-                $crud->addClause('where', $crud->model->getTable() . ".".$attribute, $value);
+                $crud->addClause('where', $crud->model->getTable() . "." . $attribute, $value);
             });
     }
 
-    public static function addDateRange(CrudPanel $crud,$label = 'Date Range', $attribute = 'created_at') {
-        $crud->addFilter([ 'type' => 'date_range', 'name' => 'date_range','label'=> $label ],
+    public static function addDateRange(CrudPanel $crud, $label = 'Date Range', $attribute = 'created_at', $date_range_options = [])
+    {
+        $crud->addFilter(['type' => 'date_range', 'name' => $attribute . "_filter", 'label' => $label, 'date_range_options' => $date_range_options],
             false,
-            function($value) use ($crud,$attribute) {
+            function ($value) use ($crud, $attribute) {
                 $dates = json_decode($value);
-                $crud->addClause('where',$attribute,'>=',$dates->from." 00:00:00");
-                $crud->addClause('where',$attribute,'<=',$dates->to." 23:59:59");
+                $crud->addClause('where', $attribute, '>=', $dates->from . " 00:00:00");
+                $crud->addClause('where', $attribute, '<=', $dates->to . " 23:59:59");
             });
 
     }
