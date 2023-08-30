@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
 use Intervention\Image\Facades\Image;
+use Prologue\Alerts\Facades\Alert;
 
 
 trait BaselineCoreController
@@ -31,6 +32,7 @@ trait BaselineCoreController
     public $subheading;
     public $transforms = [];
     public $trust_count = false;
+    private $vetos = [];
 
     /**
      * This method will build the crud, set entities and every other type of config for this controller
@@ -500,5 +502,28 @@ trait BaselineCoreController
             return $return;
         }
         return null;
+    }
+    public function addVeto(\Closure $checkVeto, string $vetoMessage)
+    {
+        $operation = $this->crud->getCurrentOperation();
+        $this->vetos[$operation] ??= [];
+        $this->vetos[$operation][] = [
+            'check_veto' => $checkVeto,
+            'veto_message' => $vetoMessage,
+        ];
+    }
+    
+    protected function checkVetos() {
+        $operation = $this->crud->getCurrentOperation();
+        foreach($this->vetos[$operation] ?? [] as $veto) {
+            if(($veto['check_veto'])()) {
+                if($operation == 'delete') {
+                                        return "0";
+                }
+                Alert::error($veto['veto_message'])->flash();
+                return redirect()->back()->withInput();
+            }
+        }
+        return  null;
     }
 }

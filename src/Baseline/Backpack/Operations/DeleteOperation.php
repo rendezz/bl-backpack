@@ -46,6 +46,8 @@ trait DeleteOperation
     public function destroy($id) {
         // Check access
         $this->checkAccessOrFail();
+        // check vetos
+        if(($return = $this->checkVetos()) !== null) return $return;
         // Remember, the $id passed in here is wrong for nested routes, so we replace it
         $id = $this->crud->getCurrentEntryId();
         // we need to make sure there are no veto relationships, i.e. relationships which can stop a delete

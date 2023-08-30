@@ -13,7 +13,10 @@ use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
+use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Validator;
+use Prologue\Alerts\Facades\Alert;
 
 trait CreateOperation
 {
@@ -36,15 +39,15 @@ trait CreateOperation
     protected function setupCreateRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
-        Route::get($config['route'].'/create', [
-            'as'        => $routeName.'.create',
-            'uses'      => $controller.'@create',
+        Route::get($config['route'] . '/create', [
+            'as' => $routeName . '.create',
+            'uses' => $controller . '@create',
             'operation' => 'create',
         ]);
 
         Route::post($config['route'], [
-            'as'        => $routeName.'.store',
-            'uses'      => $controller.'@store',
+            'as' => $routeName . '.store',
+            'uses' => $controller . '@store',
             'operation' => 'create',
         ]);
     }
@@ -57,7 +60,8 @@ trait CreateOperation
         $this->backpackSetupCreateDefaults();
     }
 
-    public function create() {
+    public function create()
+    {
         // Check access
         $this->checkAccessOrFail();
         // Save the return address if we need to
@@ -67,24 +71,25 @@ trait CreateOperation
         // Prep the javascript helpers for the various fields/options
         $this->prepareJavascriptHelpers();
         // Set the heading
-        if(!$this->crud->getHeading()) $this->crud->setHeading("Add ".ucwords($this->crud->entity_name));
+        if (!$this->crud->getHeading()) $this->crud->setHeading("Add " . ucwords($this->crud->entity_name));
         // Set the subheading
-        if(!$this->crud->getSubHeading()) $this->crud->setSubHeading($this->subheading ?? 'Create');
+        if (!$this->crud->getSubHeading()) $this->crud->setSubHeading($this->subheading ?? 'Create');
         // Set the breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
         // Run the backpack create
-        ClassHelper::callIfExists($this,'before_create');
+        ClassHelper::callIfExists($this, 'before_create');
         try {
             $result = $this->backpackCreate();
         } catch (\Exception $e) {
-            ClassHelper::callIfExists($this,'after_create',null,false,$e);
+            ClassHelper::callIfExists($this, 'after_create', null, false, $e);
             throw $e;
         }
-        return ClassHelper::callIfExists($this,'after_create',$result,true,null)
+        return ClassHelper::callIfExists($this, 'after_create', $result, true, null)
             ?? $result;
     }
 
-    public function store() {
+    public function store()
+    {
         // can't check perms on creating a partner
         if ($this->basename != config('tenant.relation')) {
             // Check access
@@ -92,6 +97,8 @@ trait CreateOperation
             // Add all of our parent parameters to our update to ensure that they are correctly set
             $this->mergeParents();
         }
+        // check vetos
+        if(($return = $this->checkVetos()) !== null) return $return;
         // process transforms
         $this->processTransforms();
         // Encrypt the encrypted fields
@@ -105,14 +112,15 @@ trait CreateOperation
         // fix encryptable for fake fields
         $this->applyEncryptableOnFakeFields();
         // Run the backpack store
-        ClassHelper::callIfExists($this,'before_store');
+        ClassHelper::callIfExists($this, 'before_store');
         try {
             $result = $this->backpackStore();
         } catch (\Exception $e) {
-            ClassHelper::callIfExists($this,'after_store',null,false,$e);
+            ClassHelper::callIfExists($this, 'after_store', null, false, $e);
             throw $e;
         }
-        return ClassHelper::callIfExists($this,'after_store',$result,$this->isSuccessful($result),null)
+        return ClassHelper::callIfExists($this, 'after_store', $result, $this->isSuccessful($result), null)
             ?? $result;
     }
+
 }

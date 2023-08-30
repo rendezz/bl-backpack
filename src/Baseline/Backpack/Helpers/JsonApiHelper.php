@@ -16,7 +16,7 @@ class JsonApiHelper
                 SchemaProvider::SHOW_RELATED => true,
                 SchemaProvider::SHOW_DATA => isset($includeRelationships[$include]),
                 SchemaProvider::DATA => function () use ($related_obj) {
-                    return $related_obj;
+                    return $related_obj instanceof \Closure ? $related_obj() : $related_obj;
                 }
             ]];
     }

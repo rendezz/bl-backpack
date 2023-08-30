@@ -85,6 +85,8 @@ trait UpdateOperation
     public function update() {
         // Check access
         $this->checkAccessOrFail();
+        // check vetos
+        if(($return = $this->checkVetos()) !== null) return $return;
         // Double check the id matches the route's id (route id is checked for security)
         if($this->getId() != request()->input('id')) {
             LogHelper::hack("Hack attempt, trying to edit an id [".request()->input('id')."] that differs from the route's id [".$this->getId()."]");
