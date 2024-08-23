@@ -10,6 +10,7 @@ use Baseline\Backpack\Helpers\MiscHelper;
 use Baseline\Backpack\Helpers\UIHelper;
 use Baseline\Backpack\Helpers\ValidationHelper;
 use Illuminate\Console\Application as Artisan;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
@@ -77,6 +78,7 @@ class BlBpServiceProvider extends ServiceProvider
         foreach ($this->tenant_middleware as $middleware_class) {
             $this->app->router->pushMiddlewareToGroup('tenant', $middleware_class);
         }
+        $this->app->router->pushMiddlewareToGroup('web', TrustProxies::class);
     }
 
     private function addValidators()
