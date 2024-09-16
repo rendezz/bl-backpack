@@ -38,7 +38,9 @@ trait DashboardOperation
         $this->crud->allowAccess('dashboard');
 
         $this->crud->operation('list', function () {
-            $this->crud->addButton('line', 'dashboard', 'view', 'crud::buttons.dashboard', 'beginning');
+            if($this->crud->hasAccess('dashboard')) {
+                $this->crud->addButton('line', 'dashboard', 'view', 'crud::buttons.dashboard', 'beginning');
+            }
         });
     }
 
