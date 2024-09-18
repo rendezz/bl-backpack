@@ -111,4 +111,15 @@ class UIHelper
         }
         return $default_badge ? "badge-$default_badge" : "";
     }
+    
+    public static function isBootstrap5()
+    {
+        return config('backpack.ui.view_namespace_fallback') == 'backpack.theme-tabler::'
+            || config('backpack.ui.view_namespace_fallback') == 'backpack.theme-coreuiv4::';
+    }
+    
+    public static function isBootstrap4()
+    {
+        return config('backpack.ui.view_namespace_fallback') == 'backpack.theme-coreuiv2::';
+    }
 }

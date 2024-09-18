@@ -30,13 +30,14 @@ class ValidationHelper
         }
     }
 
-    public static function in_tenant($attribute, $value, $parameters) {
+    public static function in_tenant($attribute, $value, $parameters)
+    {
         // If the value is blank, don't check it.
-        if(!$value) return true;
+        if (!$value) return true;
         // $paramaters[0] is the model
-        return TenantHelper::checkCurrentTenantOwns($value,$parameters[0]);
+        return TenantHelper::checkCurrentTenantOwns($value, $parameters[0]);
     }
-    
+
     public static function in_parent($attribute, $value, $parameters)
     {
         // in_parent:parent,attribute_collection,field_to_check
@@ -58,9 +59,26 @@ class ValidationHelper
         }
     }
 
-    public static function unique_in_parent($attribute, $value, $parameters) {
+    public static function unique_in_tenant($attribute, $value, $parameters)
+    {
+        // unique_in_tenant:<class>,[<ignore_id>]
+        if (count($parameters) < 1) {
+            throw new \Exception('Unique in tenant must have at least 1 parameters : unique_in_tenant:<class>,[ignore_id]');
+        }
+        $model = $parameters[0];
+        $ignore_id = $parameters[1] ?? null;
+        $tenant_id = TenantHelper::currentTenantId();
+        $query = $model::where($attribute, $value)->where('tenant_id', $tenant_id);
+        if ($ignore_id) {
+            $query->where('id', '!=', $ignore_id);
+        }
+        return $query->first() == null;
+    }
+
+    public static function unique_in_parent($attribute, $value, $parameters)
+    {
         // unique_in_parent:site,assets,ignore_id
-        if(count($parameters) < 2) {
+        if (count($parameters) < 2) {
             throw new \Exception('Unique in parent must have at least 2 parameters : unique_in_parent:site,assets,ignore_id');
         }
         $parent_name = $parameters[0];
@@ -71,9 +89,9 @@ class ValidationHelper
         if ($parent_id && $config) {
             $model = $config['model'];
             $parent = $model::findOrFail($parent_id);
-            $query = $parent->$parent_collection_attribute()->where($attribute,$value);
-            if($ignore_id) {
-                $query->where('id','!=',$ignore_id);
+            $query = $parent->$parent_collection_attribute()->where($attribute, $value);
+            if ($ignore_id) {
+                $query->where('id', '!=', $ignore_id);
             }
             return $query->first() == null;
         } else {
@@ -84,10 +102,10 @@ class ValidationHelper
     public static function valid_basename($attribute, $value, $parameters)
     {
         $dash = '-';
-        if($parameters) {
+        if ($parameters) {
             $dash = $parameters[0];
         }
-        return preg_match('/^[a-z][a-z0-9'.$dash.']+[a-z]$/', $value);
+        return preg_match('/^[a-z][a-z0-9' . $dash . ']+[a-z]$/', $value);
     }
 
     public static function valid_long($attribute, $value, $parameters)
