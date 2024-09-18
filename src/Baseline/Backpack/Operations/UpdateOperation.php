@@ -47,12 +47,6 @@ trait UpdateOperation
             'uses'      => $controller.'@update',
             'operation' => 'update',
         ]);
-
-        Route::get($config['route'].'/{'.$routeName.'}/translate/{lang}', [
-            'as'        => $routeName.'.translateItem',
-            'uses'      => $controller.'@translateItem',
-            'operation' => 'update',
-        ]);
     }
 
     public function edit($id) {
