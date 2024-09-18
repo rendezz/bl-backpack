@@ -7,12 +7,18 @@ use Backpack\CRUD\app\Models\Traits\CrudTrait;
 use Baseline\Backpack\Model\Traits\IsTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Notifiable;
+@if(in_array('location',$fields ?? []))
+use Baseline\Backpack\Model\Traits\LocationTrait;
+@endif
 
 class {{ $model }} extends Model
 {
     use CrudTrait,
         Notifiable,
         ProtectAttribute,
+        @if(in_array('location',$fields ?? []))
+            LocationTrait
+        @endif
         IsTenant;
 
     protected $table = '{{ $table }}';
@@ -32,7 +38,14 @@ class {{ $model }} extends Model
     ];
     protected $fillable = [
 @foreach($fields ?? [] as $field)
+    @if($field == 'location')
+        "location", // fake field
+        "address",
+        "longitude",
+        "latitude",
+    @else
         "{{ $field }}",
+    @endif
 @endforeach
 @foreach($ancestors ?? [] as $ancestor)
         "{{ $ancestor }}_id",

@@ -32,7 +32,7 @@ class ControllerHelper
         }
         // we have to build it
         $classfinder = new ClassFinder();
-        $classes = $classfinder->getClassesByNamespace(array_merge(['App\Http\Controllers\Admin'], array_map(fn($a) => 'App\\Integration\\' . $a . '\\Http\\Controllers\\Admin', config('bl-backpack.integration') ?? [])));
+        $classes = $classfinder->getClassesByNamespace(array_merge(['App\Http\Controllers\Admin','App\Http\Controllers\Global'], array_map(fn($a) => 'App\\Integration\\' . $a . '\\Http\\Controllers\\Admin', config('bl-backpack.integration') ?? [])));
         $configs = [];
         foreach ($classes as $class) {
             if (isset($class::$crud_config) && !Str::endsWith($class, 'TemplateCrudController') && (!(new \ReflectionClass($class))->isAbstract())) {

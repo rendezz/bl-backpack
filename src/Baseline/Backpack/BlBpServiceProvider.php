@@ -9,6 +9,7 @@ use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\MiscHelper;
 use Baseline\Backpack\Helpers\UIHelper;
 use Baseline\Backpack\Helpers\ValidationHelper;
+use Baseline\Backpack\Middleware\CheckActivityLogAccess;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Routing\Router;
@@ -33,8 +34,16 @@ class BlBpServiceProvider extends ServiceProvider
         \Baseline\Backpack\Commands\CreateMvc::class,
     ];
 
+    protected $admin_middleware = [
+        CheckActivityLogAccess::class,
+    ];
+
     protected $tenant_middleware = [
         \Baseline\Backpack\Middleware\CheckUserAndTenantEnabled::class,
+    ];
+
+    protected $global_middleware = [
+        \Baseline\Backpack\Middleware\GlobalPermission::class,
     ];
 
     /**
@@ -78,6 +87,12 @@ class BlBpServiceProvider extends ServiceProvider
         foreach ($this->tenant_middleware as $middleware_class) {
             $this->app->router->pushMiddlewareToGroup('tenant', $middleware_class);
         }
+        foreach ($this->global_middleware as $middleware_class) {
+            $this->app->router->pushMiddlewareToGroup('global_permission', $middleware_class);
+        }
+        foreach ($this->admin_middleware as $middleware_class) {
+            $this->app->router->pushMiddlewareToGroup('admin', $middleware_class);
+        }
         $this->app->router->pushMiddlewareToGroup('web', TrustProxies::class);
     }
 
@@ -89,6 +104,7 @@ class BlBpServiceProvider extends ServiceProvider
         ValidationHelper::addValidator('value_if', "The :attribute is required");
         ValidationHelper::addValidator('in_tenant', "The :attribute does not exist");
         ValidationHelper::addValidator('unique_in_parent', "The :attribute has already been taken");
+        ValidationHelper::addValidator('unique_in_tenant', "The :attribute has already been taken");
         ValidationHelper::addValidator('in_parent', "The :attribute does not exist");
     }
 

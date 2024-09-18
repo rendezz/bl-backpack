@@ -34,6 +34,8 @@ class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
         $rules['{{ $field }}'] = 'required|phone:AUTO,'.implode(',',config('bl-backpack.validation.numbers_supported',[])).'|max:255';
 @elseif(Str::contains(strtolower($field),'mail'))
         $rules['{{ $field }}'] = 'required|email:rfc,dns';
+@elseif(Str::contains(strtolower($field),'location'))
+        $rules['location'] = 'required|json';
 @else
         $rules['{{ $field }}'] = 'required|max:255';
 @endif

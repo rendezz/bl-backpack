@@ -41,6 +41,11 @@ class CheckUserAndTenantEnabled
      */
     public function handle($request, \Closure $next, $guard = null)
     {
+        // only check this if they are authed, there is another thing that checks this
+        if(!backpack_auth()->check()) {
+            Log::debug("User is not authenticated, skipping check");
+            return $next($request);
+        }
         $user = backpack_user();
         if ($user
             && $user->enabled

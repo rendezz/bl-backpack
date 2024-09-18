@@ -25,6 +25,11 @@ class {{ $class }} extends Migration
             $table->boolean('{{ $field }}')->default(true);
     @elseif($field == 'basename')
             $table->string('{{ $field }}');
+    @elseif($field == 'location')
+            // location is special case, converts to address, longitude, latitude
+            $table->text('address');
+            $table->string('longitude');
+            $table->string('latitude');
     @else
             $table->string('{{ $field }}')->nullable();
    @endif

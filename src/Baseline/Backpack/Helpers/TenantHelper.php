@@ -84,4 +84,19 @@ class TenantHelper
     public static function validationRuleUniqueInTenant($table,$column,$ignore = 'NULL') {
         return "unique:$table,$column,$ignore,id,".config('tenant.foreign_key').",".self::currentTenantId();
     }
+
+    public static function generateBasename($name)
+    {
+        return trim(preg_replace('/[^a-z0-9-]+/', '-', strtolower($name)), '-');
+    }
+
+    public static function generateUniqueBasename($name, $field_name, $query)
+    {
+        $basename = self::generateBasename($name);
+        $try_query = clone $query;
+        if($try_query->where($field_name,$basename)->first()) {
+            $basename = SecurityHelper::random_str_unique_in_db(4, $query, $field_name, 'abcdefghijklmnopqrstuvwxyz', $basename."-");
+        }
+        return $basename;
+    }
 }

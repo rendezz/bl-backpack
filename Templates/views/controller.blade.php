@@ -239,12 +239,16 @@ class {{ $model }}Controller extends CrudController
 @elseif($field == 'password')
     $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
         ->type('password');
-@elseif($field == 'address')
-       $this->crud->field('location')->type("google_map")
-            ->map(['longitude' => 0, 'latitude' => 0, 'zoom' => 14])
-            ->target(['longitude' => 'longitude', 'latitude' => 'latitude', 'address' => 'address']);
-       $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
-            ->type('textarea');
+@elseif($field == 'location')
+    $entry = $this->crud->getCurrentEntry();
+    // Check address, otherwise we get a nonsense location object
+    $this->crud->field('location')->type("google_map")
+        ->map_options([
+        'height' => 600,
+        'default_lng' => 18.42639,
+        'default_lat' => -33.90743,
+        'locate' => true,
+    ])->value(($entry && $entry?->address) ? $entry->location : '');
 @elseif($field == 'name' && in_array('basename',$fields))
         $this->crud->field('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}')
             ->wrapper(['class' => 'form-group col-md-6']);
