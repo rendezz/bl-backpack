@@ -14,6 +14,7 @@ use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Helpers\BugFixHelper;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\Model\Traits\TenantedVersionableTrait;
 use Baseline\Backpack\Transformers\BaseTransformer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
@@ -52,7 +53,7 @@ trait JsonFetchOperation
 
     public function isVersionable()
     {
-        return in_array('Overtrue\LaravelVersionable\Versionable', class_uses($this->crud->getModel()));
+        return in_array(TenantedVersionableTrait::class, class_uses($this->crud->getModel()));
     }
 
     public function json_fetch_entry()
@@ -64,25 +65,25 @@ trait JsonFetchOperation
             $_latest = fractal($entry, $transformer)->toArray();
             if ($this->isVersionable()) {
                 if (request()->input('version_id')) {
-                    $versioned = $entry->getVersion(request()->input('version_id'))->revertWithoutSaving();
-                    BugFixHelper::fixVersionableSnapshotReversions($versioned);
+                    $versioned = $entry->getVersionModel(request()->input('version_id'));
                     $result = fractal($versioned, $transformer)->toArray();
                     $result['_latest'] = $_latest;
                     $result['_version_id'] = request()->input('version_id');
                 } else {
                     $result = $_latest;
-                    $result['_version_user'] = $entry->latestVersion?->user?->name;
-                    $result['_version_date'] = $entry->created_at;
+                    $current_version = $entry->currentVersion();
+                    $result['_version_user'] = $current_version?->responsibleUser?->name;
+                    $result['_version_date'] = $current_version?->created_at ?? $entry->updated_at;
                 }
-                foreach ($entry->versions()->orderBy('created_at','DESC')->limit(20)->get() as $version) {
+                foreach ($entry->versions()->orderBy('created_at', 'DESC')->limit(20)->get() as $version) {
                     $result_version = $transformer->smap([
                         'created_at',
-                        'id',
                     ], $version);
-                    $result_version['user'] = $version->user?->name;
+                    $result_version['id'] = $version->version_id;
+                    $result_version['user'] = $version->responsibleUser?->name;
                     $result['_versions'][] = $result_version;
-                    if ($version->id == request()->input('version_id')) {
-                        $result['_version_user'] = $version->user?->name;
+                    if ($version->version_id == request()->input('version_id')) {
+                        $result['_version_user'] = $version->responsibleUser?->name;
                         $result['_version_date'] = $version->updated_at;
                     }
                 }

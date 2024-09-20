@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Log;
 
 class TenantHelper
 {
+    public static function currentUserId() {
+        return backpack_user()?->id;
+    }
 
     public static function currentTenant() {
         $tenant_class = config('tenant.model');
