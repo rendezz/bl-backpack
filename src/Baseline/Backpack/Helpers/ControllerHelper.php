@@ -166,7 +166,10 @@ class ControllerHelper
                 // we can't add the standard here, we need to add the key, not the foreign key
                 $wheres[$controller->crud->model->getTable() . '.id'] = session(config('tenant.foreign_key'));
             } else {
-                $wheres[$controller->crud->model->getTable() . '.' . (config('tenant.foreign_key'))] = session(config('tenant.foreign_key'));
+                // we need to check if this model is not a tenant model (must be explicitely stated)
+                if(!property_exists($controller->crud->model,'is_non_tenant') || !$controller->crud->model->is_non_tenant) {
+                    $wheres[$controller->crud->model->getTable() . '.' . (config('tenant.foreign_key'))] = session(config('tenant.foreign_key'));
+                }
             }
         }
         $parameters = Route::current()->parameters();

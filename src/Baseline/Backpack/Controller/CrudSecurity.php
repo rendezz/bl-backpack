@@ -69,6 +69,7 @@ trait CrudSecurity
                 $parameters[$key] = $value;
             }
         }
+
         //Log::debug("Checking ".$user->email." permissions on ".request()->path().", ". count($parameters) . " parameters . ".json_encode($parameters));
         try {
             // If there are parameters to check

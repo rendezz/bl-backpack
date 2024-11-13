@@ -46,14 +46,13 @@ class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
 @if(in_array('basename',$fields ?? []))
         $rules['basename'] = ['required','min:2','max:100','valid_basename',Rule::unique('{{ $table }}')->where(fn ($query) =>
 @if($route_parent ?? null)
-            $query->where('{{ $route_parent }}_id', request()->input('{{ $route_parent }}_id')
+            $query->where('{{ $route_parent }}_id', request()->input('{{ $route_parent }}_id'))
 @else
             $query->where('partner_id', PartnerHelper::currentPartnerId())
 @endif
         //
-        ))];
+        )];
 @endif
-        //$rules['basename'] = 'required|valid_basename|unique:form,basename,'.request('id','NULL').',id,partner_id,'.PartnerHelper::currentPartnerId();
     }
 
     public function addUpdateRules(&$rules) {
