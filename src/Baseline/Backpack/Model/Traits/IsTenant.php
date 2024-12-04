@@ -4,8 +4,10 @@
 namespace Baseline\Backpack\Model\Traits;
 
 
+use Baseline\Backpack\Helpers\TenantHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 
 trait IsTenant
 {
@@ -16,6 +18,12 @@ trait IsTenant
         Builder::macro(config('tenant.relation'), function () {
             return $this->getModel()->belongsTo(config('tenant.model'),config('tenant.foreign_key'));
         });
+        // adds the global scope if this route contains the tenant middleware
+        if(in_array('tenant', Route::current()?->middleware() ?? [])) {
+            static::addGlobalScope('tenant', function (Builder $builder) {
+                $builder->where(config('tenant.foreign_key'), TenantHelper::currentTenantId());
+            });
+        }
     }
 
     // updates fillable with the tenant id foreign key
