@@ -115,6 +115,7 @@ class BlBpServiceProvider extends ServiceProvider
             __DIR__ . '/../../views/base/layouts' => resource_path('views/vendor/backpack/base/layouts'),
             __DIR__ . '/../../views/base/inc' => resource_path('views/vendor/backpack/base/inc'),
             __DIR__ . '/../../views/crud' => resource_path('views/vendor/backpack/crud'),
+            __DIR__ . '/../../views/company' => resource_path('views/vendor/backpack/company'),
         ];
 
         $crud_lang = [

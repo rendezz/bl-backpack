@@ -45,6 +45,7 @@ class CreateTool
 
     public static function createTransformer($model, $fields, $name = null, $namespace = 'App\Http\Transformers')
     {
+        $namespace ??= 'App\Http\Transformers';
         $name = $name ?? $model . 'Transformer';
         $data = [
             'model' => $model,

@@ -17,7 +17,7 @@ class {{ $model }} extends Model
         Notifiable,
         ProtectAttribute,
         @if(in_array('location',$fields ?? []))
-            LocationTrait
+            LocationTrait,
         @endif
         IsTenant;
 
@@ -62,6 +62,10 @@ class {{ $model }} extends Model
     protected static function boot()
     {
         parent::boot();
+    }
+
+    public function {{ $tenant['relation'] }}() {
+        return $this->belongsTo('{{ $tenant['model'] }}');
     }
 
 @foreach($ancestors ?? [] as $ancestor)
