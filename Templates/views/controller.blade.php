@@ -174,9 +174,9 @@ class {{ $model }}Controller extends CrudController
             'name' => 'Save',
             'redirect' => function($crud, $request, $itemId) {
                 // return to the list
-                {{ in_array('dashboard',$operations) ? '// ' : '' }}return $this->getReturnAddress() ?? $this->crud->route;
+                {{ in_array('dashboard',$operations) ? '// ' : '' }}return $this->getReturnAddress($itemId) ?? $this->crud->route;
                 // return to a dashboard
-                {{ in_array('dashboard',$operations) ? '' : '// ' }}return $this->getReturnAddress() ?? $this->crud->route . "/" . $this->crud->entry->id . "/dashboard";
+                {{ in_array('dashboard',$operations) ? '' : '// ' }}return $this->getReturnAddress($itemId) ?? $this->crud->route . "/" . $this->crud->entry->id . "/dashboard";
             }
         ]);
         // Setup other stuff for the create page
@@ -210,9 +210,9 @@ class {{ $model }}Controller extends CrudController
             'name' => 'Save',
             'redirect' => function($crud, $request, $itemId) {
                 // return to the list
-                {{ in_array('dashboard',$operations) ? '// ' : '' }}return $this->getReturnAddress($this->crud->getCurrentEntryId()) ?? $this->crud->route;
+                {{ in_array('dashboard',$operations) ? '// ' : '' }}return $this->getReturnAddress($itemId) ?? $this->crud->route;
                 // return to a dashboard
-                {{ in_array('dashboard',$operations) ? '' : '// ' }}return $this->getReturnAddress($this->crud->getCurrentEntryId()) ?? $this->crud->route . "/" . $request->input('id') . "/dashboard";
+                {{ in_array('dashboard',$operations) ? '' : '// ' }}return $this->getReturnAddress($itemId) ?? $this->crud->route . "/" . $request->input('id') . "/dashboard";
             }
         ]);
         // Setup other stuff for the create page
@@ -333,16 +333,18 @@ class {{ $model }}Controller extends CrudController
      *
      * @return \Illuminate\Contracts\View\Factory|\Illuminate\View\View
      */
-    public function dashboard()
+    public function setupDashboardOperation()
     {
         // Setup some stuff
 
         //$this->crud->stylesheets[] = '*****/*****.css';
         //$this->crud->scriptlets[] = 'console.log("Hi there")';
         //$this->crud->scripts[] = '**/**.js';
+        // $this->crud->setHeading("Landing: ".$this->crud->getCurrentEntry()->descriptor);
 
-        // return your dashboard view
-        return view('****.****.dashboard', $this->data);
+        // set the dashboard view
+        $this->crud->setDashboardView('**.**.dashboard');
+
     }
 @endif
 

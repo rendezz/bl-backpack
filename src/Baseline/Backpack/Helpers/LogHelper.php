@@ -16,6 +16,7 @@ class LogHelper
     public static function hack($message) {
         $user = backpack_user() ? backpack_user()->email : 'Unknown (command line?)';
         $requester_ip = MiscHelper::getRequesterIp();
-        Log::stack(['hack','stack'])->critical($message.": [user='$user',ip='$requester_ip']");
+        Log::stack([ ...(in_array('hack',Log::getChannels() ?? []) ? ['hack'] : []),'stack'])
+            ->critical($message.": [user='$user',ip='$requester_ip']");
     }
 }

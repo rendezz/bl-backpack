@@ -96,6 +96,14 @@ trait CrudSecurity
                         }
 
                     } else {
+                        // we don't check tenant ownership on specific classes
+                        if(property_exists($modelType,'is_non_tenant')) {
+                            $model = new $modelType();
+                            if($model->is_non_tenant) {
+//                                Log::debug("Skipping tenant check for $parameter, it is a non tenant model");
+                                continue;
+                            }
+                        }
                         // otherwise, we check our session's partner id matches the parameter we are trying to access.
                         if (!TenantHelper::checkCurrentTenantOwns($value,$modelType)) {
                             Log::error("Access is denied, user " . $user->email . " is not allowed to access $parameter $value, the tenant doesn't own that $parameter");
