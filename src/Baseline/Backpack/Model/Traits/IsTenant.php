@@ -4,6 +4,7 @@
 namespace Baseline\Backpack\Model\Traits;
 
 
+use Baseline\Backpack\Helpers\DebugHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
