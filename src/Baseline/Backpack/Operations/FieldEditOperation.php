@@ -15,6 +15,7 @@ use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Transformers\BaseTransformer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
@@ -42,7 +43,8 @@ trait FieldEditOperation {
         $this->crud->allowAccess('dashboard');
 
         $this->crud->operation(['list','dashboard'], function () {
-            $this->crud->scripts[] = 'bl-backpack/js/field_edit.js';
+//            $this->crud->scripts[] = 'bl-backpack/js/field_edit.js';
+            Config::set('backpack.ui.scripts', [...(Config::get('backpack.ui.scripts')), 'bl-backpack/js/field_edit.js']);
         });
     }
 

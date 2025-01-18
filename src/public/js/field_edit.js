@@ -59,7 +59,7 @@ function processTextFieldEdits() {
         let display_field = field_edit.find('span').first();
         display_field.hide();
         edit_button.hide();
-        text_field.val(field_value.trim());
+        text_field.val($.trim(field_value));
         text_field.show();
         text_field.focus();
         text_field.select();
