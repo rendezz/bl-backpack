@@ -47,7 +47,7 @@ class CreateTransformer extends Command
         $model = $this->argument("model");
         $fields = $this->argument("outbound_fields_comma_delimited") ? explode(",", $this->argument("outbound_fields_comma_delimited")) : [];
         $name = $this->option('name');
-        $namespace = $this->option('namespace');
+        $namespace = $this->option('namespace') ?? 'App\\Http\\Transformers';
         if ($namespace && !str_contains($namespace,'\\')) {
             throw new \Exception("No backslashes found in namespace, please ensure you escape your namespace with double backslashes (\\\\)");
         }

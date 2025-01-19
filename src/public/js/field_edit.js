@@ -43,13 +43,65 @@ function saveTextEdit(text_field, field_edit, display_field) {
     let prev_value = field_edit.data('fieldValue');
     let value = text_field.val();
     textFieldEditSetValue(value, display_field, field_edit);
-    field_update(field_edit,value,function(field_edit) {
+    field_update(field_edit, value, function (field_edit) {
         textFieldEditSetValue(prev_value, display_field, field_edit);
     });
 }
 
-function processTextFieldEdits() {
-    $('.field_edit_text.field_edit').find('button').on('click', function (e) {
+function saveTextEdit2(text_field, field_edit, display_field,edit_button) {
+    let prev_value = field_edit.data('fieldValue');
+    let value = text_field.val();
+    field_update2(field_edit, value, function (field_edit) {
+        text_field.val('');
+        text_field.hide();
+        display_field.show();
+        edit_button.show();
+    });
+}
+
+function completeTextEdit2(text_field, display_field, edit_button) {
+    text_field.off('keydown');
+    text_field.off('blur');
+    text_field.blur();
+    text_field.prop('disabled', true);
+}
+
+function processTextFieldEdits2(scope = null) {
+    (scope ?? $(document)).find('.field_edit2_text.field_edit2').find('button').on('click', function (e) {
+        let field_edit = $(this).parent();
+        let edit_button = $(this);
+        let text_field = field_edit.find('input');
+        let field_value = field_edit.data('fieldValue');
+        let field = field_edit.data('field');
+        let entry_id = field_edit.data('entryId');
+        let display_field = field_edit.find('span').first();
+        display_field.hide();
+        edit_button.hide();
+        text_field.prop('disabled', false);
+        text_field.val($.trim(field_value));
+        text_field.show();
+        text_field.focus();
+        text_field.select();
+        text_field.on('keydown', function (e) {
+            if (e.keyCode === 13) {
+                // enter was pressed
+                saveTextEdit2(text_field, field_edit, display_field, edit_button);
+                completeTextEdit2(text_field, display_field, edit_button);
+            } else if (e.keyCode === 27) {
+                // escape was pressed
+                completeTextEdit(text_field, display_field, edit_button);
+                call_trigger(field_edit.data('triggerCancel'));
+            }
+        }).on('blur', function (e) {
+            // focus moved away
+            saveTextEdit2(text_field, field_edit, display_field,edit_button);
+            completeTextEdit2(text_field, display_field, edit_button);
+        })
+    });
+}
+
+function processTextFieldEdits(scope = null) {
+    (scope ?? $(document)).find('.field_edit_text.field_edit').find('button').on('click', function (e) {
         let field_edit = $(this).parent();
         let edit_button = $(this);
         let text_field = field_edit.find('input');
@@ -80,6 +132,86 @@ function processTextFieldEdits() {
     });
 }
 
+function call_trigger(js_function, data = null) {
+    if (js_function) {
+        let fn = window[js_function];
+        if (typeof fn == 'function') {
+            fn(data);
+        }
+    }
+}
+
+function field_update2(field_edit, new_value, undo_function) {
+    let field = field_edit.data('field');
+    let entry_id = field_edit.data('entryId');
+    let field_update_url = field_edit.data('updateUrl');
+    field_edit.find('.update_success').hide();
+    field_edit.find('.update_error').hide();
+    field_edit.find(".update_spinner").show();
+
+    $.ajax({
+        url: field_update_url ?? `${window.location.pathname}/${entry_id}/field_edit2`,
+        dataType: 'json',
+        method: 'POST',
+        data: {
+            'field': field,
+            [field]: new_value
+        },
+        success: function (data) {
+            let row = field_edit.closest('tr');
+            // foreach td, replace with corresponding data.data[0] element
+            row.find('td').each(function (index, td) {
+                let td_data = data.data[0][index];
+                if (td_data) {
+                    $(td).html(td_data);
+                    // if the index is in the data.changed_columns, then add a class to the td
+                    if (data.changed_columns.includes(index)) {
+                        $(td).attr('class','field_edit_updated');
+                        setTimeout(function () {
+                            $(td).attr('class','field_edit_updated_fade');
+                        }, 500);
+                        // $(td).removeClass('field_edit_updated');
+                    }
+                }
+            });
+            processFieldEdits(row);
+            call_trigger(field_edit.data('triggerUpdated'), data);
+        },
+        error: function (xhr) {
+            field_edit.find('.update_error').show();
+            // lets reset our original values
+            undo_function(field_edit);
+            // lets alert
+            let response = xhr.responseText;
+            if (response) {
+                try {
+                    let data = JSON.parse(response);
+                    new Noty({
+                        type: "error",
+                        text: 'Failed to update ' + field_edit.data('fieldLabel') + " : " + data.message,
+                    }).show();
+                    call_trigger(field_edit.data('triggerError'), data);
+                    return;
+                } catch {
+                    // not json
+                }
+            }
+            new Noty({
+                type: "error",
+                text: 'Failed to update ' + field_edit.data('fieldLabel'),
+            }).show();
+            call_trigger(field_edit.data('triggerError'), data);
+        },
+        complete: function () {
+            field_edit.find(".update_spinner").hide();
+            setTimeout(function () {
+                // field_edit.find('.update_error').hide();
+                field_edit.find('.update_success').hide();
+            }, 5000);
+        }
+    })
+}
+
 function field_update(field_edit, new_value, undo_function) {
     let field = field_edit.data('field');
     let entry_id = field_edit.data('entryId');
@@ -100,7 +232,8 @@ function field_update(field_edit, new_value, undo_function) {
             field_edit.find('.update_success').show();
             let scope_closest = field_edit.data('scope_closest') ?? 'tr';
             let row = field_edit.closest(scope_closest);
-            row.find('.field_edit').each(function () {
+            // find all the editable fields and update them
+            row.find('.field_edit .field_dependant').each(function () {
                 let update_field_edit = $(this);
                 let update_field = update_field_edit.data('field');
                 let update_field_id = update_field_edit.data('updateFieldId');
@@ -114,25 +247,26 @@ function field_update(field_edit, new_value, undo_function) {
                 let update_field_value = update_field_edit.data('updateFieldValue');
                 let fn = window[update_field_value];
                 if (typeof fn == 'function') {
-                    update_field_value = fn(data[update_field],data);
+                    update_field_value = fn(data[update_field], data);
                 }
+                // this is the actual update
                 if (update_field_value) {
                     let value = bl_simple_template(update_field_value, data);
                     update_field_edit.attr('data-field-value', value);
                     update_field_edit.data('fieldValue', value);
-                    if(update_field_edit.hasClass('field_edit_text')) {
+                    if (update_field_edit.hasClass('field_edit_text')) {
                         let limit = update_field_edit.data('fieldLimit');
                         let text = value ?? "";
-                        if(limit && text.length > limit) {
-                            text = text.substring(0,limit) + '...';
+                        if (limit && text.length > limit) {
+                            text = text.substring(0, limit) + '...';
                         }
-                        if(update_field_escaped) {
+                        if (update_field_escaped) {
                             update_field_edit.find('span:first').text(text);
                         } else {
                             update_field_edit.find('span:first').html(text);
                         }
                     } else {
-                        if(update_field_escaped) {
+                        if (update_field_escaped) {
                             update_field_edit.find('.data-field-display').text(value);
                         } else {
                             update_field_edit.find('.data-field-display').html(value);
@@ -145,22 +279,22 @@ function field_update(field_edit, new_value, undo_function) {
                 }
                 let field_url = update_field_edit.data('url');
                 if (field_url) {
-                    update_field_edit.find('a.data-field-display').attr('href', bl_simple_template(field_url,data));
+                    update_field_edit.find('a.data-field-display').attr('href', bl_simple_template(field_url, data));
                 }
                 let update_tooltip = update_field_edit.data('tooltip');
                 if (update_tooltip) {
                     let tooltip_element = null;
-                    if(update_field_edit.hasClass('field_edit_text')) {
+                    if (update_field_edit.hasClass('field_edit_text')) {
                         tooltip_element = update_field_edit.find('span');
                     } else {
                         tooltip_element = update_field_edit.find('.data-field-display');
                     }
-                    if(tooltip_element) {
-                        tooltip_element.attr('data-original-title', bl_simple_template(update_tooltip,data));
+                    if (tooltip_element) {
+                        tooltip_element.attr('data-original-title', bl_simple_template(update_tooltip, data));
                     }
                 }
             });
-            row.trigger('field_edit.updated',[data]);
+            row.trigger('field_edit.updated', [data]);
         },
         error: function (xhr) {
             field_edit.find('.update_error').show();
@@ -168,7 +302,7 @@ function field_update(field_edit, new_value, undo_function) {
             undo_function(field_edit);
             // lets alert
             let response = xhr.responseText;
-            if(response) {
+            if (response) {
                 try {
                     let data = JSON.parse(response);
                     new Noty({
@@ -195,8 +329,8 @@ function field_update(field_edit, new_value, undo_function) {
     })
 }
 
-function processSelect2FieldEdits() {
-    $('.field_edit_select2.field_edit').on('show.bs.dropdown', function () {
+function processSelect2FieldEdits(scope= null) {
+    (scope ?? $(document)).find('.field_edit_select2.field_edit').on('show.bs.dropdown', function () {
         let field_edit = $(this);
         let nullable = field_edit.data('nullable');
         let options = field_edit.data('options');
@@ -248,7 +382,7 @@ function processSelect2FieldEdits() {
                 let prev_text = field_edit.find('.data-field-display').text();
                 let prev_id = field_id;
 
-                field_update(field_edit, new_id, function(field_edit) {
+                field_update(field_edit, new_id, function (field_edit) {
                     field_edit.find('.data-field-display').text(prev_text);
                     field_edit.data('fieldId', prev_id);
                     field_edit.attr('data-field-id', prev_id);
@@ -263,9 +397,10 @@ function processSelect2FieldEdits() {
             try {
                 options = JSON.parse(options);
                 json = true;
-            } catch(error) {}
+            } catch (error) {
+            }
 
-            if(!json) {
+            if (!json) {
                 let fn = window[options];
                 if (typeof fn == 'function') {
                     // call the method with the success function
@@ -283,9 +418,11 @@ function processSelect2FieldEdits() {
     });
 }
 
-function processFieldEdits() {
-    processSelect2FieldEdits();
-    processTextFieldEdits();
+function processFieldEdits(scope = null) {
+    scope ??= $(document);
+    processSelect2FieldEdits(scope);
+    processTextFieldEdits(scope);
+    processTextFieldEdits2(scope);
 }
 
 $(function () {

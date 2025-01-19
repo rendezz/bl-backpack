@@ -1,0 +1,11 @@
+@if($google_tag = config('unity.google_tag'))
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id={{ $google_tag }}"></script>
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', '{{ $google_tag }}');
+</script>
+@endif
