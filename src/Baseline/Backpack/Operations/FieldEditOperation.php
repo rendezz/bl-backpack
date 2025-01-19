@@ -43,18 +43,20 @@ trait FieldEditOperation {
             'operation' => 'field_edit',
         ]);
     }
-    
+
     protected function setupFieldEditDefaults()
     {
         $this->crud->allowAccess('dashboard');
 
         $this->crud->operation(['list','dashboard'], function () {
 //            $this->crud->scripts[] = 'bl-backpack/js/field_edit.js';
-            Config::set('backpack.ui.scripts', [...(Config::get('backpack.ui.scripts')), 'bl-backpack/js/field_edit.js']);
+            $this->addScript('bl-backpack/js/field_edit.js');
+            $this->addStyleSheet('bl-backpack/css/field_edit.css');
         });
         $this->crud->operation(['field_edit'], function() {
             // we need the column definitions
             $this->setupListOperation();
+            $this->setupUpdateOperation();
         });
     }
 
@@ -96,7 +98,7 @@ trait FieldEditOperation {
         return ClassHelper::callIfExists($this,'after_field_update',$this->getId(),$result,$this->isSuccessful($result),null)
             ?? $result;
     }
-    
+
     public function field_edit2() {
         // Check access
         $this->checkAccessOrFail();
@@ -121,6 +123,7 @@ trait FieldEditOperation {
         ClassHelper::callIfExists($this,'before_field_update',$this->getId());
         $result = null;
         try {
+            $original_item = $this->crud->getCurrentEntry();
             // update the row in the db
             $item = $this->crud->update(
                 $this->getId(),
@@ -128,6 +131,15 @@ trait FieldEditOperation {
             );
             // switch to datatables, get single row back
             $result = $this->crud->getEntriesAsJsonForDatatables([$item], 1, 1, 0);
+            $oldFormattedEntry = $this->crud->getEntriesAsJsonForDatatables([$original_item], 1, 1, 0);
+            //loop through the columns and find the changed ones
+            $changedColumns = [];
+            for($i = 0; $i < count($result['data'][0]); $i++) {
+                if($result['data'][0][$i] != $oldFormattedEntry['data'][0][$i]) {
+                    $changedColumns[] = $i;
+                }
+            }
+            $result['changed_columns'] = $changedColumns;
         } catch (\Exception $e) {
             ClassHelper::callIfExists($this,'after_field_update',$this->getId(),null,false,$e);
             throw $e;

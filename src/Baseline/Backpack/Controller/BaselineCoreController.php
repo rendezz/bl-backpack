@@ -526,4 +526,14 @@ trait BaselineCoreController
         }
         return  null;
     }
+    
+    public function addScriptlet($scriptlet) {
+        $this->crud->scriptlets[] = $scriptlet;
+    }
+    public function addScript($script) {
+        $this->crud->scripts[] = $script;
+    }
+    public function addStyleSheet($style) {
+        $this->crud->stylesheets[] = $style;
+    }
 }
