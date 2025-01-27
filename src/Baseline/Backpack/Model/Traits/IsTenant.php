@@ -21,8 +21,9 @@ trait IsTenant
         });
         // adds the global scope if this route contains the tenant middleware
         if(in_array('tenant', Route::current()?->middleware() ?? [])) {
-            static::addGlobalScope('tenant', function (Builder $builder) {
-                $builder->where(config('tenant.foreign_key'), TenantHelper::currentTenantId());
+            $table = (new self())->table;
+            static::addGlobalScope('tenant', function (Builder $builder) use ($table) {
+                $builder->where($table.'.'.config('tenant.foreign_key'), TenantHelper::currentTenantId());
             });
         }
     }
