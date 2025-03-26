@@ -79,7 +79,7 @@ class FilterHelper
         foreach ($list as $element) {
             $selection[$element->{$key_attribute}] = $element->{$value_attribute};
         }
-        $crud->addFilter(['type' => 'dropdown', 'name' => 'wherehas_' . $whereHasAttribute, 'label' => $label],
+        $crud->addFilter(['type' => 'select2', 'name' => 'wherehas_' . $whereHasAttribute, 'label' => $label],
             $selection,
             function ($value) use ($crud, $whereHasAttribute, $foreign_key_attribute) {
                 $crud->addClause('whereHas', $whereHasAttribute, function (Builder $q) use ($value, $foreign_key_attribute) {
