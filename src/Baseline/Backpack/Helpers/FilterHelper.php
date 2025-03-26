@@ -11,6 +11,7 @@ namespace Baseline\Backpack\Helpers;
 
 use Backpack\CRUD\app\Library\CrudPanel\CrudPanel;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 class FilterHelper
 {
@@ -43,6 +44,24 @@ class FilterHelper
 
     }
 
+    /**
+     * @return void
+     */
+    public static function addInMonthFilter(CrudPanel $crud, $label, $attribute, $number_of_months_back = 12, $start_month_offset = 0, $date_format = 'Y F'): void
+    {
+        $lastMonths = collect(range(-$start_month_offset, -$start_month_offset + $number_of_months_back))->map(fn($i) => Carbon::today()->subMonths($i));
+        $crud->filter($attribute."_filter")
+            ->label($label)
+            ->type('select2')->values(
+                array_combine($lastMonths->map(fn($date) => $date->toDateString())->toArray(), $lastMonths->map(fn($date) => $date->format($date_format))->toArray())
+            )->whenActive(function ($value) use ($crud, $attribute) {
+                $selected_date = Carbon::parse($value);
+                return $crud->query->where(
+                    fn($query) => $query->where($attribute, '>=', $selected_date->clone()->setDay(1)->startOfDay())
+                        ->where($attribute, '<=', $selected_date->clone()->endOfMonth()->endOfDay())
+                );
+            });
+    }
 
     /**
      * @param CrudPanel $crud
@@ -78,7 +97,7 @@ class FilterHelper
      */
     public static function addInArrayFilter(CrudPanel $crud, $label, $selection, $attribute)
     {
-        $crud->addFilter(['type' => 'dropdown', 'name' => 'whereInArray_' . $attribute, 'label' => $label],
+        $crud->addFilter(['type' => 'select2', 'name' => 'whereInArray_' . $attribute, 'label' => $label],
             $selection,
             function ($value) use ($crud, $attribute) {
                 $crud->addClause('where', $crud->model->getTable() . "." . $attribute, $value);
