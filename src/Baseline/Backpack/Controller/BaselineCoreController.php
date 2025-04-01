@@ -68,7 +68,7 @@ trait BaselineCoreController
         }        // limits the where queries to tenant and parents
         ControllerHelper::limitSearchAndEntries($this);
 
-        config(['backpack.ui.scripts' => array_merge(config('backpack.ui.scripts'), ['bl-backpack/js/core.js'])]);
+        config(['backpack.ui.scripts' => array_merge(config('backpack.ui.scripts'), ['/bl-backpack/js/core.js'])]);
 
         $this->runAdditionalSetups();
     }
