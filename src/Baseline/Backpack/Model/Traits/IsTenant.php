@@ -23,7 +23,7 @@ trait IsTenant
         static::addGlobalScope('tenant', function (Builder $builder) {
             // adds the global scope if this route contains the tenant middleware
             if (in_array('tenant', Route::current()?->middleware() ?? [])) {
-                $table = (new self())->table;
+                $table = (new static())->table;
 //                Log::debug("Adding global scope to $table/" . self::class);
                 if (request()->bearerToken() && !auth()->check()) {
                     // this is where we have a token, but we are not authenticated yet
