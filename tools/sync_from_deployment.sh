@@ -23,4 +23,4 @@ if [ ! -d "$DEPLOYMENT_PATH" ]; then
 fi
 
 # sync the files
-rsync -av --ignore-times --checksum --delete --exclude .git --exclude sync_from_deployment.sh $DRY_RUN $DEPLOYMENT_PATH/ ./
+rsync -av --ignore-times --omit-dir-times --checksum --delete --exclude composer.lock --exclude vendor --exclude .git --exclude sync_from_deployment.sh $DRY_RUN $DEPLOYMENT_PATH/ ./
