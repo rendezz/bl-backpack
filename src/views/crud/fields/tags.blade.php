@@ -6,7 +6,8 @@
         @if(isset($field['prefix']))
             <div class="input-group-prepend"><span class="input-group-text">{!! $field['prefix'] !!}</span></div>
         @endif
-        <select data-type="tags" name="{{ $field['name'] }}[]" class="form-control" multiple="multiple"
+        <select data-type="tags" name="{{ $field['name'] }}[]" class="form-control"
+                {{ ($field['single'] ?? false) ? '' : 'multiple="multiple"' }}
                 data-seperators="{{ $field['seperators'] ?? ', ' }}">
             @if($current ?? [])
                 @foreach($current as $tag)
@@ -37,6 +38,7 @@
                 let delims = $(this).data('seperators');
                 $(this).select2({
                     tags: true,
+                    theme: "bootstrap",
                     tokenSeparators: delims.split(''),
                     width: '100%',
                     // createTag: function (params) {
