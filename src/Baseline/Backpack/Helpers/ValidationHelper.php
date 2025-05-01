@@ -77,9 +77,9 @@ class ValidationHelper
 
     public static function unique_in_parent($attribute, $value, $parameters)
     {
-        // unique_in_parent:<parent>,<parent_collection_attribute>,<ignore_id>
+        // unique_in_parent:site,assets,ignore_id
         if (count($parameters) < 2) {
-            throw new \Exception('Unique in parent must have at least 2 parameters : unique_in_parent:<parent>,<parent_collection_attribute>,<ignore_id>');
+            throw new \Exception('Unique in parent must have at least 2 parameters : unique_in_parent:site,assets,ignore_id');
         }
         $parent_name = $parameters[0];
         $parent_collection_attribute = $parameters[1];
