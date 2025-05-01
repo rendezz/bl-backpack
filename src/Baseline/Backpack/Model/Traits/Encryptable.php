@@ -9,7 +9,6 @@
 namespace Baseline\Backpack\Model\Traits;
 
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Log;
 
 trait Encryptable
 {
