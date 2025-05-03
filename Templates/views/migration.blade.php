@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-class {{ $class }} extends Migration
+return new class extends Migration
 {
     /**
      * Run the migrations.
@@ -30,6 +30,12 @@ class {{ $class }} extends Migration
             $table->text('address');
             $table->string('longitude');
             $table->string('latitude');
+    @elseif(\Illuminate\Support\Str::endsWith($field, '_on'))
+            $table->date('{{ $field }}')->nullable();
+    @elseif(\Illuminate\Support\Str::endsWith($field, '_at'))
+            $table->datetime('{{ $field }}')->nullable();
+    @elseif(\Illuminate\Support\Str::endsWith($field, '_id'))
+            $table->bigInteger('{{ $field }}')->nullable();
     @else
             $table->string('{{ $field }}')->nullable();
    @endif
@@ -47,4 +53,4 @@ class {{ $class }} extends Migration
     {
         Schema::dropIfExists('{{ $table }}');
     }
-}
+};

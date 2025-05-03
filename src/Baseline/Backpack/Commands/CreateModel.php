@@ -18,7 +18,7 @@ class CreateModel extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_model {table} {model} {ancestors_comma_delimited} {fields_comma_delimited}';
+    protected $signature = 'bl-backpack:create_model {--module=} {table} {model} {ancestors_comma_delimited} {fields_comma_delimited}';
 
     /**
      * The console command description.
@@ -48,8 +48,9 @@ class CreateModel extends Command
         $table = strtolower($this->argument("table"));
         $fields = $this->argument("fields_comma_delimited") ? explode(",",$this->argument("fields_comma_delimited")) : [];
         $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
+        $module = $this->option('module');
 
-        $filename = CreateTool::createModel($table,$model,$fields,$ancestors);
+        $filename = CreateTool::createModel($table,$model,$fields,$ancestors,$module);
         print("Created model ".$filename."\n");
     }
 }

@@ -16,7 +16,7 @@ class CreateMigration extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_migration {table} {ancestors_comma_delimited} {fields_comma_delimited}';
+    protected $signature = 'bl-backpack:create_migration {--module=} {table} {ancestors_comma_delimited} {fields_comma_delimited}';
 
     /**
      * The console command description.
@@ -45,7 +45,7 @@ class CreateMigration extends Command
         $table = $this->argument("table");
         $fields = $this->argument("fields_comma_delimited") ? explode(",",$this->argument("fields_comma_delimited")) : [];
         $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
-        $filename = CreateTool::createMigration($table,$fields,$ancestors);
+        $filename = CreateTool::createMigration($table,$fields,$ancestors, $this->option("module"));
         print("Created migration ".$filename."\n");
 
     }

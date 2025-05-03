@@ -1,10 +1,11 @@
 {!! '<?php' !!}
 
-namespace App\Http\Controllers\Admin;
+namespace {{ \Baseline\Backpack\Build\CreateTool::moduleOrBaseNamespace("App\Http\Controllers\Admin",$module) }};
 
 @if(in_array('create',$operations) || in_array('update',$operations))
-use App\Http\Requests\Admin\{{ $model }}Request;
+use {{ \Baseline\Backpack\Build\CreateTool::moduleOrBaseNamespace("App\Http\Requests\Admin\\".$model."Request",$module) }};
 @endif
+use {{ \Baseline\Backpack\Build\CreateTool::moduleOrBaseNamespace("App\Models\\".$model,$module) }};
 use Backpack\CRUD\app\Http\Controllers\CrudController;
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Helpers\ControllerHelper;
@@ -58,7 +59,7 @@ class {{ $model }}Controller extends CrudController
 @endif
 
     public static $crud_config = [
-        'model' => 'App\Models\{{ $model }}',
+        'model' => {{ $model }}::class,
         'entity_name_strings' => ['{{ $name_singular }}', '{{ $name_plural }}'],
         'basename' => '{{ $basename }}',
         'icon' => 'la-cog',
@@ -117,8 +118,7 @@ class {{ $model }}Controller extends CrudController
         $this->crud->column('{{ $field }}')->label('{{ \Baseline\Backpack\Helpers\MiscHelper::underscoresToSpaceUcfirst($field,true) }}');
 @endif
 @endforeach
-        //$this->crud->addColumn(['name' => 'field_name', 'label' => 'Nice Label', 'type' => 'text']);
-        //$this->crud->addColumn(['name' => 'enabled', 'label' => 'Enabled', 'type' => 'active_checkbox']);
+        //$this->crud->column('field_name')->label('Nice Label')->type('text');
         // Filters
 @if(in_array('enabled',$fields))
         FilterHelper::addEnabledFilter($this->crud,"Enabled","enabled");
@@ -126,7 +126,7 @@ class {{ $model }}Controller extends CrudController
         // FilterHelper::addEnabledFilter($this->crud,"Enabled","enabled");
 @endif
         // Top Buttons
-        // $this->crud->addButton('top', 'back', 'view', 'vendor.backpack.crud.buttons.back_to_dashboard', 'beginning');
+        $this->crud->button('email')->stack('line')->view('crud::buttons.quick');
         // Add line buttons
 
         // set default order

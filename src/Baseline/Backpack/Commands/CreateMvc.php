@@ -19,7 +19,7 @@ class CreateMvc extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_mvc {table} {name_plural} {operations_comma_delimited} {ancestors_comma_delimited} {fields_comma_delimited} {route_parent} {baseroute?}';
+    protected $signature = 'bl-backpack:create_mvc {--module=} {table} {name_plural} {operations_comma_delimited} {ancestors_comma_delimited} {fields_comma_delimited} {route_parent} {baseroute?}';
 
     /**
      * The console command description.
@@ -55,14 +55,15 @@ class CreateMvc extends Command
         $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
         $route_parent = strtolower($this->argument("route_parent"));
         $baseroute = strtolower($this->argument("baseroute"));
+        $module = $this->option('module');
 
-        $filename = CreateTool::createMigration($table,$fields,$ancestors);
+        $filename = CreateTool::createMigration($table,$fields,$ancestors, $module);
         print("Created migration ".$filename."\n");
-        $filename = CreateTool::createModel($table,$model,$fields,$ancestors);
+        $filename = CreateTool::createModel($table,$model,$fields,$ancestors,$module);
         print("Created model ".$filename."\n");
-        $filename = CreateTool::createController($model,$route_basename,$name_singular,$name_plural,$operations,$fields,$ancestors,$route_parent,$baseroute);
+        $filename = CreateTool::createController($model,$route_basename,$name_singular,$name_plural,$operations,$fields,$ancestors,$route_parent,$baseroute,$module);
         print("Created controller ".$filename."\n");
-        $filename = CreateTool::createRequest($model,$fields,$ancestors,$table,$route_parent);
+        $filename = CreateTool::createRequest($model,$fields,$ancestors,$table,$route_parent,$module);
         print("Created request ".$filename."\n");
         print("!!!!NB!!!! run composer dump-autoload\n");
 

@@ -1,6 +1,6 @@
 {!! '<?php' !!}
 
-namespace App\Http\Requests\Admin;
+namespace {{ \Baseline\Backpack\Build\CreateTool::moduleOrBaseNamespace("App\Http\Requests\Admin", $module) }};
 
 use Baseline\Backpack\Helpers\RouteHelper;
 use Illuminate\Support\Str;
@@ -36,6 +36,10 @@ class {{ $model }}Request extends \Illuminate\Foundation\Http\FormRequest
         $rules['{{ $field }}'] = 'required|email:rfc,dns';
 @elseif(Str::contains(strtolower($field),'location'))
         $rules['location'] = 'required|json';
+@elseif(Str::endsWith($field,'_on'))
+        $rules['{{ $field }}'] = 'required|date';
+@elseif(Str::endsWith($field,'_at'))
+        $rules['{{ $field }}'] = 'required|datetime';
 @else
         $rules['{{ $field }}'] = 'required|max:255';
 @endif

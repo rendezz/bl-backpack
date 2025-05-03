@@ -18,7 +18,7 @@ class CreateController extends Command
      *
      * @var string
      */
-    protected $signature = 'bl-backpack:create_controller {model} {basename} {name_singular} {name_plural} {operations_comma_delimited} {ancestors_comma_delimited} {fields_comma_delimited} {route_parent} {baseroute?}';
+    protected $signature = 'bl-backpack:create_controller {--module=} {model} {basename} {name_singular} {name_plural} {operations_comma_delimited} {ancestors_comma_delimited} {fields_comma_delimited} {route_parent} {baseroute?}';
 
     /**
      * The console command description.
@@ -53,6 +53,7 @@ class CreateController extends Command
         $ancestors = $this->argument("ancestors_comma_delimited") ? explode(",",$this->argument("ancestors_comma_delimited")) : [];
         $route_parent = strtolower($this->argument("route_parent"));
         $baseroute = strtolower($this->argument("baseroute"));
+        $module = $this->option('module');
 
         $filename = CreateTool::createController(
             $model,
@@ -63,7 +64,9 @@ class CreateController extends Command
             $fields,
             $ancestors,
             $route_parent,
-            $baseroute);
+            $baseroute,
+            $module
+        );
 
         print("Created controller ".$filename."\n");
         print("NB!!!! run composer dump-autoload\n");

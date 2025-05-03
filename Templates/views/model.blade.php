@@ -1,6 +1,6 @@
 {!! '<?php' !!}
 
-namespace App\Models;
+namespace {{ \Baseline\Backpack\Build\CreateTool::moduleOrBaseNamespace("App\Models", $module) }};
 
 use Baseline\Backpack\Model\Traits\ProtectAttribute;
 use Backpack\CRUD\app\Models\Traits\CrudTrait;
@@ -36,6 +36,19 @@ class {{ $model }} extends Model
 @endif
 @endforeach
     ];
+
+    protected $casts = [
+@foreach($fields ?? [] as $field)
+    @if($field == 'enabled')
+        '{{ $field }}' => 'boolean',
+    @elseif(\Illuminate\Support\Str::endsWith($field,'_at'))
+        '{{ $field }}' => 'datetime',
+    @elseif(\Illuminate\Support\Str::endsWith($field,'_on'))
+        '{{ $field }}' => 'date',
+    @endif
+@endforeach
+    ];
+
     protected $fillable = [
 @foreach($fields ?? [] as $field)
     @if($field == 'location')

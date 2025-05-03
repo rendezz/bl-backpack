@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Nwidart\Modules\Facades\Module;
 
 class ControllerHelper
 {
@@ -32,7 +33,18 @@ class ControllerHelper
         }
         // we have to build it
         $classfinder = new ClassFinder();
-        $classes = $classfinder->getClassesByNamespace(array_merge(['App\Http\Controllers\Admin','App\Http\Controllers\Global'], array_map(fn($a) => 'App\\Integration\\' . $a . '\\Http\\Controllers\\Admin', config('bl-backpack.integration') ?? [])));
+        $classes = $classfinder->getClassesByNamespace(
+            array_merge(
+                [
+                    'App\Http\Controllers\Admin',
+                    'App\Http\Controllers\Global'
+                ],
+                // Integrations
+                array_map(fn($a) => 'App\\Integration\\' . $a . '\\Http\\Controllers\\Admin', config('bl-backpack.integration') ?? []),
+                // Modules
+                array_map(fn($a) => 'Modules\\'.$a->getName().'\\Http\\Controllers\\Admin', array_values(Module::allEnabled())),
+            )
+        );
         $configs = [];
         foreach ($classes as $class) {
             if (isset($class::$crud_config) && !Str::endsWith($class, 'TemplateCrudController') && (!(new \ReflectionClass($class))->isAbstract())) {
@@ -92,7 +104,7 @@ class ControllerHelper
     {
         foreach (self::getControllerConfigs() as $basename => $config) {
             if ($config['baseroute'] == $baseroute) {
-                Route::crud($basename, $config['controller']['class_name']);
+                Route::crud($basename, $config['controller']['class']);
             }
         }
     }
@@ -167,7 +179,7 @@ class ControllerHelper
                 $wheres[$controller->crud->model->getTable() . '.id'] = session(config('tenant.foreign_key'));
             } else {
                 // we need to check if this model is not a tenant model (must be explicitely stated)
-                if(!property_exists($controller->crud->model,'is_non_tenant') || !$controller->crud->model->is_non_tenant) {
+                if (!property_exists($controller->crud->model, 'is_non_tenant') || !$controller->crud->model->is_non_tenant) {
                     $wheres[$controller->crud->model->getTable() . '.' . (config('tenant.foreign_key'))] = session(config('tenant.foreign_key'));
                 }
             }
