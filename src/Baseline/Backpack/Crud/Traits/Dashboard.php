@@ -11,7 +11,7 @@ trait Dashboard
      */
     public function getDashboardView()
     {
-        return $this->get('dashboard.view') ?? 'crud::dashboard';
+        return $this->get('dashboard.view') ?? (view()->exists('crud::dashboard') ? 'crud::dashboard' : null);
     }
 
     public function setDashboardView($view)

@@ -216,7 +216,7 @@ class BlBpServiceProvider extends ServiceProvider
 
         // Dashboard
         $crud->macro('getDashboardView', function () {
-            return $this->get('dashboard.view') ?? 'crud::dashboard';
+            return $this->get('dashboard.view') ?? (view()->exists('crud::dashboard') ? 'crud::dashboard' : null);
         });
 
         $crud->macro('setDashboardView', function ($view) {
