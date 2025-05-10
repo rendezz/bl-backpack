@@ -11,6 +11,21 @@
     $breadcrumbs = $breadcrumbs ?? $defaultBreadcrumbs;
 @endphp
 
+@push("after_styles")
+    <link rel="stylesheet" href="{{ asset('bl-backpack/css/dashboard.css') }}">
+@endpush
+
+@push('after_scripts')
+    <script>
+        $(function() {
+            let selectedTab = (window.location.hash ?? "-").substring(1);
+            if(selectedTab) {
+                $('.nav-tabs a[href="#tab_' + selectedTab + '"]' ).tab('show');
+            }
+        });
+    </script>
+@endpush
+
 @section('header')
     <section class="container-fluid d-print-none">
         @if(isset($nav))@include($nav.'.nav')@endif

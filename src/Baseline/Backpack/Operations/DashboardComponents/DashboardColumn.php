@@ -26,19 +26,21 @@ class DashboardColumn
      *
      * @param DashboardComponent $component
      */
-    public function component(DashboardComponent $component, $component_index = null)
+    public function component(?DashboardComponent $component, $component_index = null)
     {
-        if(count($this->components)) {
-            if ($component_index === null || $component_index > count($this->components)) {
+        if($component) {
+            if (count($this->components)) {
+                if ($component_index === null || $component_index > count($this->components)) {
 //                Log::debug($component_index.'vs'.count($this->components));
-                $component_index = count($this->components) - 1;
-            }
+                    $component_index = count($this->components);
+                }
 //            Log::debug("Inserting component " . $component->basename . " to index " . $component_index);
-            // insert into the array at this index, shifting the rest of the array
-            array_splice($this->components, $component_index, 0, [$component]);
-        } else {
+                // insert into the array at this index, shifting the rest of the array
+                array_splice($this->components, $component_index, 0, [$component]);
+            } else {
 //            Log::debug("Appending component " . $component->basename. "to index 0");
-            $this->components[] = $component;
+                $this->components[] = $component;
+            }
         }
         return $this;
     }

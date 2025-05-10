@@ -24,6 +24,7 @@ use Prologue\Alerts\Facades\Alert;
 trait BaselineCoreController
 {
 
+    public $model;
     public $basename;
     public $global_access;
     public $dependency_fields;

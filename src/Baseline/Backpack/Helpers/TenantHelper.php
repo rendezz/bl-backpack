@@ -27,7 +27,9 @@ class TenantHelper
         if($tenant_id = session(config('tenant.foreign_key'))) {
             return $tenant_id;
         } else {
-            return auth()?->user()?->{config('tenant.foreign_key')};
+            return 
+//                backpack_auth()?->user()?->{config('tenant.foreign_key')} ?? 
+                auth()?->user()?->{config('tenant.foreign_key')};
         }
         return null;
     }

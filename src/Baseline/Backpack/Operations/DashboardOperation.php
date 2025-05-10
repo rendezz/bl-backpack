@@ -23,6 +23,7 @@ trait DashboardOperation
     private $dashboard_view;
     private $rows = [];
     private $tabs = [];
+    private $shortcuts = [];
 
     protected function setupDashboardRoutes($segment, $routeName, $controller)
     {
@@ -82,7 +83,7 @@ trait DashboardOperation
             } elseif ($this->rows) {
                 $result = view('bl-backpack.pages.dashboard', [...($this->data), 'dashboard' => ['rows' => array_map(fn($row) => $row->toArray(), $this->rows)]])->render();
             } elseif ($this->tabs) {
-                $result = view('bl-backpack.pages.tabbed_dashboard', [...($this->data), 'dashboard' => ['tabs' => $this->getTabs()]])->render();
+                $result = view('bl-backpack.pages.tabbed_dashboard', [...($this->data), 'dashboard' => ['tabs' => $this->getTabs(), 'shortcuts' => $this->getShortcuts()]])->render();
             } else {
                 throw new \Exception("No dashboard view set");
             }
@@ -95,19 +96,40 @@ trait DashboardOperation
 
     }
 
-    public function row(DashboardRow $row)
+    public function row(...$rows)
     {
-        $this->rows[] = $row;
+        foreach ($rows as $row) {
+            if ($row) {
+                $this->rows[] = $row;
+            }
+        }
+        return $this;
     }
 
-    public function tab(DashboardTab $tab)
+    public function shortcut(...$shortcuts)
     {
-        $this->tabs[] = $tab;
+        foreach ($shortcuts as $shortcut) {
+            if ($shortcut) {
+                $this->shortcuts[] = $shortcut;
+            }
+        }
+        return $this;
+    }
+
+    public function tab(...$tabs)
+    {
+        foreach ($tabs as $tab) {
+            if ($tab) {
+                $this->tabs[] = $tab;
+            }
+        }
+        return $this;
     }
 
     private static $registered_dashboard_components = [];
 
-    public static function registerDashboardComponent(DashboardComponent $component, $tab_basename = null, $row = null, $col = null, $component_index = null) {
+    public static function registerDashboardComponent(DashboardComponent $component, $tab_basename = null, $row = null, $col = null, $component_index = null)
+    {
         // This allows us to insert a dashboard component into the dashboard at render time
         // This is useful for components that are not known at the time of dashboard creation
         self::$registered_dashboard_components[] = [
@@ -119,20 +141,27 @@ trait DashboardOperation
         ];
     }
 
-    private function getTabs() {
+    private function getTabs()
+    {
         // This allows us to insert a dashboard component into the dashboard at render time
         // This is useful for components that are not known at the time of dashboard creation
         // get controller tabs
         // now add the ones
         foreach (self::$registered_dashboard_components as $component) {
-            if($tab = array_filter($this->tabs, fn($tab) => $tab->basename == $component['tab_basename'])[0] ?? 0) {
+            if ($tab = array_filter($this->tabs, fn($tab) => $tab->basename == $component['tab_basename'])[0] ?? 0) {
                 $tab->component($component['component'], $component['row'], $component['col'], $component['component_index']);
             }
         }
         return array_map(fn($tab) => $tab->toArray(), $this->tabs);
     }
-    
-    public static function getDashboxes() {
+
+    private function getShortcuts()
+    {
+        return array_map(fn($shortcut) => $shortcut->toArray(), $this->shortcuts);
+    }
+
+    public static function getDashboxes()
+    {
         $_dashboxes = [];
         foreach (self::$registered_dashboard_components as $component) {
             $_dashboxes[] = $component['component']->basename;

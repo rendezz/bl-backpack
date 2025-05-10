@@ -17,7 +17,11 @@ trait Encryptable
         $value = parent::getAttribute($key);
 
         if (in_array($key, $this->encryptable) && $value) {
-            $value = Crypt::decrypt($value);
+            if(strlen($value) > 32) {
+                $value = Crypt::decrypt($value);
+            } else {
+                Log::warning("Refusing to decrypt value for $key, it does not look like an encrypted value: ".strlen($value)." chars long (threshold: 32)");
+            }
         }
         return $value;
     }

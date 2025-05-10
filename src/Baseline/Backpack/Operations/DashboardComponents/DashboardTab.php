@@ -10,9 +10,13 @@ use Baseline\Backpack\Helpers\MiscHelper;
 class DashboardTab
 {
     use HasRows {
-        toArray as toArrayRows;
+        HasRows::toArray as toArrayRows;
     }
 
+    use HasBadges {
+        HasBadges::toArray as toArrayBadges;
+    }
+    
     public $label;
     public $basename;
 
@@ -29,6 +33,7 @@ class DashboardTab
             'label' => $this->label,
             'basename' => $this->basename,
             ...($this->toArrayRows()),
+            ...($this->toArrayBadges()),
         ];
     }
 }
