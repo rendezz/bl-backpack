@@ -122,4 +122,12 @@ class UIHelper
     {
         return config('backpack.ui.view_namespace_fallback') == 'backpack.theme-coreuiv2::';
     }
+    
+    public static function addBackToParentIndexButton($crud) {
+        $crud->button('back_to_index')->type('view')->stack('top')->view('crud::buttons.back_to_parent_index')->position('beginning');
+    }
+    
+    public static function addBackToDashboardButton($crud) {
+        $crud->button('back_to_index')->type('view')->stack('top')->view('crud::buttons.back_to_dashboard')->position('beginning');
+    }
 }

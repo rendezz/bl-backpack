@@ -69,30 +69,8 @@ class {{ $model }}Controller extends CrudController
         'parent_index' => [
             'disabled' => false,
             'label' => '{{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
-            'type' => 'dropdown', // try 'inline'
+            'type' => 'inline', // try 'dropdown'
             'priority' => '5', // what order to put them in
-        ],
-        // The main menu
-        'menu' => [
-            'group' => [
-                'label' => '{{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
-            ],
-            'section' => 'main',
-            'priority' => '5',
-            'menuitems' => [
-                [
-                    'operation' => 'list',
-                    'label' => 'List {{ \Illuminate\Support\Str::ucfirst($name_plural) }}',
-                    'icon' => 'la la-list'
-                ],
-@if(in_array('create',$operations))
-                [
-                    'operation' => 'create',
-                    'label' => 'Add {{ \Illuminate\Support\Str::ucfirst($name_singular) }}',
-                    'icon' => 'la la-plus'
-                ]
-@endif
-            ],
         ],
 @endif
         @if($baseroute ?? false)'baseroute' => '{{ $baseroute }}', // only for global baseroutes
@@ -126,9 +104,12 @@ class {{ $model }}Controller extends CrudController
         // FilterHelper::addEnabledFilter($this->crud,"Enabled","enabled");
 @endif
         // Top Buttons
-        $this->crud->button('email')->stack('line')->view('crud::buttons.quick');
+        UIHelper::addBackToParentIndexButton($this->crud);
+        // UIHelper::addBackToDashboardButton($this->crud);
         // Add line buttons
+        // $this->crud->button('email')->stack('line')->view('crud::buttons.quick');
 
+        $this->crud->enableExportButtons();
         // set default order
         //if (!request()->has('order')) { $this->crud->orderBy('name'); }
     }
