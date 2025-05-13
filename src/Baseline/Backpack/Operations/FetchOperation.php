@@ -77,4 +77,9 @@ trait FetchOperation
             return $new_entry;
         })->toArray();
     }
+    
+    protected function getPendingFormValue($field_name): mixed
+    {
+        return collect(request()->input('form'))->filter(fn($value) => $value['name'] === $field_name)->first()['value'] ?? null;
+    }
 }

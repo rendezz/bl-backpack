@@ -4,6 +4,7 @@
 namespace Baseline\Backpack\Helpers;
 
 
+use Backpack\CRUD\app\Library\CrudPanel\CrudPanel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -130,4 +131,14 @@ class UIHelper
     public static function addBackToDashboardButton($crud) {
         $crud->button('back_to_index')->type('view')->stack('top')->view('crud::buttons.back_to_dashboard')->position('beginning');
     }
+    
+    /**
+     * @return void
+     */
+    public static function addSpacer(CrudPanel $crud, int $size): void
+    {
+        $crud->field('spacer')->label('')->type('custom_html')->value('')
+            ->wrapper(['class' => 'form-group col-md-'.$size]);
+    }
+
 }

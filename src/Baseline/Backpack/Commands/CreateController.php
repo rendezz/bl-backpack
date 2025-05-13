@@ -3,7 +3,6 @@
 namespace Baseline\Backpack\Commands;
 
 use App\Models\Tenant;
-use App\Models\User;
 use Baseline\Backpack\Build\CreateTool;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
