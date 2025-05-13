@@ -22,7 +22,10 @@ use Illuminate\Support\Facades\Route;
 trait FieldEditOperation {
     use CrudSecurity;
 
-    public abstract function getTransformer();
+    public function getTransformer() {
+        // implement this only if you want to use field_edit (1)
+        return null;
+    }
 
     /**
      * @param $segment

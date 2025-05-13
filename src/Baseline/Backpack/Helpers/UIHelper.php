@@ -112,32 +112,32 @@ class UIHelper
         }
         return $default_badge ? "badge-$default_badge" : "";
     }
-    
+
     public static function isBootstrap5()
     {
         return config('backpack.ui.view_namespace_fallback') == 'backpack.theme-tabler::'
             || config('backpack.ui.view_namespace_fallback') == 'backpack.theme-coreuiv4::';
     }
-    
+
     public static function isBootstrap4()
     {
         return config('backpack.ui.view_namespace_fallback') == 'backpack.theme-coreuiv2::';
     }
-    
+
     public static function addBackToParentIndexButton($crud) {
         $crud->button('back_to_index')->type('view')->stack('top')->view('crud::buttons.back_to_parent_index')->position('beginning');
     }
-    
+
     public static function addBackToDashboardButton($crud) {
         $crud->button('back_to_index')->type('view')->stack('top')->view('crud::buttons.back_to_dashboard')->position('beginning');
     }
-    
+
     /**
      * @return void
      */
     public static function addSpacer(CrudPanel $crud, int $size): void
     {
-        $crud->field('spacer')->label('')->type('custom_html')->value('')
+        $crud->field('spacer'.SecurityHelper::random_str(5))->label('')->type('custom_html')->value('')
             ->wrapper(['class' => 'form-group col-md-'.$size]);
     }
 

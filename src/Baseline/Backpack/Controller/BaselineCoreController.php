@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Controller;
 
 
 use App\Helpers\ClassHelper;
+use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\RouteHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
@@ -513,7 +514,7 @@ trait BaselineCoreController
             'veto_message' => $vetoMessage,
         ];
     }
-    
+
     protected function checkVetos() {
         $operation = $this->crud->getCurrentOperation();
         foreach($this->vetos[$operation] ?? [] as $veto) {
@@ -527,14 +528,16 @@ trait BaselineCoreController
         }
         return  null;
     }
-    
+
     public function addScriptlet($scriptlet) {
         $this->crud->scriptlets[] = $scriptlet;
     }
     public function addScript($script) {
-        $this->crud->scripts[] = $script;
+//        $this->crud->scripts[] = $script;
+        Widget::add()->type('script')->content($script);
     }
     public function addStyleSheet($style) {
-        $this->crud->stylesheets[] = $style;
+//        $this->crud->stylesheets[] = $style;
+        Widget::add()->type('style')->content($style);
     }
 }
