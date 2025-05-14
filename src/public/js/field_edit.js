@@ -48,7 +48,7 @@ function saveTextEdit(text_field, field_edit, display_field) {
     });
 }
 
-function saveTextEdit2(text_field, field_edit, display_field,edit_button) {
+function saveTextEdit2(text_field, field_edit, display_field, edit_button) {
     let prev_value = field_edit.data('fieldValue');
     let value = text_field.val();
     field_update2(field_edit, value, function (field_edit) {
@@ -94,7 +94,7 @@ function processTextFieldEdits2(scope = null) {
             }
         }).on('blur', function (e) {
             // focus moved away
-            saveTextEdit2(text_field, field_edit, display_field,edit_button);
+            saveTextEdit2(text_field, field_edit, display_field, edit_button);
             completeTextEdit2(text_field, display_field, edit_button);
         })
     });
@@ -166,9 +166,9 @@ function field_update2(field_edit, new_value, undo_function) {
                     $(td).html(td_data);
                     // if the index is in the data.changed_columns, then add a class to the td
                     if (data.changed_columns.includes(index)) {
-                        $(td).attr('class','field_edit_updated');
+                        $(td).attr('class', 'field_edit_updated');
                         setTimeout(function () {
-                            $(td).attr('class','field_edit_updated_fade');
+                            $(td).attr('class', 'field_edit_updated_fade');
                         }, 500);
                         // $(td).removeClass('field_edit_updated');
                     }
@@ -329,7 +329,140 @@ function field_update(field_edit, new_value, undo_function) {
     })
 }
 
-function processSelect2FieldEdits(scope= null) {
+function processSelect2FieldEdits2(scope = null) {
+    (scope ?? $(document)).find('.field_edit2_select2.field_edit').on('show.bs.dropdown', function () {
+        let field_edit = $(this);
+        let nullable = field_edit.data('nullable');
+        let field_id = field_edit.data('fieldId');
+        let dependencies = field_edit.data('dependencies');
+        let $fieldAttribute = field_edit.data('fieldAttribute');
+        let $connectedEntityKeyName = field_edit.data('fieldKey');
+        let $dataSource = field_edit.data('dataSource');
+        let $method = field_edit.data('method');
+        let $ajaxDelay = field_edit.data('ajaxDelay');
+        let dropdown_menu = field_edit.find('.dropdown-menu');
+        let select = dropdown_menu.find('select');
+        if (!select.hasClass('select2-hidden-accessible')) {
+            // only create the select2 once
+            select.select2({
+                allowClear: true,
+                closeOnSelect: false,
+                theme: "bootstrap",
+                dropdownParent: select.parent('.form-group'),
+                placeholder: "",
+                ajax: {
+                    url: $dataSource,
+                    type: $method,
+                    dataType: 'json',
+                    delay: $ajaxDelay,
+                    data: function (params) {
+                        // if we have dependencies, then we need to add them to the request
+                        return {
+                            q: params.term, // search term
+                            page: params.page, // pagination
+                            ...dependencies
+                        };
+                    },
+                    processResults: function (data, params) {
+                        params.page = params.page || 1;
+
+                        //if we have data.data here it means we returned a paginated instance from controller.
+                        //otherwise we returned one or more entries unpaginated.
+                        let paginate = false;
+
+                        if (data.data) {
+                            paginate = data.next_page_url !== null;
+                            data = data.data;
+                        }
+
+                        return {
+                            results: $.map(data, function (item) {
+                                var $itemText = item[$fieldAttribute];
+                                return {
+                                    text: $itemText,
+                                    id: item[$connectedEntityKeyName],
+                                }
+                            }),
+                            pagination: {
+                                more: paginate,
+                            }
+                        };
+                    },
+                    cache: true
+                },
+            }).on('select2:unselecting', function (e) {
+                //
+                select.val(null)
+                field_edit.removeClass("active");
+                dropdown_menu.removeClass("show");
+
+                // e.stopPropagation();
+                // return false;
+            }).on('select2:select', function (e) {
+                field_edit.removeClass("active");
+                dropdown_menu.removeClass("show");
+                // }).on('change', function(e) {
+                let new_id = $(this).val();
+                if (new_id === "null") {
+                    new_id = null;
+                }
+                let display_value = $(this).find('option:selected').text();
+
+                // console.log(`Change ${field_id} to ${value}`);
+                if (display_value == '-') {
+                    field_edit.find('.data-field-display').text("");
+                    field_edit.find('.data-field-null').show();
+                } else {
+                    field_edit.find('.data-field-display').text(display_value);
+                    field_edit.data('fieldId', new_id);
+                    field_edit.attr('data-field-id', new_id);
+                }
+
+                if (new_id) {
+                    field_edit.find('.data-field-null').hide();
+                }
+
+                let prev_text = field_edit.find('.data-field-display').text();
+                let prev_id = field_id;
+
+                field_update2(field_edit, new_id, function (field_edit) {
+                    field_edit.find('.data-field-display').text(prev_text);
+                    field_edit.data('fieldId', prev_id);
+                    field_edit.attr('data-field-id', prev_id);
+                });
+            })
+        }
+        select.select2('open');
+
+        //
+        // // now lets populate options
+        // if (typeof options == 'string') {
+        //     let json = false;
+        //     try {
+        //         options = JSON.parse(options);
+        //         json = true;
+        //     } catch (error) {
+        //     }
+        //
+        //     if (!json) {
+        //         let fn = window[options];
+        //         if (typeof fn == 'function') {
+        //             // call the method with the success function
+        //             fn(field_edit, function (options) {
+        //                 setOptions(select, options, field_id, nullable);
+        //             });
+        //         }
+        //     }
+        // }
+        //
+        // // if we got an array out then process it
+        // if (Array.isArray(options) || typeof options == 'object') {
+        //     setOptions(select, options, field_id, nullable);
+        // }
+    });
+}
+
+function processSelect2FieldEdits(scope = null) {
     (scope ?? $(document)).find('.field_edit_select2.field_edit').on('show.bs.dropdown', function () {
         let field_edit = $(this);
         let nullable = field_edit.data('nullable');
@@ -423,6 +556,7 @@ function processFieldEdits(scope = null) {
     processSelect2FieldEdits(scope);
     processTextFieldEdits(scope);
     processTextFieldEdits2(scope);
+    processSelect2FieldEdits2(scope);
 }
 
 $(function () {
