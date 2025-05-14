@@ -375,6 +375,9 @@ function processSelect2FieldEdits2(scope = null) {
                             data = data.data;
                         }
 
+                        setTimeout(() => {
+                            select.data('select2').dropdown.$search.get(0).focus();
+                        }, 50);
                         return {
                             results: $.map(data, function (item) {
                                 var $itemText = item[$fieldAttribute];
@@ -430,7 +433,7 @@ function processSelect2FieldEdits2(scope = null) {
                     field_edit.data('fieldId', prev_id);
                     field_edit.attr('data-field-id', prev_id);
                 });
-            })
+            });
         }
         select.select2('open');
 
