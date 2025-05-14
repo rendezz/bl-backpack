@@ -6,7 +6,7 @@
     }
     $dependencies = array_combine($column['dependencies'] ?? [], array_map(fn($dep) => $entry->{$dep}, $column['dependencies'] ?? []));
 @endphp
-<div class="field_edit field_edit2_select2" style="display: flex"
+<div class="field_edit field_edit2_select2" style="display: flex; position: relative"
      data-nullable="{{ $column['nullable'] ?? true }}"
      data-dependencies="{{ json_encode($dependencies) }}"
      data-field="{{ $column['name'] }}"
@@ -45,7 +45,7 @@
             </div>
         </div>
     </div>
-    <div class="pl-1">
+    <div class="ms-1" style="display: block; position:absolute; right:0">
         <div class="update_spinner spinner-grow spinner-grow-sm" style="display: none"><span
                 class="sr-only">Updating...</span></div>
         <div class="update_success" style="display: none; color: rgb(54 165 54)"><i class="la la-check"></i></div>
