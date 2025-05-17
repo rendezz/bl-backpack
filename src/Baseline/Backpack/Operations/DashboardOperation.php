@@ -14,6 +14,7 @@ use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardComponent;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardRow;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardTab;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 trait DashboardOperation
@@ -44,7 +45,7 @@ trait DashboardOperation
     {
         $this->crud->allowAccess('dashboard');
 
-        $this->crud->operation('list', function () {
+        $this->crud->operation(['list','field_edit'], function () {
             if ($this->crud->hasAccess('dashboard')) {
                 $this->crud->addButton('line', 'dashboard', 'view', 'crud::buttons.dashboard', 'beginning');
             }

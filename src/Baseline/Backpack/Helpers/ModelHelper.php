@@ -24,4 +24,16 @@ class ModelHelper
             }
         }
     }
+    
+    public static function smap($array, $obj, $include_null = true)
+    {
+        $results = [];
+        foreach ($array as $key) {
+            if (!$include_null && $obj->$key === null) {
+                continue;
+            }
+            $results[$key] = $obj->$key;
+        }
+        return $results;
+    }
 }
