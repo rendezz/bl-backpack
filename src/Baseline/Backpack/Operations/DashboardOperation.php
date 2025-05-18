@@ -14,7 +14,6 @@ use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardComponent;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardRow;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardTab;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 trait DashboardOperation
@@ -128,6 +127,7 @@ trait DashboardOperation
     }
 
     private static $registered_dashboard_components = [];
+    private static $registered_dashboard_tabs = [];
 
     public static function registerDashboardComponent(DashboardComponent $component, $tab_basename = null, $row = null, $col = null, $component_index = null)
     {
@@ -142,18 +142,39 @@ trait DashboardOperation
         ];
     }
 
+    public static function registerDashboardTab(DashboardTab $tab, $tab_index = null)
+    {
+        self::$registered_dashboard_tabs[] = [
+            'tab' => $tab,
+            'tab_index' => $tab_index,
+        ];
+    }
+
     private function getTabs()
     {
         // This allows us to insert a dashboard component into the dashboard at render time
         // This is useful for components that are not known at the time of dashboard creation
         // get controller tabs
-        // now add the ones
+        // add tabs
+        $tabs = $this->tabs;
+        foreach(self::$registered_dashboard_tabs as $tab) {
+            if (count($tabs)) {
+                if ($tab['tab_index'] === null || $tab['tab_index'] >= count($tabs)) {
+                    $tab['tab_index'] = count($tabs);
+                }
+                array_splice($tabs, $tab['tab_index'], 0, [$tab['tab']]);
+            } else {
+                $tabs[] = $tab['tab'];
+            }
+        }
+        
+        // now add the components
         foreach (self::$registered_dashboard_components as $component) {
-            if ($tab = array_filter($this->tabs, fn($tab) => $tab->basename == $component['tab_basename'])[0] ?? 0) {
+            if ($tab = array_filter($tabs, fn($tab) => $tab->basename == $component['tab_basename'])[0] ?? 0) {
                 $tab->component($component['component'], $component['row'], $component['col'], $component['component_index']);
             }
         }
-        return array_map(fn($tab) => $tab->toArray(), $this->tabs);
+        return array_map(fn($tab) => $tab->toArray(), $tabs);
     }
 
     private function getShortcuts()
