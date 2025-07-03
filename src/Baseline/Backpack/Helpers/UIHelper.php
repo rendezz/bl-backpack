@@ -5,6 +5,7 @@ namespace Baseline\Backpack\Helpers;
 
 
 use Backpack\CRUD\app\Library\CrudPanel\CrudPanel;
+use Backpack\CRUD\app\Library\Widget;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -68,9 +69,9 @@ class UIHelper
 //            $reverse ? 'badge-success' : 'badge-danger',
 //            'badge-warning',
 //            $reverse ? 'badge-danger' : 'badge-success');
-        if(self::thresholdCompareLtEq($value,$first_threshold)) {
+        if (self::thresholdCompareLtEq($value, $first_threshold)) {
             return $reverse ? 'badge-danger' : 'badge-success';
-        } else if (self::thresholdCompareLtEq($value,$second_threshold)) {
+        } else if (self::thresholdCompareLtEq($value, $second_threshold)) {
             return 'badge-warning';
         } else {
             return $reverse ? 'badge-success' : 'badge-danger';
@@ -124,12 +125,45 @@ class UIHelper
         return config('backpack.ui.view_namespace_fallback') == 'backpack.theme-coreuiv2::';
     }
 
-    public static function addBackToParentIndexButton($crud) {
+    public static function addBackToParentIndexButton($crud)
+    {
         $crud->button('back_to_index')->type('view')->stack('top')->view('crud::buttons.back_to_parent_index')->position('beginning');
     }
 
-    public static function addBackToDashboardButton($crud) {
+    public static function addBackToDashboardButton($crud)
+    {
         $crud->button('back_to_index')->type('view')->stack('top')->view('crud::buttons.back_to_dashboard')->position('beginning');
+    }
+
+    public static function addAutoRefresh(CrudPanel $crud, $options = null)
+    {
+        $crud->filter('refresh')
+            ->label("Refresh")
+            ->name('refresh')->type('select2')
+            ->options($options ?? ['0' => 'Disable', '10' => '10 seconds', '30' => '30 seconds', '60' => '1 minute', '300' => '5 minutes', '600' => '10 minutes', '1800' => '30 minutes'])
+            ->whenActive(function ($value) {
+            });
+        Widget::add('refresh_script')
+            ->type('script')
+            ->content('bl-backpack/js/refresh.js');
+    }
+
+    /**
+     * @return void
+     */
+    public static function addFieldPopulateJs(): void
+    {
+        /*  Add something like this in your page
+         <script>
+             addPopulateSelect2FromSelect2("client_id", "site_id", function (id) {
+                 return "/admin/issue/fetch/sites?client_id=" + id;
+             }, {cleared: true, method: 'POST'});
+         </script>
+         */
+
+        Widget::add('populate_script')
+            ->type('script')
+            ->content('bl-backpack/js/field_populate.js');
     }
 
     /**
@@ -137,8 +171,8 @@ class UIHelper
      */
     public static function addSpacer(CrudPanel $crud, int $size): void
     {
-        $crud->field('spacer'.SecurityHelper::random_str(5))->label('')->type('custom_html')->value('')
-            ->wrapper(['class' => 'form-group col-md-'.$size]);
+        $crud->field('spacer' . SecurityHelper::random_str(5))->label('')->type('custom_html')->value('')
+            ->wrapper(['class' => 'form-group col-md-' . $size]);
     }
 
 }

@@ -9,6 +9,7 @@
 namespace Baseline\Backpack\Operations;
 
 
+use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
@@ -57,7 +58,10 @@ trait ListOperation
     public function setupListDefaults() {
         $this->backpackSetupListDefaults();
         $this->crud->showChildrenButtons(true);
-        $this->crud->scripts[] = '/bl-backpack/js/filters.js';
+//        $this->crud->scripts[] = '/bl-backpack/js/filters.js';
+        Widget::add('filters_scripts')
+            ->type('script')
+            ->content('bl-backpack/js/filters.js');
     }
 
     public function index() {
