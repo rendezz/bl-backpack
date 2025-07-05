@@ -12,6 +12,7 @@ namespace Baseline\Backpack\Operations;
 use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\Helpers\DebugHelper;
 use Baseline\Backpack\Transformers\BaseTransformer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

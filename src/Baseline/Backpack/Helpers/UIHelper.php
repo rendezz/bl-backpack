@@ -65,16 +65,12 @@ class UIHelper
 
     public static function getThresholdBadge(int|float|Carbon $value, int|float|Carbon $first_threshold, int|float|Carbon $second_threshold, $reverse = false)
     {
-//        return self::getThresholdMarker($value, $first_threshold, $second_threshold,
-//            $reverse ? 'badge-success' : 'badge-danger',
-//            'badge-warning',
-//            $reverse ? 'badge-danger' : 'badge-success');
         if (self::thresholdCompareLtEq($value, $first_threshold)) {
-            return $reverse ? 'badge-danger' : 'badge-success';
+            return self::badgeClass($reverse ? 'danger' : 'success');
         } else if (self::thresholdCompareLtEq($value, $second_threshold)) {
-            return 'badge-warning';
+            return self::badgeClass('warning');
         } else {
-            return $reverse ? 'badge-success' : 'badge-danger';
+            return self::badgeClass($reverse ? 'success' : 'danger');
         }
     }
 
@@ -103,15 +99,15 @@ class UIHelper
         foreach ($reverse_map as $badge => $values) {
             if (is_array($values)) {
                 if (in_array($value, $values)) {
-                    return "badge-$badge";
+                    return self::badgeClass($badge);
                 }
             } else {
                 if ($values == $value) {
-                    return "badge-$badge";
+                    return self::badgeClass($badge);
                 }
             }
         }
-        return $default_badge ? "badge-$default_badge" : "";
+        return $default_badge ? self::badgeClass($default_badge) : "";
     }
 
     public static function isBootstrap5()
@@ -173,6 +169,14 @@ class UIHelper
     {
         $crud->field('spacer' . SecurityHelper::random_str(5))->label('')->type('custom_html')->value('')
             ->wrapper(['class' => 'form-group col-md-' . $size]);
+    }
+
+    /**
+     * @return string
+     */
+    public static function badgeClass($badge): string
+    {
+        return (self::isBootstrap5() ? "bg" : "badge") . "-$badge";
     }
 
 }

@@ -190,7 +190,7 @@ function field_update2(field_edit, new_value, undo_function) {
                         type: "error",
                         text: 'Failed to update ' + field_edit.data('fieldLabel') + " : " + data.message,
                     }).show();
-                    call_trigger(field_edit.data('triggerError'), data);
+                    call_trigger(field_edit.data('triggerError'));
                     return;
                 } catch {
                     // not json
@@ -200,7 +200,7 @@ function field_update2(field_edit, new_value, undo_function) {
                 type: "error",
                 text: 'Failed to update ' + field_edit.data('fieldLabel'),
             }).show();
-            call_trigger(field_edit.data('triggerError'), data);
+            call_trigger(field_edit.data('triggerError'));
         },
         complete: function () {
             field_edit.find(".update_spinner").hide();
