@@ -14,6 +14,7 @@ use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardComponent;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardRow;
 use Baseline\Backpack\Operations\DashboardComponents\DashboardTab;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 trait DashboardOperation
@@ -44,7 +45,7 @@ trait DashboardOperation
     {
         $this->crud->allowAccess('dashboard');
 
-        $this->crud->operation(['list','field_edit'], function () {
+        $this->crud->operation(['list', 'field_edit'], function () {
             if ($this->crud->hasAccess('dashboard')) {
                 $this->crud->addButton('line', 'dashboard', 'view', 'crud::buttons.dashboard', 'beginning');
             }
@@ -78,12 +79,12 @@ trait DashboardOperation
         // show the view
         ClassHelper::callIfExists($this, 'before_dashboard');
         try {
-            if ($dashboard_view = $this->crud->getDashboardView()) {
-                $result = view($dashboard_view, $this->data)->render();
-            } elseif ($this->rows) {
+            if ($this->rows) { 
                 $result = view('bl-backpack.pages.dashboard', [...($this->data), 'dashboard' => ['rows' => array_map(fn($row) => $row->toArray(), $this->rows)]])->render();
             } elseif ($this->tabs) {
                 $result = view('bl-backpack.pages.tabbed_dashboard', [...($this->data), 'dashboard' => ['tabs' => $this->getTabs(), 'shortcuts' => $this->getShortcuts()]])->render();
+            } elseif ($dashboard_view = $this->crud->getDashboardView()) {
+                $result = view($dashboard_view, $this->data)->render();
             } else {
                 throw new \Exception("No dashboard view set");
             }
@@ -157,7 +158,7 @@ trait DashboardOperation
         // get controller tabs
         // add tabs
         $tabs = $this->tabs;
-        foreach(self::$registered_dashboard_tabs as $tab) {
+        foreach (self::$registered_dashboard_tabs as $tab) {
             if (count($tabs)) {
                 if ($tab['tab_index'] === null || $tab['tab_index'] >= count($tabs)) {
                     $tab['tab_index'] = count($tabs);
@@ -167,7 +168,7 @@ trait DashboardOperation
                 $tabs[] = $tab['tab'];
             }
         }
-        
+
         // now add the components
         foreach (self::$registered_dashboard_components as $component) {
             if ($tab = array_filter($tabs, fn($tab) => $tab->basename == $component['tab_basename'])[0] ?? 0) {
