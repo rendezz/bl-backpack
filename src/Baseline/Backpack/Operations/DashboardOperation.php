@@ -79,7 +79,7 @@ trait DashboardOperation
         // show the view
         ClassHelper::callIfExists($this, 'before_dashboard');
         try {
-            if ($this->rows) { 
+            if ($this->rows) {
                 $result = view('bl-backpack.pages.dashboard', [...($this->data), 'dashboard' => ['rows' => array_map(fn($row) => $row->toArray(), $this->rows)]])->render();
             } elseif ($this->tabs) {
                 $result = view('bl-backpack.pages.tabbed_dashboard', [...($this->data), 'dashboard' => ['tabs' => $this->getTabs(), 'shortcuts' => $this->getShortcuts()]])->render();
@@ -143,11 +143,12 @@ trait DashboardOperation
         ];
     }
 
-    public static function registerDashboardTab(DashboardTab $tab, $tab_index = null)
+    public static function registerDashboardTab(DashboardTab $tab, $tab_index = null, \Closure $show_if = null)
     {
         self::$registered_dashboard_tabs[] = [
             'tab' => $tab,
             'tab_index' => $tab_index,
+            'show_if' => $show_if,
         ];
     }
 
@@ -160,6 +161,9 @@ trait DashboardOperation
         $tabs = $this->tabs;
         foreach (self::$registered_dashboard_tabs as $tab) {
             if (count($tabs)) {
+                if($tab['show_if'] && !$tab['show_if']($this)) {
+                    continue; // skip this tab if the show_if closure returns false
+                }
                 if ($tab['tab_index'] === null || $tab['tab_index'] >= count($tabs)) {
                     $tab['tab_index'] = count($tabs);
                 }
