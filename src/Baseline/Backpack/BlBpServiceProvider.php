@@ -94,6 +94,8 @@ class BlBpServiceProvider extends ServiceProvider
             $this->app->router->pushMiddlewareToGroup('admin', $middleware_class);
         }
         $this->app->router->pushMiddlewareToGroup('web', TrustProxies::class);
+
+        $this->loadViewsFrom(base_path('/vendor/baseline/bl-backpack/src/views/bl-backpack'), 'bl-backpack');
     }
 
     private function addValidators()

@@ -143,13 +143,38 @@ trait DashboardOperation
         ];
     }
 
-    public static function registerDashboardTab(DashboardTab $tab, $tab_index = null, \Closure $show_if = null)
+    public static function registerDashboardTab(DashboardTab $tab, $tab_index = null, \Closure $show_if = null, \Closure $promo_if = null, $promo_tab = null)
     {
+        // This allows us to insert a dashboard tab into the dashboard at render time
+        // This is useful for tabs that are not known at the time of dashboard creation
+        // show_if is a closure that returns true if the tab should be shown, false otherwise
+        // promo_if is a closure that returns true if the tab should be promoted, false otherwise
         self::$registered_dashboard_tabs[] = [
             'tab' => $tab,
             'tab_index' => $tab_index,
-            'show_if' => $show_if,
+            'show_if' => $show_if ?? fn() => true, // show by default
+            'promo_if' => $promo_if ?? fn() => false, // do not promo by default
+            'promo_tab' => $promo_tab ?? self::defaultDashboardPromoTab(), // if this is set, the tab will be promoted
         ];
+    }
+
+    private static function defaultDashboardPromoTab()
+    {
+        return new DashboardTab(
+            label: 'Promoted',
+            basename: 'promoted_tab')->row(
+                new DashboardRow(12)->component(
+                    new DashboardComponent('promo_component', 'bl-backpack::components.promo_component'))
+        );
+    }
+
+    private function getTab(array $tab_data) : ?DashboardTab {
+        if($tab_data['show_if']($this)) {
+            return $tab_data['tab'];
+        } else if($tab_data['promo_if']($this)) {
+            return $tab_data['promo_tab'];
+        }
+        return null;
     }
 
     private function getTabs()
@@ -159,18 +184,27 @@ trait DashboardOperation
         // get controller tabs
         // add tabs
         $tabs = $this->tabs;
-        foreach (self::$registered_dashboard_tabs as $tab) {
-            if (count($tabs)) {
-                if($tab['show_if'] && !$tab['show_if']($this)) {
-                    continue; // skip this tab if the show_if closure returns false
+        foreach (self::$registered_dashboard_tabs as $tab_data) {
+            if($tab = self::getTab($tab_data)) {
+                if (count($tabs)) {
+                    if ($tab_data['tab_index'] === null || $tab_data['tab_index'] >= count($tabs)) {
+                        $tab_data['tab_index'] = count($tabs);
+                    }
+                    array_splice($tabs, $tab_data['tab_index'], 0, [$tab]);
+                } else {
+                    $tabs[] = $tab;
                 }
-                if ($tab['tab_index'] === null || $tab['tab_index'] >= count($tabs)) {
-                    $tab['tab_index'] = count($tabs);
-                }
-                array_splice($tabs, $tab['tab_index'], 0, [$tab['tab']]);
-            } else {
-                $tabs[] = $tab['tab'];
             }
+//            if (count($tabs)) {
+//                if ($tab['show_if']($this)) {
+//                    if ($tab['tab_index'] === null || $tab['tab_index'] >= count($tabs)) {
+//                        $tab['tab_index'] = count($tabs);
+//                    }
+//                    array_splice($tabs, $tab['tab_index'], 0, [$tab['tab']]);
+//                }
+//            } else {
+//                $tabs[] = $tab['tab'];
+//            }
         }
 
         // now add the components

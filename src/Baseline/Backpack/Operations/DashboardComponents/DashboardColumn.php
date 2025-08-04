@@ -16,9 +16,11 @@ class DashboardColumn
 
     public int $width;
 
-    public function __construct(int $width)
+    public function __construct(int $width, int $offset = 0, string $class = "")
     {
         $this->width = $width;
+        $this->offset = $offset;
+        $this->class = $class;
     }
 
     /**
@@ -68,6 +70,8 @@ class DashboardColumn
         }
         return [
             'width' => $this->width,
+            'offset' => $this->offset,
+            'class' => $this->class,
             'components' => array_map(fn($component) => $component->toArray(), $this->components),
         ];
     }
