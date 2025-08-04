@@ -171,7 +171,7 @@ class ControllerHelper
         $wheres = [];
         // If we are requesting global access and we are the super partner, we don't apply the partner_id limit
         if ($controller->global_access && TenantHelper::amISuperTenant()) {
-            Log::info("Skipping tenant check for this route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
+//            Log::info("Skipping tenant check for this route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
         } else {
             // in every other circumstance we do (SECURITY!!)
             if ($controller->crud->basename == config('tenant.relation')) {
