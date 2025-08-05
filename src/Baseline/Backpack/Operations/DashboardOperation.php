@@ -169,9 +169,9 @@ trait DashboardOperation
     }
 
     private function getTab(array $tab_data) : ?DashboardTab {
-        if($tab_data['show_if']($this)) {
+        if($tab_data['show_if']($this->crud->getCurrentEntry())) {
             return $tab_data['tab'];
-        } else if($tab_data['promo_if']($this)) {
+        } else if($tab_data['promo_if']($this->crud->getCurrentEntry())) {
             return $tab_data['promo_tab'];
         }
         return null;
