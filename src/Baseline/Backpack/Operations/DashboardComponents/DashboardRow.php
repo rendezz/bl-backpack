@@ -8,11 +8,11 @@ class DashboardRow
         toArray as toArrayColumns;
     }
 
-    public string $class;
+    public ?string $class;
 
     public function __construct(?string $class = null)
     {
-        $this->class = $class ?? '';
+        $this->class = $class;
     }
 
     public function toArray()

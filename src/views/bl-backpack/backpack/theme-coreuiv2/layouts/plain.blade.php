@@ -2,9 +2,9 @@
 @include('bl-backpack.layout.base_setup')
 <html lang="{{ app()->getLocale() }}" dir="{{ backpack_theme_config('html_direction') }}">
 <head>
+    @include('baseline.js.google_tag')
     @include(backpack_view('inc.head'))
 </head>
-@include('baseline.js.google_tag')
 <body class="app flex-row align-items-center">
 
   @yield('header')

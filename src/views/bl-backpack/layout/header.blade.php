@@ -11,6 +11,7 @@
 
 @if(isset($crud))
     @foreach ($crud->stylesheets as $stylesheet)
-        <link rel="stylesheet" href="{{ asset($stylesheet) }}">
+{{--        <link rel="stylesheet" href="{{ asset($stylesheet) }}">--}}
+        @basset($stylesheet)
     @endforeach
 @endif

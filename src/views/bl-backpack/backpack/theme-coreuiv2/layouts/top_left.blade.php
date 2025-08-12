@@ -3,10 +3,10 @@
 <html lang="{{ app()->getLocale() }}" dir="{{ backpack_theme_config('html_direction') }}">
 
 <head>
+    @include('baseline.js.google_tag')
   @include(backpack_view('inc.head'))
   @include('baseline.layout.favicon')
 </head>
-@include('baseline.js.google_tag')
 <body class="{{ backpack_theme_config('classes.body') }}">
 
   @include(backpack_view('inc.main_header'))

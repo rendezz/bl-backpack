@@ -10,17 +10,31 @@ class DashboardColumn
     use HasRows {
         toArray as toArrayRows;
         component as componentRows;
+        row as rowRows;
     }
 
     public $components = [];
 
     public int $width;
+    public ?string $class;
+    public int $offset;
 
-    public function __construct(int $width, int $offset = 0, string $class = "")
+    public function __construct(int $width, int $offset = 0, ?string $class = null)
     {
         $this->width = $width;
         $this->offset = $offset;
         $this->class = $class;
+    }
+
+    public function row(?DashboardRow $row)
+    {
+        if($row) {
+            if ($this->components) {
+                throw new \Exception("Cannot add a row to a column that already has components. Please use the components or rows, not both.");
+            }
+            return $this->rowRows($row);
+        }
+        return $this;
     }
 
     /**
@@ -31,6 +45,9 @@ class DashboardColumn
     public function component(?DashboardComponent $component, $component_index = null)
     {
         if($component) {
+            if($this->rows) {
+                throw new \Exception("Cannot add a component to a column that already has rows. Please use the components or rows, not both.");
+            }
             if (count($this->components)) {
                 if ($component_index === null || $component_index > count($this->components)) {
 //                Log::debug($component_index.'vs'.count($this->components));

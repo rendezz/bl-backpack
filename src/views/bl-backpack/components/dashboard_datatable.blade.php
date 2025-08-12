@@ -3,6 +3,8 @@
        id="{{ $ddt['id'] }}"
        data-fn-data="{{ $ddt['data_function'] ?? "" }}"
        data-refresh="{{ $ddt['refresh'] ?? "" }}"
+       data-no-topbar="{{ $ddt['no-topbar'] ?? false }}"
+       data-no-bottombar="{{ $ddt['no-bottombar'] ?? false }}"
 >
     <thead>
     <tr>
@@ -30,9 +32,9 @@
 
 @push('after_styles')
     {{-- include select2 css --}}
-    <link href="{{ asset('packages/select2/dist/css/select2.min.css') }}" rel="stylesheet" type="text/css"/>
-    <link href="{{ asset('packages/select2-bootstrap-theme/dist/select2-bootstrap.min.css') }}" rel="stylesheet"
-          type="text/css"/>
+    @basset("https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css")
+    @basset("https://cdnjs.cloudflare.com/ajax/libs/select2-bootstrap-theme/0.1.0-beta.10/select2-bootstrap.min.css")
+    @loadOnce('dashboard_css')
     <style>
         .form-inline .select2-container {
             display: inline-block;
@@ -61,4 +63,5 @@
             top: 0px !important;
         }
     </style>
+    @endLoadOnce
 @endpush
