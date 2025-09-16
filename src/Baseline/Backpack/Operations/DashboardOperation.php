@@ -8,6 +8,7 @@
 
 namespace Baseline\Backpack\Operations;
 
+use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
@@ -39,6 +40,12 @@ trait DashboardOperation
             'uses' => $controller . '@redirect_to_dashboard',
             'operation' => 'redirect_to_dashboard',
         ]);
+        // setup last_updated_at route
+        Route::get($config['route'] . '/{' . $routeName . '}/last_updated_at', [
+            'as' => $routeName . '.last_updated_at',
+            'uses' => $controller . '@last_updated_at',
+            'operation' => 'last_updated_at',
+        ]);
     }
 
     protected function setupDashboardDefaults()
@@ -52,6 +59,19 @@ trait DashboardOperation
         });
     }
 
+    public function refreshDashboardOnUpdate() {
+        Widget::add('refresh_on_update_script')
+            ->type('script')
+            ->content('/bl-backpack/js/dashboard_refresh.js');
+    }
+    
+    public function last_updated_at() {
+        // Check access
+        $this->checkAccessOrFail();
+        $entry = $this->crud->getCurrentEntry();
+        return response()->json(['last_updated_at' => $entry ? (string)$entry->updated_at : null]);
+    }
+    
     public function redirect_to_dashboard()
     {
         return redirect(preg_replace('%/show$%', 'dashboard', request()->path()) . "/dashboard");
