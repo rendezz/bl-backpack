@@ -14,9 +14,9 @@
         }
     ],
     "require": {
-	    "php": ">=8.1",
-        "laravel/framework": ">=10.0",
-        "backpack/crud": "^6.0",
+	    "php": ">=8.2",
+        "laravel/framework": ">=12.0",
+        "backpack/crud": "^7.0",
         "propaganistas/laravel-phone": "^5.0",
         "intervention/image": "^2.5",
         "spatie/laravel-fractal": "^6.3",
@@ -34,6 +34,11 @@
             ],
             "aliases": {
             }
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "wikimedia/composer-merge-plugin": true
         }
     }
 }
