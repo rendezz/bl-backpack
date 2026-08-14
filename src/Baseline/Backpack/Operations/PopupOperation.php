@@ -31,6 +31,16 @@ trait PopupOperation
      */
     protected function setupPopupDefaults()
     {
+        // Macros
+        $this->crud->macro('getPopupView', function () {
+            return $this->get('popup.view') ?? 'crud::popup';
+        });
+
+        $this->crud->macro('setPopupView', function ($view, $large = false) {
+            $this->set('popup.view', $view);
+            $this->setOperationSetting('modal_class', 'modal-info' . ($large ? ' modal-lg' : ''), 'popup');
+        });
+        
         $this->crud->allowAccess('popup');
         $this->crud->operation('popup', function () {
             $this->crud->loadDefaultOperationSettingsFromConfig();
@@ -95,7 +105,7 @@ trait PopupOperation
 
         ClassHelper::callIfExists($this, 'before_popup');
         try {
-            $result = view($this->crud->getPopupView(), $this->data)->render();
+            $result = view($this->crud->get('popup.view') ?? 'crud::popup', $this->data)->render();
         } catch (\Exception $e) {
             ClassHelper::callIfExists($this, 'after_popup', $this->getId(), null, false, $e);
             throw $e;

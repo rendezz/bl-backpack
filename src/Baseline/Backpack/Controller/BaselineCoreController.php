@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Controller;
 
 
 use App\Helpers\ClassHelper;
+use Backpack\CRUD\app\Library\CrudPanel\Hooks\Facades\LifecycleHook;
 use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\RouteHelper;
@@ -74,13 +75,36 @@ trait BaselineCoreController
 
         $this->runAdditionalSetups();
     }
+    
+    public function setupCrudPanelDefaults() {
+        $crud = $this->crud;
+        $crud->controller = null;
+        $crud->stylesheets = [];
+        $crud->stylelets = [];
+        $crud->scripts = [];
+        $crud->modules = [];
+        $crud->scriptlets = [];
+        $crud->modulelets = [];
+        $crud->modals = [];
+        $crud->breadcrumbs = [];
+        $crud->subtitle = null;
+        $crud->title = null;
+        $crud->table_loading = "";
+        $crud->data = [];
+        $crud->basename = "";
+        $crud->baseroute = "";
+    }
 
     public function runAdditionalSetups() {
         preg_match_all('/(?<=^|;)setup([^;]+?)Controller(;|$)/', implode(';', get_class_methods($this)), $matches);
 
         if (count($matches[1])) {
-            foreach ($matches[1] as $methodName) {
-                $this->{'setup'.$methodName.'Controller'}();
+            foreach ($matches[1] as $methodCore) {
+                // this is now a backpack method (that calls our methods, so recurse to death if we call it)
+                if($methodCore != 'Crud') {
+//                    Log::debug("Running method 'setup".$methodName."Controller'");
+                    $this->{'setup'.$methodCore.'Controller'}();
+                }
             }
         }
     }

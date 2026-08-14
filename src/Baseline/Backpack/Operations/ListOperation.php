@@ -14,6 +14,8 @@ use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;
+use Baseline\Backpack\Helpers\MiscHelper;
+use Baseline\Backpack\Helpers\UIHelper;
 use Illuminate\Support\Facades\Route;
 
 trait ListOperation
@@ -56,8 +58,38 @@ trait ListOperation
     }
 
     public function setupListDefaults() {
+        $this->crud->macro('showChildrenButtons', function (bool $show) {
+            $this->setOperationSetting('children.buttons.show', $show);
+        });
+
+        $this->crud->macro('getChildrenButtons', function () {
+            if ($this->getOperationSetting('children.buttons.show')) {
+                $inline = [];
+                $dropdown = [];
+                $children = collect(ControllerHelper::getControllerConfigs())->where('parent', $this->basename)->toArray();
+                foreach ($children as $child) {
+                    if (!MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'disabled'])) {
+                        if (MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'type']) == 'inline') {
+                            $inline[] = UIHelper::buildButton($child);
+                        } else {
+                            $dropdown[] = UIHelper::buildButton($child);
+                        }
+                    }
+                }
+                uasort($inline, function ($a, $b) {
+                    return $a['priority'] <=> $b['priority'];
+                });
+                uasort($dropdown, function ($a, $b) {
+                    return $a['priority'] <=> $b['priority'];
+                });
+                return ['dropdown' => $dropdown, 'inline' => $inline];
+            }
+        });
+        
         $this->backpackSetupListDefaults();
-        $this->crud->showChildrenButtons(true);
+//        $this->crud->showChildrenButtons(true);
+        // replacing the macro call with the underlying method
+        $this->crud->setOperationSetting('children.buttons.show', true);
 //        $this->crud->scripts[] = '/bl-backpack/js/filters.js';
         Widget::add('filters_scripts')
             ->type('script')

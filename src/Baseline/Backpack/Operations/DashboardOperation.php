@@ -50,6 +50,15 @@ trait DashboardOperation
 
     protected function setupDashboardDefaults()
     {
+        // Macros
+        $this->crud->macro('getDashboardView', function () {
+            return $this->get('dashboard.view') ?? (view()->exists('crud::dashboard') ? 'crud::dashboard' : null);
+        });
+
+        $this->crud->macro('setDashboardView', function ($view) {
+            $this->set('dashboard.view', $view);
+        });
+        // Access
         $this->crud->allowAccess('dashboard');
 
         $this->crud->operation(['list', 'field_edit'], function () {
@@ -103,7 +112,7 @@ trait DashboardOperation
                 $result = view('bl-backpack.pages.dashboard', [...($this->data), 'dashboard' => ['rows' => array_map(fn($row) => $row->toArray(), $this->rows)]])->render();
             } elseif ($this->tabs) {
                 $result = view('bl-backpack.pages.tabbed_dashboard', [...($this->data), 'dashboard' => ['tabs' => $this->getTabs(), 'shortcuts' => $this->getShortcuts()]])->render();
-            } elseif ($dashboard_view = $this->crud->getDashboardView()) {
+            } elseif ($dashboard_view = $this->crud->get('dashboard.view') ?? (view()->exists('crud::dashboard') ? 'crud::dashboard' : null)) {
                 $result = view($dashboard_view, $this->data)->render();
             } else {
                 throw new \Exception("No dashboard view set");

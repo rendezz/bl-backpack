@@ -1,4 +1,4 @@
-@if($children = $crud->getChildrenButtons())
+@if($children = \Baseline\Backpack\Helpers\CrudPanelHelper::getChildrenButtons($crud))
     @foreach($children['inline'] as $item)
         <a href="{{ url($crud->route.'/'.$entry->id.'/'.$item['basename']) }}" class="btn btn-sm btn-link"><i
                 class="la {{ $item['icon'] ?? '' }}"></i> {{ $item['label'] }}

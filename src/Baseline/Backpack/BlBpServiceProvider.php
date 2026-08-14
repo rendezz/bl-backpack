@@ -4,6 +4,8 @@
 namespace Baseline\Backpack;
 
 
+use Backpack\CRUD\app\Library\CrudPanel\Hooks\Facades\LifecycleHook;
+use Backpack\CRUD\app\Library\CrudPanel\Hooks\LifecycleHooks;
 use Baseline\Backpack\Crud\BaselineCrudPanel;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\MiscHelper;
@@ -14,6 +16,7 @@ use Illuminate\Console\Application as Artisan;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 
 class BlBpServiceProvider extends ServiceProvider
@@ -54,9 +57,9 @@ class BlBpServiceProvider extends ServiceProvider
     public function boot(Router $router)
     {
         $this->publish();
-
+        
         // setup the crud panel
-        $this->setupCrudPanel();
+//        $this->setupCrudPanel();
 
         // lets add this recursive method to collections
         \Illuminate\Support\Collection::macro('recursive', function () {
@@ -82,6 +85,7 @@ class BlBpServiceProvider extends ServiceProvider
      */
     public function register()
     {
+
         $this->app->register(EventServiceProvider::class);
         $this->commands($this->commands);
         foreach ($this->tenant_middleware as $middleware_class) {
@@ -156,24 +160,11 @@ class BlBpServiceProvider extends ServiceProvider
 
     private function setupCrudPanel(): void
     {
+
         $crud = app('crud');
 
-        $crud->controller = null;
-        $crud->stylesheets = [];
-        $crud->stylelets = [];
-        $crud->scripts = [];
-        $crud->modules = [];
-        $crud->scriptlets = [];
-        $crud->modulelets = [];
-        $crud->modals = [];
-        $crud->breadcrumbs = [];
-        $crud->subtitle = null;
-        $crud->title = null;
-        $crud->table_loading = "";
-        $crud->data = [];
-        $crud->basename = "";
-        $crud->baseroute = "";
-
+        // this functioonality only supports macros, setting fields here no longer works
+        
         // Buttons
         $crud->macro('setButtonsIconsOnly', function (bool $iconsOnly) {
             $this->setOperationSetting('buttons.iconsOnly', $iconsOnly);
@@ -224,7 +215,6 @@ class BlBpServiceProvider extends ServiceProvider
         $crud->macro('setDashboardView', function ($view) {
             $this->set('dashboard.view', $view);
         });
-
     }
 
 }
