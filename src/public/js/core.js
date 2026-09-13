@@ -41,7 +41,7 @@ function copyText(text) {
 }
 
 function initTooltips() {
-    $("[data-toggle=tooltip]").tooltip();
+    $("[data-bs-toggle=tooltip]").tooltip();
 }
 
 
@@ -72,19 +72,24 @@ function bl_simple_template(string, data) {
     });
 }
 
+function onCrudTablesDraw(callback) {
+    $.each(window.crud?.tables ?? [], function (key, table) {
+        table.on('draw.dt', function () {
+            callback(table);
+        });
+    });
+    window.crud?.table?.on('draw.dt', function () {
+        callback(window.crud.table);
+    });
+}
+
 $(function () {
     // Load the tooltips
     initTooltips();
     // Init Copiable fields
     initDataCopiableFields();
     // Now trigger them on the list draw
-    $.each(window.crud?.tables ?? [], function (key, table) {
-        table.on('draw.dt', function () {
-            initDataCopiableFields();
-            initTooltips();
-        });
-    });
-    window.crud?.table?.on('draw.dt', function () {
+    onCrudTablesDraw(function (table) {
         initDataCopiableFields();
         initTooltips();
     });

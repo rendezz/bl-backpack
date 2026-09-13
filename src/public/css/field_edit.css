@@ -9,3 +9,11 @@
     -o-transition: all 2s ease-in-out;
     transition: all 2s ease-in-out;
 }
+
+/*
+ * Fixes Backpack's scrollable body to allow for the field edit modal to be fully visible
+ * when opened. This is a temporary fix until Backpack fixes this issue in their codebase.
+ */
+.app-body, .dt-scroll-body {
+    overflow: visible !important;
+}

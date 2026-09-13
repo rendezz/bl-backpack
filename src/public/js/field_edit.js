@@ -32,6 +32,7 @@ function textFieldEditSetValue(value, display_field, field_edit) {
     if (value.length > field_edit.data('fieldLimit')) {
         display_value = value.substring(0, field_edit.data("fieldLimit")) + "...";
         display_field.attr('data-toggle', 'tooltip');
+        display_field.attr('data-bs-toggle', 'tooltip');
         display_field.tooltip();
     }
     display_field.text(display_value);
@@ -563,7 +564,7 @@ function processFieldEdits(scope = null) {
 }
 
 $(function () {
-    crud.table.on('draw.dt', function () {
+    onCrudTablesDraw(function (table) {
         processFieldEdits();
-    })
+    });
 });

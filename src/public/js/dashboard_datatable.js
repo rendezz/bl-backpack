@@ -100,13 +100,13 @@ function ddt_render_field_edit_text(data, type, row, meta, column) {
 
     result += `<span`;
     if(text.length > limit) {
-        result += ` data-toggle='tooltip' title='${text}'`;
+        result += ` data-toggle='tooltip' data-bs-toggle='tooltip' title='${text}'`;
         text = text.substring(0,limit) + "...";
     }
     result += `>${text}`;
     result += `</span>`;
     result += `<button class="btn btn-sm"
-       data-toggle="tooltip" title="Edit">
+       data-toggle="tooltip" data-bs-toggle="tooltip" title="Edit">
         <span class="data-field-null" style="display: ${data ? 'none' : 'unset'}">${settings.null_select_label ?? ""}</span>
         <span><i class="la la-edit"></i></span>
     </button>
@@ -154,12 +154,12 @@ function ddt_render_field_edit_select2(data, type, row, meta, column) {
     }
     result += `${open_tag} class="data-field-display"`;
     if ('tooltip' in settings) {
-        result += `data-toggle="tooltip" title="${bl_simple_template(settings.tooltip,row)}"`;
+        result += `data-toggle="tooltip" data-bs-toggle="tooltip" title="${bl_simple_template(settings.tooltip,row)}"`;
     }
     result += `>${ddt_render_simple_value(column, value)}${close_tag}`;
 
     result += `<a href="#" class="nav-link dropdown-toggle p-0"
-       data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
+       data-toggle="dropdown" data-bs-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
         <span class="data-field-null" style="display: ${data ? 'none' : 'unset'}">${settings.null_select_label ?? ""}</span>
     </a>
     <div class="dropdown-menu">
