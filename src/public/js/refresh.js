@@ -12,7 +12,7 @@ function refreshIssues(timeout, skip = false) {
     if (timeout > 0) {
         if (!skip) {
             // console.log('Refreshing issues... Next refresh in ' + timeout + ' seconds');
-            $('#crudTable').DataTable().ajax.reload();
+            crud.table.ajax.reload();
         } else {
             console.log('Auto Refresh in ' + timeout + ' seconds');
         }

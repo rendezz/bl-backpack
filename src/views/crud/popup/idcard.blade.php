@@ -20,7 +20,7 @@
 @endphp
 <div class="modal-body p-0 bg-fh-grey">
     <div class="row">
-        <div class="col-md-4 pr-0">
+        <div class="col-md-4 {{ \Baseline\Backpack\Helpers\UIHelper::pe() }}-0">
             @if( empty($value) )
                 <i class="la la-user" style="font-size: 15em"></i>
             @else
@@ -31,7 +31,7 @@
                 />
             @endif
         </div>
-        <div class="col-md-8 pl-0 align-middle m-auto">
+        <div class="col-md-8 {{ \Baseline\Backpack\Helpers\UIHelper::ps() }}-0 align-middle m-auto">
             <div class="card no-padding no-border m-0">
                 @include('crud::popup.columns')
             </div><!-- /.box-body -->

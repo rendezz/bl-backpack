@@ -1,9 +1,15 @@
 <!-- text input -->
+@php
+    $value = $field['value'];
+    if(isset($field['options']) && ($field['options'][$field['value']] ?? null)) {
+        $value = $field['options'][$field['value']];
+    }
+@endphp
 @include('crud::fields.inc.wrapper_start')
     <label>{!! $field['label'] !!}</label>
     @include('crud::fields.inc.translatable_icon')
     <div>
-        {{ $field['value'] }}{{ (array_key_exists('suffix', $field) ? $field['suffix'] : '') }}
+        {{ $value }}{{ (array_key_exists('suffix', $field) ? $field['suffix'] : '') }}
     </div>
 
     {{-- HINT --}}

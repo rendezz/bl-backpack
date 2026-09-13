@@ -1,3 +1,17 @@
+
+
+function bs4() {
+    return bootstrap.Tooltip.VERSION.startsWith("4");
+}
+
+function bs5() {
+    return bootstrap.Tooltip.VERSION.startsWith("5");
+}
+
+function bg() {
+    return bs4() ? "badge" : "bg";
+}
+
 /**
  * Function to work through all the fields with the data copy class and add the even handlers
  */
@@ -64,7 +78,13 @@ $(function () {
     // Init Copiable fields
     initDataCopiableFields();
     // Now trigger them on the list draw
-    $('#crudTable').on('draw.dt', function () {
+    $.each(window.crud?.tables ?? [], function (key, table) {
+        table.on('draw.dt', function () {
+            initDataCopiableFields();
+            initTooltips();
+        });
+    });
+    window.crud?.table?.on('draw.dt', function () {
         initDataCopiableFields();
         initTooltips();
     });

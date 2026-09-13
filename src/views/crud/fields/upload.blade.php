@@ -2,6 +2,15 @@
     $field['wrapper'] = $field['wrapper'] ?? $field['wrapperAttributes'] ?? [];
     $field['wrapper']['data-init-function'] = $field['wrapper']['data-init-function'] ?? 'bpFieldInitUploadElement';
     $field['wrapper']['data-field-name'] = $field['wrapper']['data-field-name'] ?? $field['name'];
+
+    // if it has a base name, it's a subfield in a repeatable. we are going to re-set the value from the old input
+    if(isset($field['parentFieldName'])) {
+      if(!empty(old())) {
+        $field['value'] = Arr::get(old(), square_brackets_to_dots($field['name'])) ??
+                          Arr::get(old(), '_order_'.square_brackets_to_dots($field['name'])) ??
+                          Arr::get(old(), '_clear_'.square_brackets_to_dots($field['name']));
+      }
+    }
 @endphp
 
 {{-- text input --}}
@@ -21,10 +30,10 @@
         @else
             <a target="_blank" href="{{ (asset(Arr::get($field, 'prefix', '').$field['value'])) }}">
         @endif
-            {{-- baseline modified this to allow a display_field --}}
-            {{ $field['display_field'] ?? false ? $entry->{$field['display_field']} : $field['value'] }}
+                {{-- baseline modified this to allow a display_field --}}
+                {{ $field['display_field'] ?? false ? $entry->{$field['display_field']} : $field['value'] }}
         </a>
-    	<a href="#" class="file_clear_button btn btn-light btn-sm float-right" title="Clear file"><i class="la la-remove"></i></a>
+    	<a href="#" class="file_clear_button btn btn-light btn-sm float-right" title="Clear file" data-filename="{{ $field['value'] }}"><i class="la la-remove"></i></a>
     	<div class="clearfix"></div>
     </div>
     @endif

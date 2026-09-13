@@ -22,9 +22,8 @@ class UIHelper
      */
     public static function addJsOnListDraw($crud, $javascript)
     {
-        $crud->scriptlets[] = "\$(function() { \$('#crudTable').on('draw.dt',function() { $javascript }); })";
+        $crud->scriptlets[] = "\$(function() { crud.table.on('draw.dt',function() { $javascript }); })";
     }
-
 
     public static function makeListRowClickToAddress($crud, $pre_id_url, $post_id_url = "")
     {
@@ -178,5 +177,28 @@ class UIHelper
     {
         return (self::isBootstrap5() ? "bg" : "badge") . "-$badge";
     }
+    
+    public static function bs4() { return self::isBootstrap4(); }
+    public static function bs5() { return self::isBootstrap5(); }
+    
+    /* bs agnostic methods */
+    public static function ps() { return self::isBootstrap5() ? "ps" : "pl"; }
+    public static function pe() { return self::isBootstrap5() ? "pe" : "pr"; }
+    public static function ms() { return self::isBootstrap5() ? "ms" : "ml"; }
+    public static function me() { return self::isBootstrap5() ? "me" : "mr"; }
+    public static function bg() { return self::isBootstrap5() ? "bg" : "badge"; }
 
+    public static function bpTheme() {
+        $theme = config('backpack.ui.view_namespace_fallback');
+        if ($theme == 'backpack.theme-tabler::') {
+            return 'tabler';
+        } else if ($theme == 'backpack.theme-coreuiv4::') {
+            return 'coreuiv4';
+        } else if ($theme == 'backpack.theme-coreuiv2::') {
+            return 'coreuiv2';
+        } else {
+            return 'unknown';
+        }
+    }
+    
 }

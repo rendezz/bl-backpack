@@ -563,7 +563,7 @@ function processFieldEdits(scope = null) {
 }
 
 $(function () {
-    $('#crudTable').on('draw.dt', function () {
+    crud.table.on('draw.dt', function () {
         processFieldEdits();
     })
 });

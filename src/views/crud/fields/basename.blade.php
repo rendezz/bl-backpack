@@ -21,5 +21,5 @@
 @include('crud::fields.inc.wrapper_end')
 
 @push('crud_fields_scripts')
-    @loadOnce("/bl-backpack/js/basename_generator.js")
+    @basset("/bl-backpack/js/basename_generator.js")
 @endpush

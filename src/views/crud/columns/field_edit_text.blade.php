@@ -15,13 +15,13 @@
      data-tooltip="{{ $on_update['tooltip'] ?? null }}"
 >
     @include('crud::columns.text')
-    <button class="btn btn-sm"
-       data-toggle="tooltip" title="Edit">
+    <button class="btn btn-sm btn-link"
+       data-toggle="tooltip" data-bs-toggle="tooltip" title="Edit">
         <span class="data-field-null" style="display: {{ $entry->{$column['name']} ? 'none' : 'unset' }}">{{ $settings['null_text_label'] ?? null }}</span>
         <span><i class="la la-edit"></i></span>
     </button>
     <input type="text" name="text" style="display: none; width: 90%" />
-    <div class="pl-1">
+    <div class="{{ \Baseline\Backpack\Helpers\UIHelper::ps() }}-1">
         <div class="update_spinner spinner-grow spinner-grow-sm" style="display: none"><span class="sr-only">Updating...</span></div>
         <div class="update_success" style="display: none; color: rgb(54 165 54)"><i class="la la-check"></i></div>
         <div class="update_error" style="display: none; color: #FF0000"><i class="la la-times"></i></div>

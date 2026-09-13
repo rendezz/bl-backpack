@@ -20,7 +20,7 @@
     @if(isset($settings['url']))
         <a href="{{ $settings['url'] }}" class="data-field-display"
            @if(isset($settings['tooltip']))
-               data-toggle="tooltip" title="{{ $settings['tooltip'] }}"
+               data-toggle="tooltip" data-bs-toggle="tooltip" title="{{ $settings['tooltip'] }}"
            @endif
         >
             @if($column['escaped'] ?? true)
@@ -32,7 +32,7 @@
     @else
         <span class="data-field-display"
           @if(isset($settings['tooltip']))
-              data-toggle="tooltip" title="{{ $settings['tooltip'] }}"
+              data-toggle="tooltip" data-bs-toggle="tooltip" title="{{ $settings['tooltip'] }}"
           @endif
         >
             @if($column['escaped'] ?? true)
@@ -43,7 +43,7 @@
         </span>
     @endif
     <a href="#" class="nav-link dropdown-toggle p-0"
-       data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
+       data-bs-toggle="dropdown" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
         <span class="data-field-null" style="display: {{ $entry->{$column['name']} ? 'none' : 'unset' }}">{{ $settings['null_select_label'] ?? null }}</span>
     </a>
     <div class="dropdown-menu">
@@ -52,7 +52,7 @@
             </select>
         </div>
     </div>
-    <div class="pl-1">
+    <div class="{{ \Baseline\Backpack\Helpers\UIHelper::ps() }}-1">
         <div class="update_spinner spinner-grow spinner-grow-sm" style="display: none"><span class="sr-only">Updating...</span></div>
         <div class="update_success" style="display: none; color: rgb(54 165 54)"><i class="la la-check"></i></div>
         <div class="update_error" style="display: none; color: #FF0000"><i class="la la-times"></i></div>

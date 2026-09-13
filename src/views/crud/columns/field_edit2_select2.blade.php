@@ -23,7 +23,7 @@
 >
     <span class="data-field-display"
           @if(isset($settings['tooltip']))
-              data-toggle="tooltip" title="{{ $settings['tooltip'] }}"
+              data-toggle="tooltip" data-bs-toggle="tooltip" title="{{ $settings['tooltip'] }}"
       @endif
     >
         @if($column['escaped'] ?? true)
@@ -34,7 +34,7 @@
     </span>
     <div class="dropdown ms-1">
         <button class="btn btn-sm pe-2 pt-2 pb-2 dropdown-toggle" type="button" id="dropdownMenuButton1"
-                data-bs-toggle="dropdown" aria-expanded="false"><span
+                data-bs-toggle="dropdown" data-toggle="dropdown" aria-expanded="false"><span
                 class="data-field-null"
                 style="display: {{ $entry->{$column['name']} ? 'none' : 'unset' }}">{{ $settings['null_text_label'] ?? null }}</span>
         </button>

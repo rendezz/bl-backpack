@@ -102,9 +102,9 @@ trait ListOperation
         // Setup breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
         // Every search result, load the tooltips again
-        $this->crud->scriptlets[] = '$(function() { $(\'#crudTable\').on( \'draw.dt\', function() { $("[data-toggle=tooltip]").tooltip(); }); });';
+        UIHelper::addJsOnListDraw($this->crud, '$("[data-toggle=tooltip]").tooltip();');
         // Every search result, init the copyable fields
-        $this->crud->scriptlets[] = '$(function() { $(\'#crudTable\').on( \'draw.dt\', function() { initDataCopiableFields() }); });';
+        UIHelper::addJsOnListDraw($this->crud, 'initDataCopiableFields()');
         // Call backpacks function()
         ClassHelper::callIfExists($this,'before_index');
         try {

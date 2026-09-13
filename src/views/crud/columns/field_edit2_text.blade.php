@@ -1,7 +1,7 @@
 @php
     $value = $column['value'] ?? data_get($entry, $column['name']);
 @endphp
-<div class="field_edit2_text field_edit2" style="display: flex; position: relative"
+<div class="field_edit2_text field_edit2" style="display: flex; position: relative; align-items: center"
      data-nullable="{{ $column['nullable'] ?? true }}"
      data-field="{{ $column['name'] }}"
      data-field-label="{{ $column['label'] }}"
@@ -16,8 +16,8 @@
      data-trigger-error="{{ ($column['triggers'] ?? [])['error'] ?? '' }}"
 >
     @include("crud::columns.".($column['inner_type'] ?? 'text'))
-    <button class="btn btn-sm ms-1 ml-1"
-       data-toggle="tooltip" title="Edit">
+    <button class="btn btn-sm btn-link ms-1 {{ \Baseline\Backpack\Helpers\UIHelper::ms() }}-1"
+       data-toggle="tooltip" data-bs-toggle="tooltip" title="Edit">
         <span class="data-field-null" style="display: {{ $entry->{$column['name']} ? 'none' : 'unset' }}">{{ $settings['null_text_label'] ?? null }}</span>
         <span><i class="la la-edit"></i></span>
     </button>

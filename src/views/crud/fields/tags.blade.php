@@ -6,8 +6,8 @@
         @if(isset($field['prefix']))
             <div class="input-group-prepend"><span class="input-group-text">{!! $field['prefix'] !!}</span></div>
         @endif
-        <select data-type="tags" name="{{ $field['name'] }}[]" class="form-control"
-                {{ ($field['single'] ?? false) ? '' : 'multiple="multiple"' }}
+        <input type="hidden" name="{{ $field['name'] }}" value="">
+        <select data-type="tags" name="{{ $field['name'] }}[]" class="form-control" multiple="multiple"
                 data-seperators="{{ $field['seperators'] ?? ', ' }}">
             @if($current ?? [])
                 @foreach($current as $tag)
@@ -22,6 +22,11 @@
             <div class="input-group-append"><span class="input-group-text">{!! $field['suffix'] !!}</span></div>
         @endif
         @if(isset($field['prefix']) || isset($field['suffix'])) </div>
+@endif
+@if(isset($field['select']))
+    <div><small>Suggestions:</small> @foreach($field['select'] as $tag)
+            <button type="button" class="btn btn-outline-dark btn-sm tag-select">{{ $tag }}</button>
+        @endforeach</div>
 @endif
 {{-- HINT --}}
 @if (isset($field['hint']))
@@ -38,7 +43,6 @@
                 let delims = $(this).data('seperators');
                 $(this).select2({
                     tags: true,
-                    theme: "bootstrap",
                     tokenSeparators: delims.split(''),
                     width: '100%',
                     // createTag: function (params) {
@@ -55,6 +59,20 @@
                     //     }
                     // }
                 });
+            });
+            $(".tag-select").click(function (e) {
+                e.preventDefault();
+                let tag = $(this).text();
+                let select = $(this).closest('.form-group').find('select');
+                let tags = select.val() || [];
+                // check if tags array contains tag
+                if(!tags.includes(tag)) {
+                    select.append(new Option(tag, tag));
+                    select.val([...select.val(), tag]).trigger('change');
+                } else {
+                    // remove tag from tags array
+                    select.val(tags.filter(t => t !== tag)).trigger('change');
+                }
             });
         });
         // This if for field management support, to ensure we can easily adjust tags when using field management

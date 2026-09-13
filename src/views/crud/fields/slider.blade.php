@@ -31,9 +31,9 @@
 @include('crud::fields.inc.wrapper_end')
 
 @push('crud_fields_styles')
-    @loadOnce("/packages/jquery-ui-dist/jquery-ui.css")
+    @basset("https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/themes/base/jquery-ui.min.css")
 @endpush
 
 @push('crud_fields_scripts')
-    @loadOnce("packages/jquery-ui-dist/jquery-ui.js")
+    @basset("https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js")
 @endpush

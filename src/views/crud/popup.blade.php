@@ -1,6 +1,6 @@
 <div class="modal-header">
     <h4 class="modal-title">{{ $modal_heading ?? "View ".implode(" ",array_map(function($a) { return \Illuminate\Support\Str::ucfirst($a); },explode(' ',$crud->entity_name))) }}</h4>
-    <button class="close" type="button" data-dismiss="modal" aria-label="Close"><span
+    <button class="close" type="button" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"><span
             aria-hidden="true">×</span></button>
 </div>
 <div class="modal-body bg-default">
@@ -15,7 +15,7 @@
                             <!-- Change translation button group -->
                             <div class="btn-group float-right">
                                 <button type="button" class="btn btn-sm btn-primary dropdown-toggle"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        data-bs-toggle="dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                     {{trans('backpack::crud.language')}}
                                     : {{ $crud->model->getAvailableLocales()[request()->input('locale')?request()->input('locale'):App::getLocale()] }}
                                     &nbsp; <span class="caret"></span>

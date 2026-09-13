@@ -1,11 +1,11 @@
-@if($children = \Baseline\Backpack\Helpers\CrudPanelHelper::getChildrenButtons($crud))
+@if($children = $crud->getChildrenButtons())
     @foreach($children['inline'] as $item)
         <a href="{{ url($crud->route.'/'.$entry->id.'/'.$item['basename']) }}" class="btn btn-sm btn-link"><i
                 class="la {{ $item['icon'] ?? '' }}"></i> {{ $item['label'] }}
         </a>
     @endforeach
     @if($children['dropdown'])
-        <a class="nav-link nav-link-dropdown" style="display: inline;" data-toggle="dropdown" href="#" role="button" aria-haspopup="true"
+        <a class="nav-link nav-link-dropdown" style="display: inline;" data-bs-toggle="dropdown" data-toggle="dropdown" href="#" role="button" aria-haspopup="true"
            aria-expanded="false">
             <i class="la la-lg la-ellipsis-h"></i>
         </a>

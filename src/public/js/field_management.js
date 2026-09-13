@@ -104,21 +104,34 @@ function fm_apply_changes_to_checkbox(changes, field, unset, init_field_change =
 
 function fm_process_actions(actions, init_field_change = false) {
     for (const name in actions) {
+        let action = actions[name];
         // console.log(`  Taking actions on ${name}${init_field_change ? ' (init)' : ''}`);
         let target_field = $("[" + (name.indexOf("=") >= 0 ? name : "name='" + name + "'") + "]");
         // console.log(target_field);
         if(!target_field?.length) {
-            console.log(`Failed to find field_management field ${name}`);
-            continue;
+            // look for the form-group
+            let form_group = $(".form-group[bp-field-name='" + name + "']");
+            if(!form_group?.length) {
+                console.log(`Failed to find field_management field or form-group ${name}`);
+                continue;
+            } else {
+                // console.log("Found via form-group, only processing visibility")
+                // in this case, only form group visible is acted upon
+                if ('form_group_visible' in action) {
+                    form_group.css('display', action.form_group_visible ? '' : 'none');
+                }
+                continue;
+            }
         }
-        let action = actions[name];
 
+        // this processes all the actions inside the dependency instruction
         if(!init_field_change || (init_field_change && !action.skip_init)) {
             fm_process_disabled(target_field, action, init_field_change);
             fm_process_value(target_field, action, init_field_change);
             fm_process_checked(target_field, action, init_field_change);
             fm_process_parent_visible(target_field, action, init_field_change);
             fm_process_grand_parent_visible(target_field, action, init_field_change);
+            fm_process_form_group_visible(target_field, action, init_field_change);
             fm_process_function(target_field, action, init_field_change);
         }
     }
@@ -147,6 +160,22 @@ function fm_process_checked(target_field, action, init_field_change = false) {
         target_field.val(action.checked ? 1 : 0);
         // tick the actual checkbox (next field)
         target_field.next().prop('checked', action.checked);
+    }
+}
+
+function fm_process_form_group_visible(target_field, action, init_field_change = false) {
+    if ('form_group_visible' in action) {
+        // console.log(`    Making parent form-group of bp-field-name=${target_field.attr('name')} ${action.form_group_visible ? 'visible' : 'invisible'}${init_field_change ? ' (init)' : ''}`);
+        target_field.closest(`.form-group[bp-field-name=${target_field.attr('name')}]`).css('display', action.form_group_visible ? '' : 'none');
+        if(!init_field_change && action.form_group_visible) {
+            if (target_field.next().attr('type') == 'checkbox') {
+                target_field.next().trigger("change");
+                //target_field.next().trigger("click");
+            } else {
+                target_field.trigger("change");
+                target_field.trigger("click");
+            }
+        }
     }
 }
 
@@ -187,7 +216,7 @@ function fm_process_grand_parent_visible(target_field, action, init_field_change
 
 function fm_process_function(target_field, action, init_field_change = false) {
     if ('function' in action) {
-        //console.log(`    Executing function because of change on ${target_field.attr('name')}${init_field_change ? ' (init)' : ''}`);
+        // console.log(`    Executing function ${action.function} because of change on ${target_field.attr('name')}${init_field_change ? ' (init)' : ''}`);
         eval(action.function);
     }
 }
