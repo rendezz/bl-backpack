@@ -61,6 +61,8 @@ trait FieldEditOperation {
             // we need the column definitions
             $this->setupListOperation();
             $this->setupUpdateOperation();
+            // otherwise edit button is missing from the field_edit result
+            $this->crud->addButton('line', 'update', 'view', 'crud::buttons.update', 'end');
         });
     }
 

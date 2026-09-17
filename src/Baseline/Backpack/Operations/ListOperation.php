@@ -16,6 +16,7 @@ use Baseline\Backpack\Helpers\ControllerHelper;
 use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;
 use Baseline\Backpack\Helpers\MiscHelper;
 use Baseline\Backpack\Helpers\UIHelper;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 trait ListOperation
@@ -94,6 +95,10 @@ trait ListOperation
         Widget::add('filters_scripts')
             ->type('script')
             ->content('bl-backpack/js/filters.js');
+        // Adding the children buttons
+        $this->crud->addButtonFromView('line', 'children', 'children', 'beginning');
+        // Adding the record information holder
+        $this->crud->addButtonFromView('line', 'record_info_holder', 'record_info_holder', 'end');
     }
 
     public function index() {
@@ -128,10 +133,6 @@ trait ListOperation
         // Lets get our count before backpack applies the searches and filters (but with our clause)
         // we override this because we might not be actually searching the DB
         $totalRows = $this->trust_count ? 0 : $this->crud->count();
-        // Adding the children buttons
-        $this->crud->addButtonFromView('line', 'children', 'children', 'beginning');
-        // Adding the record information holder
-        $this->crud->addButtonFromView('line', 'record_info_holder', 'record_info_holder', 'end');
         // Call backpacks function()
         ClassHelper::callIfExists($this,'before_search');
         try {
