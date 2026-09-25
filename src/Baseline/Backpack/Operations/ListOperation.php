@@ -107,9 +107,8 @@ trait ListOperation
         // Setup breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
         // Every search result, load the tooltips again
-        UIHelper::addJsOnListDraw($this->crud, '$("[data-toggle=tooltip]").tooltip();');
         // Every search result, init the copyable fields
-        UIHelper::addJsOnListDraw($this->crud, 'initDataCopiableFields()');
+        UIHelper::addJsOnListDraw($this->crud, 'initTooltips(); initDataCopiableFields();');
         // Call backpacks function()
         ClassHelper::callIfExists($this,'before_index');
         try {
