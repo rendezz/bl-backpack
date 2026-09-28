@@ -44,7 +44,7 @@ $dashboard = [
             @foreach($dashboard['tabs'] as $tab)
                 @if($tab['tabs'] ?? null)
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" data-toggle="dropdown" href="#"
+                        <a class="nav-link dropdown-toggle" data-toggle="dropdown" data-bs-toggle='dropdown' href="#"
                            role="button" aria-haspopup="true"
                            aria-expanded="false">{!! $tab['label'] !!}@foreach($tab['badges'] ?? [] as $badge)
                                 @include('bl-backpack.components.badge')

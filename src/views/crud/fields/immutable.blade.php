@@ -8,7 +8,7 @@
 @include('crud::fields.inc.wrapper_start')
     <label>{!! $field['label'] !!}</label>
     @include('crud::fields.inc.translatable_icon')
-    <div>
+    <div class="pt-2">
         {{ $value }}{{ (array_key_exists('suffix', $field) ? $field['suffix'] : '') }}
     </div>
 
@@ -16,5 +16,5 @@
     @if (isset($field['hint']))
         <p class="help-block">{!! $field['hint'] !!}</p>
     @endif
-</div>
+@include('crud::fields.inc.wrapper_end')
 

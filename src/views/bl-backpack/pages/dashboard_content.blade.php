@@ -1,5 +1,5 @@
 @foreach($content['rows'] as $row)
-    <div class="{{ $row['class'] ?? 'row' }}">
+    <div class="{{ $row['class'] ?? 'row' }} @if(!$loop->first) mt-3 @endif">
         @foreach($row['cols'] as $col)
             <div class="{{ $col['class'] ?? ("col col-md-".($col['width'] ?? 6)." offset-md-".($col['offset'] ?? 0)) }}">
                 @if(isset($col['rows']))
