@@ -73,14 +73,17 @@ function bl_simple_template(string, data) {
 }
 
 function onCrudTablesDraw(callback) {
-    $.each(window.crud?.tables ?? [], function (key, table) {
-        table.on('draw.dt', function () {
-            callback(table);
+    if(window.crud?.tables) {
+        $.each(window.crud?.tables ?? [], function (key, table) {
+            table.on('draw.dt', function () {
+                callback(table);
+            });
         });
-    });
-    window.crud?.table?.on('draw.dt', function () {
-        callback(window.crud.table);
-    });
+    } else {
+        window.crud?.table?.on('draw.dt', function () {
+            callback(window.crud.table);
+        });
+    }
 }
 
 $(function () {
@@ -89,8 +92,9 @@ $(function () {
     // Init Copiable fields
     initDataCopiableFields();
     // Now trigger them on the list draw
-    onCrudTablesDraw(function (table) {
-        initDataCopiableFields();
-        initTooltips();
-    });
+    // done now in ListOperation
+    // onCrudTablesDraw(function (table) {
+        // initDataCopiableFields();
+        // initTooltips();
+    // });
 });

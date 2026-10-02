@@ -399,13 +399,9 @@ function processSelect2FieldEdits2(scope = null) {
                 select.val(null)
                 field_edit.removeClass("active");
                 dropdown_menu.removeClass("show");
-
-                // e.stopPropagation();
-                // return false;
             }).on('select2:select', function (e) {
                 field_edit.removeClass("active");
                 dropdown_menu.removeClass("show");
-                // }).on('change', function(e) {
                 let new_id = $(this).val();
                 if (new_id === "null") {
                     new_id = null;
@@ -437,32 +433,6 @@ function processSelect2FieldEdits2(scope = null) {
             });
         }
         select.select2('open');
-
-        //
-        // // now lets populate options
-        // if (typeof options == 'string') {
-        //     let json = false;
-        //     try {
-        //         options = JSON.parse(options);
-        //         json = true;
-        //     } catch (error) {
-        //     }
-        //
-        //     if (!json) {
-        //         let fn = window[options];
-        //         if (typeof fn == 'function') {
-        //             // call the method with the success function
-        //             fn(field_edit, function (options) {
-        //                 setOptions(select, options, field_id, nullable);
-        //             });
-        //         }
-        //     }
-        // }
-        //
-        // // if we got an array out then process it
-        // if (Array.isArray(options) || typeof options == 'object') {
-        //     setOptions(select, options, field_id, nullable);
-        // }
     });
 }
 

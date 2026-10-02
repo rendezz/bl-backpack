@@ -3,18 +3,32 @@
 function addPopulateSelect2FromSelect2(sourceSelectOrFilterName, destinationSelectOrFilterName, url_fn, options = {}) {
     let sourceSelect = sourceSelectOrFilterName;
     let sourceFilterName = sourceSelectOrFilterName;
+    let type = 'select';
     if(typeof sourceSelectOrFilterName === 'string') {
         sourceSelect = $(`.navbar-filters li[filter-name=${sourceSelectOrFilterName}] select`);
+        type = 'filter';
     } else {
         sourceFilterName = sourceSelect.closest('li').attr('filter-name');
+        if(sourceFilterName) {
+            type = 'filter';
+        } else {
+            type = 'select';
+        }
     }
     let destinationSelect = destinationSelectOrFilterName;
     let destinationFilterName = destinationSelectOrFilterName;
     if(typeof destinationSelectOrFilterName === 'string') {
         destinationSelect = $(`.navbar-filters li[filter-name=${destinationSelectOrFilterName}] select`);
+        type = 'filter';
     } else {
         destinationFilterName = destinationSelect.closest('li').attr('filter-name');
+        if(destinationFilterName) {
+            type = 'filter';
+        } else {
+            type = 'select';
+        }
     }
+    // console.log(`type is ${type}, sourceFilterName is ${sourceFilterName}, destinationFilterName is ${destinationFilterName}`);
     sourceSelect.on('select2:clear',function() {
         destinationSelect.empty();
     });
@@ -23,8 +37,12 @@ function addPopulateSelect2FromSelect2(sourceSelectOrFilterName, destinationSele
         destinationSelect.empty();
         // destinationSelect.select2("val","");
         // destinationSelect.trigger('select2:clear');
-        $(`.navbar-filters li[filter-name=${destinationFilterName}]`).trigger('filter:clear');
-        updateDatatablesOnFilterChange(destinationFilterName,null, true)
+        if(type == 'filter') {
+            $(`.navbar-filters li[filter-name=${destinationFilterName}]`).trigger('filter:clear');
+            updateDatatablesOnFilterChange(destinationFilterName, null, true)
+        } else {
+            destinationSelect.val(null);
+        }
         $.ajax({
             url: url_fn(value),
             method: options['method'] || 'GET',
