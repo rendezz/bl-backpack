@@ -28,6 +28,7 @@ trait DashboardOperation
     private $rows = [];
     private $tabs = [];
     private $shortcuts = [];
+    private $_tabs = null; // this will end up with the tabs and only be calculated once
 
     public static function registerDashboardComponent(DashboardComponent $component, $tab_basename = null, $row = null, $col = null, $component_index = null)
     {
@@ -151,7 +152,14 @@ trait DashboardOperation
         // This is useful for components that are not known at the time of dashboard creation
         // get controller tabs
         // add tabs
+        if ($this->_tabs !== null) {
+            return array_map(fn($tab) => $tab->toArray(), $this->_tabs);
+        }
+        
+        // _tabs is only calculated once, so we can cache the result, otherwise we get duplicates because this modifies the tabs tree in place
+        
         $tabs = $this->tabs;
+        // Adds Tabs
         foreach (self::$registered_dashboard_tabs as $tab_data) {
             if ($tab = self::getTab($tab_data)) {
                 if (count($tabs)) {
@@ -181,7 +189,9 @@ trait DashboardOperation
                 $tab->component($component['component'], $component['row'], $component['col'], $component['component_index']);
             }
         }
-        return array_map(fn($tab) => $tab->toArray(), $tabs);
+
+        $this->_tabs = $tabs;
+        return array_map(fn($tab) => $tab->toArray(), $this->_tabs);
     }
 
     private function getTab(array $tab_data): ?DashboardTab
