@@ -168,10 +168,13 @@ function field_update2(field_edit, new_value, undo_function) {
                     // if the index is in the data.changed_columns, then add a class to the td
                     if (data.changed_columns.includes(index)) {
                         $(td).attr('class', 'field_edit_updated');
+                        $(td).find('.update_success').show();
                         setTimeout(function () {
                             $(td).attr('class', 'field_edit_updated_fade');
-                        }, 500);
-                        // $(td).removeClass('field_edit_updated');
+                        }, 1000);
+                        setTimeout(function () {
+                            $(td).find('.update_success').hide();
+                        }, 5000);
                     }
                 }
             });
@@ -205,10 +208,6 @@ function field_update2(field_edit, new_value, undo_function) {
         },
         complete: function () {
             field_edit.find(".update_spinner").hide();
-            setTimeout(function () {
-                // field_edit.find('.update_error').hide();
-                field_edit.find('.update_success').hide();
-            }, 5000);
         }
     })
 }

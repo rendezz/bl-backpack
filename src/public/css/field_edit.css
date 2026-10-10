@@ -1,9 +1,11 @@
 .field_edit_updated {
     color: #659c00 !important;
+    font-weight: bold;
 }
 
 .field_edit_updated_fade {
     color: unset;
+    font-weight: unset;
     -webkit-transition: all 2s ease-in-out;
     -moz-transition: all 2s ease-in-out;
     -o-transition: all 2s ease-in-out;

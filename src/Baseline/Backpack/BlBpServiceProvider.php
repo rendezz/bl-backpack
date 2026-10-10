@@ -6,7 +6,6 @@ namespace Baseline\Backpack;
 
 use Backpack\CRUD\app\Library\CrudPanel\Hooks\Facades\LifecycleHook;
 use Backpack\CRUD\app\Library\CrudPanel\Hooks\LifecycleHooks;
-use Baseline\Backpack\Crud\BaselineCrudPanel;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\MiscHelper;
 use Baseline\Backpack\Helpers\UIHelper;
@@ -157,63 +156,63 @@ class BlBpServiceProvider extends ServiceProvider
         });
     }
 
-    private function setupCrudPanel(): void
-    {
-
-        $crud = app('crud');
-
-        // this functioonality only supports macros, setting fields here no longer works
-        
-        // Buttons
-        $crud->macro('setButtonsIconsOnly', function (bool $iconsOnly) {
-            $this->setOperationSetting('buttons.iconsOnly', $iconsOnly);
-        });
-        $crud->macro('showChildrenButtons', function (bool $show) {
-            $this->setOperationSetting('children.buttons.show', $show);
-        });
-
-        $crud->macro('getChildrenButtons', function () {
-            if ($this->getOperationSetting('children.buttons.show')) {
-                $inline = [];
-                $dropdown = [];
-                $children = collect(ControllerHelper::getControllerConfigs())->where('parent', $this->basename)->toArray();
-                foreach ($children as $child) {
-                    if (!MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'disabled'])) {
-                        if (MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'type']) == 'inline') {
-                            $inline[] = UIHelper::buildButton($child);
-                        } else {
-                            $dropdown[] = UIHelper::buildButton($child);
-                        }
-                    }
-                }
-                uasort($inline, function ($a, $b) {
-                    return $a['priority'] <=> $b['priority'];
-                });
-                uasort($dropdown, function ($a, $b) {
-                    return $a['priority'] <=> $b['priority'];
-                });
-                return ['dropdown' => $dropdown, 'inline' => $inline];
-            }
-        });
-
-        // Popup
-        $crud->macro('getPopupView', function () {
-            return $this->get('popup.view') ?? 'crud::popup';
-        });
-
-        $crud->macro('setPopupView', function ($view, $large = false) {
-            $this->set('popup.view', $view);
-            $this->setOperationSetting('modal_class', 'modal-info' . ($large ? ' modal-lg' : ''), 'popup');
-        });
-
-        // Dashboard
-        $crud->macro('getDashboardView', function () {
-            return $this->get('dashboard.view') ?? (view()->exists('crud::dashboard') ? 'crud::dashboard' : null);
-        });
-
-        $crud->macro('setDashboardView', function ($view) {
-            $this->set('dashboard.view', $view);
-        });
-    }
+//    private function setupCrudPanel(): void
+//    {
+//
+//        $crud = app('crud');
+//
+//        // this functioonality only supports macros, setting fields here no longer works
+//        
+//        // Buttons
+//        $crud->macro('setButtonsIconsOnly', function (bool $iconsOnly) {
+//            $this->setOperationSetting('buttons.iconsOnly', $iconsOnly);
+//        });
+//        $crud->macro('showChildrenButtons', function (bool $show) {
+//            $this->setOperationSetting('children.buttons.show', $show);
+//        });
+//
+//        $crud->macro('getChildrenButtons', function () {
+//            if ($this->getOperationSetting('children.buttons.show')) {
+//                $inline = [];
+//                $dropdown = [];
+//                $children = collect(ControllerHelper::getControllerConfigs())->where('parent', $this->basename)->toArray();
+//                foreach ($children as $child) {
+//                    if (!MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'disabled'])) {
+//                        if (MiscHelper::getNestedArrayValuesSafely($child, ['parent_index', 'type']) == 'inline') {
+//                            $inline[] = UIHelper::buildButton($child);
+//                        } else {
+//                            $dropdown[] = UIHelper::buildButton($child);
+//                        }
+//                    }
+//                }
+//                uasort($inline, function ($a, $b) {
+//                    return $a['priority'] <=> $b['priority'];
+//                });
+//                uasort($dropdown, function ($a, $b) {
+//                    return $a['priority'] <=> $b['priority'];
+//                });
+//                return ['dropdown' => $dropdown, 'inline' => $inline];
+//            }
+//        });
+//
+//        // Popup
+//        $crud->macro('getPopupView', function () {
+//            return $this->get('popup.view') ?? 'crud::popup';
+//        });
+//
+//        $crud->macro('setPopupView', function ($view, $large = false) {
+//            $this->set('popup.view', $view);
+//            $this->setOperationSetting('modal_class', 'modal-info' . ($large ? ' modal-lg' : ''), 'popup');
+//        });
+//
+//        // Dashboard
+//        $crud->macro('getDashboardView', function () {
+//            return $this->get('dashboard.view') ?? (view()->exists('crud::dashboard') ? 'crud::dashboard' : null);
+//        });
+//
+//        $crud->macro('setDashboardView', function ($view) {
+//            $this->set('dashboard.view', $view);
+//        });
+//    }
 
 }

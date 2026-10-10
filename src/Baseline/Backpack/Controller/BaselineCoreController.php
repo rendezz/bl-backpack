@@ -55,7 +55,7 @@ trait BaselineCoreController
         // This is all the stuff required for the crud to work properly
         $this->crud->baseroute = $config['baseroute'];
         $this->crud->basename = $config['basename'];
-        $this->crud->controller = $this;
+//        $this->crud->controller = $this;
         $this->crud->setModel($config['model']);
         $this->crud->setRoute(RouteHelper::parseRoute($config['full_route']));
         $this->crud->setEntityNameStrings($config['entity_name_strings'][0], $config['entity_name_strings'][1]);
@@ -78,7 +78,7 @@ trait BaselineCoreController
     
     public function setupCrudPanelDefaults() {
         $crud = $this->crud;
-        $crud->controller = null;
+//        $crud->controller = null;
         $crud->stylesheets = [];
         $crud->stylelets = [];
         $crud->scripts = [];
