@@ -27,7 +27,7 @@
 @endpush
 
 @section('header')
-    <section class="container-fluid d-print-none">
+    <section class="container-fluid d-print-none" style="height:50px; align-content: center;">
         @if(isset($nav))
             @include($nav.'.nav')
         @endif

@@ -1,5 +1,4 @@
 
-
 function bs4() {
     return bootstrap.Tooltip.VERSION.startsWith("4");
 }
@@ -17,9 +16,10 @@ function bg() {
  */
 function initDataCopiableFields() {
     $('.data-copy').each(function () {
-        $(this).click(function (e) {
+        $(this).on('click', async function (e) {
             e.stopPropagation();
-            copyText($(this).attr('data-copy'));
+            // copyText($(this).attr('data-copy'));
+            await navigator.clipboard.writeText($(this).attr('data-copy'));
         });
     });
 }
@@ -28,17 +28,17 @@ function initDataCopiableFields() {
  * The actual copy command
  * @param text
  */
-function copyText(text) {
-    el = document.createElement('textarea');
-    el.value = text;
-    el.setAttribute('readonly', '');
-    el.style.position = 'absolute';
-    el.style.left = '-9999px';
-    document.body.appendChild(el);
-    el.select();
-    document.execCommand('copy');
-    document.body.removeChild(el);
-}
+// function copyText(text) {
+//     el = document.createElement('textarea');
+//     el.value = text;
+//     el.setAttribute('readonly', '');
+//     el.style.position = 'absolute';
+//     el.style.left = '-9999px';
+//     document.body.appendChild(el);
+//     el.select();
+//     document.execCommand('copy');
+//     document.body.removeChild(el);
+// }
 
 function initTooltips() {
     $("[data-bs-toggle=tooltip]").tooltip();

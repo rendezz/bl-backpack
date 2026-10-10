@@ -1,5 +1,6 @@
 <!-- Baseline Base CSS -->
-<link rel="stylesheet" href="{{ asset('baseline/baseline.css?v='.config('unity.unity_version')) }}">
+{{-- now in tabler theme config file --}}
+{{--<link rel="stylesheet" href="{{ asset('baseline/baseline.css?v='.config('unity.unity_version')) }}">--}}
 
 @if(isset($crud) && isset($crud->stylelets) && $crud->stylelets)
     <style>
