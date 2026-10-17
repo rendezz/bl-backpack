@@ -69,6 +69,23 @@ trait JsonApiSupport
         return $rules;
     }
 
+    protected function withJsonApiStrippedRequest(string $operation, array $rules, \Closure $callback): mixed
+    {
+        $previous = $this->crud->getOperationSetting('strippedRequest', $operation);
+        $keyName = $this->crud->model->getKeyName();
+        $this->crud->setOperationSetting('strippedRequest', static function ($request) use ($rules, $keyName) {
+            $input = JsonApiRequest::filterInputByRules($request->json()->all(), $rules, false);
+            unset($input[$keyName]);
+            return $input;
+        }, $operation);
+
+        try {
+            return $callback();
+        } finally {
+            $this->crud->setOperationSetting('strippedRequest', $previous, $operation);
+        }
+    }
+
     /** The declared allowlist of attributes, null if the controller hasn't declared one */
     protected function jsonApiAttributes(): ?array
     {

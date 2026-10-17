@@ -14,7 +14,6 @@ use Baseline\Backpack\Controller\JsonApiSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\LogHelper;
-use Baseline\Backpack\JsonApi\JsonApiRequest;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
@@ -101,19 +100,10 @@ trait UpdateOperation
         $rules = null;
         // Convert the JSON:API payload into normal input
         if ($error = $this->prepareJsonApiInput(true, $rules)) return $error;
-        $previousStrippedRequest = $this->crud->getOperationSetting('strippedRequest');
-        $keyName = $this->crud->model->getKeyName();
-        $this->crud->setOperationSetting('strippedRequest', static function ($request) use ($rules, $keyName) {
-            $input = JsonApiRequest::filterInputByRules($request->json()->all(), $rules, false);
-            unset($input[$keyName]);
-            return $input;
-        }, 'update');
         try {
-            $result = $this->updateEntry();
+            $result = $this->withJsonApiStrippedRequest('update', $rules, fn() => $this->updateEntry());
         } catch (ValidationException $e) {
             return JsonApiResponse::validationError($e->validator);
-        } finally {
-            $this->crud->setOperationSetting('strippedRequest', $previousStrippedRequest, 'update');
         }
         // vetos and after_update hooks may answer with their own response
         if ($result instanceof JsonResponse || !$this->crud->entry) return $result;
