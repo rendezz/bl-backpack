@@ -10,6 +10,8 @@ namespace Baseline\Backpack\Operations;
 
 
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Controller\JsonApiSupport;
+use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Support\Facades\Log;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 trait DeleteOperation
 {
     use CrudSecurity;
+    use JsonApiSupport;
 
     protected $veto_relationships = [];
 
@@ -41,11 +44,15 @@ trait DeleteOperation
             'uses'      => $controller.'@destroy',
             'operation' => 'delete',
         ]);
+
+        ControllerHelper::setupApiRoute('delete', $routeName, $controller, 'destroy', '/{' . $routeName . '}', 'destroy', 'delete');
     }
 
     public function destroy($id) {
         // Check access
         $this->checkAccessOrFail();
+        // the api only reaches controllers which have declared what they expose
+        if ($this->isJsonApi() && ($error = $this->jsonApiGate())) return $error;
         // check vetos
         if(($return = $this->checkVetos()) !== null) return $return;
         // Remember, the $id passed in here is wrong for nested routes, so we replace it
@@ -53,13 +60,18 @@ trait DeleteOperation
         // we need to make sure there are no veto relationships, i.e. relationships which can stop a delete
         if($this->vetodByRelationship($id)) {
             Log::error("Some relationships veto'd the deletion of this element $id of ".$this->basename);
-            return 0;
+            return $this->isJsonApi()
+                ? JsonApiResponse::error(409, 'Conflict', 'The resource has related resources and cannot be deleted')
+                : 0;
         }
         // we don't need to further check to match $id, because there is only one from the route
         // Run the backpack update
         ClassHelper::callIfExists($this,'before_destroy',$id);
         try {
             $result = $this->backpackDestroy($id);
+            if ($this->isJsonApi()) {
+                $result = JsonApiResponse::noContent();
+            }
         } catch (\Exception $e) {
             ClassHelper::callIfExists($this,'after_destroy',$id,null,false,$e);
             throw $e;

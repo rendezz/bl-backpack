@@ -13,6 +13,8 @@ use App\Helpers\ClassHelper;
 use Backpack\CRUD\app\Library\CrudPanel\Hooks\Facades\LifecycleHook;
 use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Baseline\Backpack\Helpers\RouteHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
 use Illuminate\Support\Facades\Crypt;
@@ -183,7 +185,7 @@ trait BaselineCoreController
             Log::info("Skipping overriding tenant allocation for route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
         } else {
             //Log::debug("Merging in tenant foreign key " . config('tenant.foreign_key') . " -> " . session(config('tenant.foreign_key')));
-            $merge = [config('tenant.foreign_key') => session(config('tenant.foreign_key'))];
+            $merge = [config('tenant.foreign_key') => TenantHelper::currentTenantId()];
         }
         // Adds all the parameters from the route
         foreach ($parameters as $parameter => $value) {
@@ -248,6 +250,9 @@ trait BaselineCoreController
     protected function isSuccessful($return)
     {
         // 1 is for deletes, array is for json, redirect is for other crud
+        if ($return instanceof \Symfony\Component\HttpFoundation\Response) {
+            return $return->isSuccessful() || $return->isRedirection();
+        }
         return $return === "1" || is_array($return) || preg_match('/^HTTP\/1\.[0-9] 302 Found/', $return);
     }
 
@@ -543,8 +548,11 @@ trait BaselineCoreController
         $operation = $this->crud->getCurrentOperation();
         foreach($this->vetos[$operation] ?? [] as $veto) {
             if(($veto['check_veto'])()) {
-                if($operation == 'delete') {
-                                        return "0";
+                if (JsonApiRequest::isJsonApi()) {
+                    return JsonApiResponse::error(409, 'Conflict', $veto['veto_message']);
+                }
+                if ($operation == 'delete') {
+                    return "0";
                 }
                 Alert::error($veto['veto_message'])->flash();
                 return redirect()->back()->withInput();

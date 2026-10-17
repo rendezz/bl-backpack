@@ -1,0 +1,315 @@
+<?php
+
+namespace Baseline\Backpack\ApiSpec;
+
+use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Illuminate\Support\Str;
+
+/** Turns the description of ApiSpecBuilder into an OpenAPI 3.0 document */
+class OpenApiRenderer
+{
+    private const JSON_API = JsonApiRequest::MEDIA_TYPE;
+
+    public function render(array $spec, string $title, string $baseUrl, string $version): array
+    {
+        $schemas = $this->commonSchemas();
+        $paths = [];
+        $tags = [];
+
+        $tags[] = ['name' => 'Auth'];
+        foreach ($spec['auth'] as $endpoint) {
+            $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->authOperation($endpoint);
+        }
+        foreach ($spec['resources'] as $basename => $resource) {
+            $label = Str::headline($basename);
+            $tags[] = ['name' => $label];
+            $schemas += $this->resourceSchemas($basename, $label, $resource);
+            foreach ($resource['endpoints'] as $endpoint) {
+                $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->crudOperation($endpoint, $basename, $label, $resource);
+            }
+        }
+
+        return [
+            'openapi' => '3.0.3',
+            'info' => [
+                'title' => $title,
+                'version' => $version,
+                'description' => 'JSON:API over the bl-backpack CRUD routes. Send `Accept: ' . self::JSON_API . '` (and the same `Content-Type` for bodies). '
+                    . 'Authenticate with a bearer token from `POST /' . ($spec['auth'][0]['uri'] ?? 'auth/login') . '`.',
+            ],
+            'servers' => [['url' => $baseUrl]],
+            'tags' => $tags,
+            'paths' => $paths ?: (object)[],
+            'components' => [
+                'securitySchemes' => ['bearerAuth' => ['type' => 'http', 'scheme' => 'bearer']],
+                'schemas' => $schemas,
+                'responses' => $this->commonResponses(),
+            ],
+            'security' => [['bearerAuth' => []]],
+        ];
+    }
+
+    private function commonSchemas(): array
+    {
+        return [
+            'JsonApiError' => [
+                'type' => 'object',
+                'properties' => [
+                    'errors' => ['type' => 'array', 'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'status' => ['type' => 'string'],
+                            'title' => ['type' => 'string'],
+                            'detail' => ['type' => 'string'],
+                            'source' => ['type' => 'object', 'properties' => ['pointer' => ['type' => 'string']]],
+                        ],
+                    ]],
+                ],
+            ],
+            'JsonApiLinks' => [
+                'type' => 'object',
+                'properties' => [
+                    'self' => ['type' => 'string'],
+                    'first' => ['type' => 'string'],
+                    'prev' => ['type' => 'string', 'nullable' => true],
+                    'next' => ['type' => 'string', 'nullable' => true],
+                    'last' => ['type' => 'string'],
+                ],
+            ],
+        ];
+    }
+
+    private function commonResponses(): array
+    {
+        $error = fn(string $description) => [
+            'description' => $description,
+            'content' => [self::JSON_API => ['schema' => ['$ref' => '#/components/schemas/JsonApiError']]],
+        ];
+        return [
+            'BadRequest' => $error('The request is invalid'),
+            'Unauthorized' => $error('Missing or invalid token'),
+            'Forbidden' => $error('Not allowed, or the resource is not available through the API'),
+            'NotFound' => $error('The resource does not exist'),
+            'Conflict' => $error('The resource type or id does not match, or a veto refused the change'),
+            'Unprocessable' => $error('Validation failed, `source.pointer` points at the field'),
+        ];
+    }
+
+    private function ref(string $response): array
+    {
+        return ['$ref' => '#/components/responses/' . $response];
+    }
+
+    private function resourceSchemas(string $basename, string $label, array $resource): array
+    {
+        $name = Str::studly($basename);
+        $attributes = $resource['attributes'] ?: [];
+        $schemas = [
+            "{$name}Attributes" => [
+                'type' => 'object',
+                'properties' => $attributes ? array_map(fn($s) => $s ?: (object)[], $attributes) : (object)[],
+            ],
+            "{$name}Resource" => [
+                'type' => 'object',
+                'required' => ['type', 'id'],
+                'properties' => [
+                    'type' => ['type' => 'string', 'enum' => [$basename]],
+                    'id' => ['type' => 'string'],
+                    'attributes' => ['$ref' => "#/components/schemas/{$name}Attributes"],
+                    'links' => ['type' => 'object', 'properties' => ['self' => ['type' => 'string']]],
+                ],
+            ],
+        ];
+        foreach (['create' => 'Create', 'update' => 'Update'] as $operation => $suffix) {
+            if ($resource[$operation] !== null || $this->hasOperation($resource, $operation)) {
+                $schemas["{$name}{$suffix}Request"] = $this->requestSchema($basename, $resource[$operation], $operation == 'update');
+            }
+        }
+        return $schemas;
+    }
+
+    private function hasOperation(array $resource, string $operation): bool
+    {
+        return (bool)array_filter($resource['endpoints'], fn($e) => $e['operation'] == $operation);
+    }
+
+    private function requestSchema(string $basename, ?array $fields, bool $updating): array
+    {
+        $attributes = [];
+        $relationships = [];
+        $required = [];
+        foreach ($fields ?? [] as $field) {
+            if ($field['kind'] == 'to-one') {
+                $relationships[$field['relation']] = [
+                    'type' => 'object',
+                    'properties' => ['data' => [
+                        'type' => 'object',
+                        'nullable' => true,
+                        'properties' => ['type' => ['type' => 'string', 'enum' => [$field['relation']]], 'id' => ['type' => 'string']],
+                    ]],
+                ];
+            } else {
+                $attributes[$field['name']] = $field['schema'];
+            }
+            if ($field['required'] && !$updating) {
+                $required[$field['kind'] == 'to-one' ? 'relationships' : 'attributes'][] = $field['kind'] == 'to-one' ? $field['relation'] : $field['name'];
+            }
+        }
+        $attributesSchema = ['type' => 'object', 'properties' => $attributes ?: (object)[]];
+        if (!empty($required['attributes'])) {
+            $attributesSchema['required'] = $required['attributes'];
+        }
+        $data = [
+            'type' => 'object',
+            'required' => $updating ? ['type', 'id'] : ['type'],
+            'properties' => ['type' => ['type' => 'string', 'enum' => [$basename]]],
+        ];
+        if ($updating) {
+            $data['properties']['id'] = ['type' => 'string'];
+        }
+        $data['properties']['attributes'] = $attributesSchema;
+        if ($relationships) {
+            $relationshipsSchema = ['type' => 'object', 'properties' => $relationships];
+            if (!empty($required['relationships'])) {
+                $relationshipsSchema['required'] = $required['relationships'];
+            }
+            $data['properties']['relationships'] = $relationshipsSchema;
+        }
+        return ['type' => 'object', 'required' => ['data'], 'properties' => ['data' => $data]];
+    }
+
+    private function pathParameters(array $endpoint): array
+    {
+        return array_map(fn($name) => [
+            'name' => $name,
+            'in' => 'path',
+            'required' => true,
+            'schema' => ['type' => 'string'],
+        ], $endpoint['parameters']);
+    }
+
+    private function authOperation(array $endpoint): array
+    {
+        $name = $endpoint['name'];
+        $operation = [
+            'tags' => ['Auth'],
+            'operationId' => $endpoint['route'],
+            'summary' => ucfirst($name),
+            'parameters' => $this->pathParameters($endpoint),
+        ];
+        if ($name == 'login') {
+            $column = backpack_authentication_column();
+            $operation['security'] = [];
+            $operation['requestBody'] = ['required' => true, 'content' => ['application/json' => ['schema' => [
+                'type' => 'object',
+                'required' => [$column, 'password'],
+                'properties' => [
+                    $column => ['type' => 'string'],
+                    'password' => ['type' => 'string', 'format' => 'password'],
+                    'device_name' => ['type' => 'string'],
+                ],
+            ]]]];
+        }
+        $operation['responses'] = $name == 'logout'
+            ? ['200' => ['description' => 'The token was revoked'], '401' => $this->ref('Unauthorized')]
+            : [
+                '200' => ['description' => 'A bearer token', 'content' => ['application/json' => ['schema' => [
+                    'type' => 'object',
+                    'properties' => ['token' => ['type' => 'string']],
+                ]]]],
+                '401' => $this->ref('Unauthorized'),
+                '422' => $this->ref('Unprocessable'),
+            ];
+        return $operation;
+    }
+
+    private function crudOperation(array $endpoint, string $basename, string $label, array $resource): array
+    {
+        $type = Str::studly($basename);
+        $single = ['content' => [self::JSON_API => ['schema' => [
+            'type' => 'object',
+            'properties' => ['data' => ['$ref' => "#/components/schemas/{$type}Resource"]],
+        ]]]];
+        $operationName = $endpoint['operation'];
+        $operation = [
+            'tags' => [$label],
+            'operationId' => $endpoint['route'],
+            'summary' => $this->summary($operationName, $endpoint['name'], $label),
+            'parameters' => $this->pathParameters($endpoint),
+            'responses' => [
+                '401' => $this->ref('Unauthorized'),
+                '403' => $this->ref('Forbidden'),
+            ],
+        ];
+        switch ($operationName) {
+            case 'list':
+                $operation['parameters'] = array_merge($operation['parameters'], $this->listParameters($basename));
+                $operation['responses']['200'] = ['description' => 'A page of resources', 'content' => [self::JSON_API => ['schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'data' => ['type' => 'array', 'items' => ['$ref' => "#/components/schemas/{$type}Resource"]],
+                        'meta' => ['type' => 'object', 'properties' => ['total' => ['type' => 'integer']]],
+                        'links' => ['$ref' => '#/components/schemas/JsonApiLinks'],
+                    ],
+                ]]]];
+                $operation['responses']['400'] = $this->ref('BadRequest');
+                break;
+            case 'show':
+                $operation['responses']['200'] = ['description' => 'The resource'] + $single;
+                $operation['responses']['404'] = $this->ref('NotFound');
+                break;
+            case 'create':
+            case 'update':
+                $suffix = $operationName == 'create' ? 'Create' : 'Update';
+                $operation['requestBody'] = ['required' => true, 'content' => [self::JSON_API => ['schema' => [
+                    '$ref' => "#/components/schemas/{$type}{$suffix}Request",
+                ]]]];
+                $operation['responses'][$operationName == 'create' ? '201' : '200'] = ['description' => $operationName == 'create' ? 'The created resource' : 'The updated resource'] + $single;
+                $operation['responses']['400'] = $this->ref('BadRequest');
+                $operation['responses']['409'] = $this->ref('Conflict');
+                $operation['responses']['422'] = $this->ref('Unprocessable');
+                if ($operationName == 'update') {
+                    $operation['responses']['404'] = $this->ref('NotFound');
+                }
+                break;
+            case 'delete':
+                $operation['responses']['204'] = ['description' => 'Deleted'];
+                $operation['responses']['404'] = $this->ref('NotFound');
+                $operation['responses']['409'] = $this->ref('Conflict');
+                break;
+            default:
+                $operation['responses']['200'] = ['description' => 'OK'];
+                if ($endpoint['method'] == 'POST') {
+                    $operation['requestBody'] = ['content' => [self::JSON_API => ['schema' => ['type' => 'object']]]];
+                }
+        }
+        ksort($operation['responses']);
+        return $operation;
+    }
+
+    private function summary(?string $operation, string $name, string $label): string
+    {
+        return match ($operation) {
+            'list' => "List $label",
+            'show' => "Show $label",
+            'create' => "Create $label",
+            'update' => "Update $label",
+            'delete' => "Delete $label",
+            default => Str::headline($name) . " ($label)",
+        };
+    }
+
+    private function listParameters(string $basename): array
+    {
+        return [
+            ['name' => 'page[number]', 'in' => 'query', 'schema' => ['type' => 'integer', 'minimum' => 1, 'default' => 1]],
+            ['name' => 'page[size]', 'in' => 'query', 'schema' => ['type' => 'integer', 'minimum' => 1,
+                'maximum' => (int)config('bl-backpack.api.json_api.max_page_size', 100),
+                'default' => (int)config('bl-backpack.api.json_api.page_size', 25)]],
+            ['name' => 'sort', 'in' => 'query', 'description' => 'Comma separated columns, prefix with `-` for descending', 'schema' => ['type' => 'string']],
+            ['name' => 'filter', 'in' => 'query', 'description' => 'filter[column]=a,b on an exposed attribute',
+                'style' => 'deepObject', 'explode' => true, 'schema' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]],
+            ['name' => "fields[$basename]", 'in' => 'query', 'description' => 'Comma separated attributes to return', 'schema' => ['type' => 'string']],
+        ];
+    }
+}

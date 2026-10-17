@@ -46,6 +46,9 @@ trait FieldEditOperation {
             'uses'      => $controller.'@field_edit2',
             'operation' => 'field_edit',
         ]);
+
+        // deliberately no api routes: these answer with datatable rows (html) and would let a client write any column
+        // inline field editing is HTML-only; the API uses PATCH on the resource instead
     }
 
     protected function setupFieldEditDefaults()

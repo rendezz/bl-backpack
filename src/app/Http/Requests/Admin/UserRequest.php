@@ -10,38 +10,26 @@ namespace App\Http\Requests\Admin;
 
 
 
-use Baseline\Backpack\Helpers\RouteHelper;
+use Baseline\Backpack\Requests\CreateUpdateRequest;
 
-class UserRequest extends \Illuminate\Foundation\Http\FormRequest
+class UserRequest extends CreateUpdateRequest
 {
     public function authorize()
     {
         return backpack_auth()->check();
     }
 
-    public function rules(){
-        $rules = [];
-        $this->addCommonRules($rules);
-        if(RouteHelper::is_create()) {
-            $this->addCreateRules($rules);
-        }
-        if(RouteHelper::is_update()) {
-            $this->addUpdateRules($rules);
-        }
-        return $rules;
-    }
-
-    public function addCommonRules(&$rules) {
+    public function addCommonRules(&$rules): void {
         $rules['name'] = 'required|max:255';
         $rules['enabled'] = 'required|boolean';
     }
 
-    public function addCreateRules(&$rules) {
+    public function addCreateRules(&$rules): void {
         $rules['email'] = 'required|max:255|unique:users,email';
         $rules['password'] = 'required|confirmed|min:6';
     }
 
-    public function addUpdateRules(&$rules) {
+    public function addUpdateRules(&$rules): void {
 
     }
 

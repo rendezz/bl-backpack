@@ -34,6 +34,8 @@ class BlBpServiceProvider extends ServiceProvider
         \Baseline\Backpack\Commands\CreateModel::class,
         \Baseline\Backpack\Commands\CreateRequest::class,
         \Baseline\Backpack\Commands\CreateMvc::class,
+        \Baseline\Backpack\Commands\BuildApiSpec::class,
+        \Baseline\Backpack\Commands\AuditApi::class,
     ];
 
     protected $admin_middleware = [
@@ -56,6 +58,9 @@ class BlBpServiceProvider extends ServiceProvider
     public function boot(Router $router)
     {
         $this->publish();
+        if (ControllerHelper::apiEnabled()) {
+            $this->loadRoutesFrom(__DIR__ . '/../../routes/api.php');
+        }
         
         // setup the crud panel
 //        $this->setupCrudPanel();
@@ -73,6 +78,9 @@ class BlBpServiceProvider extends ServiceProvider
 
         // our built in validators
         $this->addValidators();
+
+        $this->registerBackpackGuard();
+        $this->app->booted(fn() => $this->wrapCsrfForBearerRequests($router));
 
         $this->addBladeDirectives();
     }
@@ -96,9 +104,54 @@ class BlBpServiceProvider extends ServiceProvider
         foreach ($this->admin_middleware as $middleware_class) {
             $this->app->router->pushMiddlewareToGroup('admin', $middleware_class);
         }
+        foreach ([
+                     \Baseline\Backpack\Middleware\ForceJsonApi::class,
+                     \Baseline\Backpack\Middleware\JsonApiNegotiation::class,
+                     \Baseline\Backpack\Middleware\JsonApiAuthenticate::class,
+                 ] as $middleware_class) {
+            $this->app->router->pushMiddlewareToGroup('bl_api', $middleware_class);
+        }
         $this->app->router->pushMiddlewareToGroup('web', TrustProxies::class);
+        $this->app->router->pushMiddlewareToGroup('web', \Baseline\Backpack\Middleware\JsonApiNegotiation::class);
+        $this->app->router->pushMiddlewareToGroup('web', \Baseline\Backpack\Middleware\JsonApiAuthenticate::class);
 
         $this->loadViewsFrom(base_path('/vendor/baseline/bl-backpack/src/views/bl-backpack'), 'bl-backpack');
+    }
+
+    /**
+     * Guard driver 'bl-backpack': session or Sanctum bearer token. Use it in config/auth.php:
+     * 'guards' => ['backpack' => ['driver' => 'bl-backpack', 'provider' => 'users']]
+     */
+    private function registerBackpackGuard()
+    {
+        \Illuminate\Support\Facades\Auth::extend('bl-backpack', function ($app, $name, array $config) {
+            $guard = new \Baseline\Backpack\Auth\BackpackSanctumGuard(
+                $name,
+                \Illuminate\Support\Facades\Auth::createUserProvider($config['provider'] ?? null),
+                $app['session.store'],
+                $app['request'],
+            );
+            $guard->setTokenExpiration(config('sanctum.expiration'));
+            $guard->setCookieJar($app['cookie']);
+            $guard->setDispatcher($app['events']);
+            $app->refresh('request', $guard, 'setRequest');
+            return $guard;
+        });
+    }
+
+    private function wrapCsrfForBearerRequests(Router $router)
+    {
+        $csrf = \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class;
+        $groups = $router->getMiddlewareGroups();
+        if (!isset($groups['web'])) {
+            return;
+        }
+        $web = array_map(function ($middleware) use ($csrf) {
+            return is_string($middleware) && is_a($middleware, $csrf, true)
+                ? \Baseline\Backpack\Middleware\CsrfUnlessBearer::class . ':' . $middleware
+                : $middleware;
+        }, $groups['web']);
+        $router->middlewareGroup('web', $web);
     }
 
     private function addValidators()

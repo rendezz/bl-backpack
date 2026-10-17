@@ -49,6 +49,11 @@ trait JsonFetchOperation
             'uses' => $controller . '@json_fetch',
             'operation' => 'json_fetch',
         ]);
+
+        // doesn't need api routes, since this will be catered for as a matter of course for all crud routes
+//        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'json_fetch_on_id', '/{' . $routeName . '}/json_fetch', 'json_fetch', 'json_fetch_on_id');
+//        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'json_fetch_entry', '/{' . $routeName . '}/json_fetch_entry', 'json_fetch_entry', 'json_fetch_entry');
+//        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'json_fetch', '/json_fetch', 'json_fetch', 'json_fetch');
     }
 
     public function isVersionable()

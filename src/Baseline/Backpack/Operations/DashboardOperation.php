@@ -248,6 +248,8 @@ trait DashboardOperation
             'uses' => $controller . '@last_updated_at',
             'operation' => 'last_updated_at',
         ]);
+
+        // Dashboard doesn't have APi methods, so we don't need to set up API routes for it
     }
 
     protected function setupDashboardDefaults()

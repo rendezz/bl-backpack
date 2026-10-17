@@ -11,6 +11,7 @@ namespace Baseline\Backpack\Operations;
 
 use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Controller\JsonApiSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;
@@ -23,6 +24,8 @@ trait ListOperation
 {
     // We need this for our automatic limits
     use CrudSecurity;
+    use JsonApiSupport;
+
     // we want to use the functionality from backpack, but we need to stick our own stuff in there
     use \Backpack\CRUD\app\Http\Controllers\Operations\ListOperation {
         index as backpackIndex;
@@ -39,26 +42,33 @@ trait ListOperation
     protected function setupListRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
-        Route::get($config['route'].'/', [
-            'as'        => $routeName.'.index',
-            'uses'      => $controller.'@index',
+        Route::get($config['route'] . '/', [
+            'as' => $routeName . '.index',
+            'uses' => $controller . '@index',
             'operation' => 'list',
         ]);
 
-        Route::post($config['route'].'/search', [
-            'as'        => $routeName.'.search',
-            'uses'      => $controller.'@search',
+        Route::post($config['route'] . '/search', [
+            'as' => $routeName . '.search',
+            'uses' => $controller . '@search',
             'operation' => 'list',
         ]);
 
-        Route::get($config['route'].'/{'.$routeName.'}/details', [
-            'as'        => $routeName.'.showDetailsRow',
-            'uses'      => $controller.'@showDetailsRow',
+        Route::get($config['route'] . '/{' . $routeName . '}/details', [
+            'as' => $routeName . '.showDetailsRow',
+            'uses' => $controller . '@showDetailsRow',
             'operation' => 'list',
         ]);
+
+        // In the web space, the list operation doesn't actuallty get anything, it lays it all out, so we actually use
+        // the search method for both in the api, just that the search method in a get context has no search parameters,
+        // so it returns the whole list, but in a post context it has search parameters, so it returns a filtered list
+        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'index', '', 'search', 'list');
+        ControllerHelper::setupApiRoute('post', $routeName, $controller, 'search', '/search', 'search', 'list');
     }
 
-    public function setupListDefaults() {
+    public function setupListDefaults()
+    {
         $this->crud->macro('showChildrenButtons', function (bool $show) {
             $this->setOperationSetting('children.buttons.show', $show);
         });
@@ -86,7 +96,7 @@ trait ListOperation
                 return ['dropdown' => $dropdown, 'inline' => $inline];
             }
         });
-        
+
         $this->backpackSetupListDefaults();
 //        $this->crud->showChildrenButtons(true);
         // replacing the macro call with the underlying method
@@ -101,49 +111,59 @@ trait ListOperation
         $this->crud->addButtonFromView('line', 'record_info_holder', 'record_info_holder', 'end');
     }
 
-    public function index() {
+    public function index()
+    {
         // Check that we have access to this route
         $this->checkAccessOrFail();
+        // JSON:API clients get the collection document, not the datatable page
+        if ($this->isJsonApi()) {
+            return $this->jsonApiCollectionResponse();
+        }
         // Setup breadcrumbs
         $this->data['breadcrumbs'] = $this->getBreadcrumbs();
         // Every search result, load the tooltips again
         // Every search result, init the copyable fields
         UIHelper::addJsOnListDraw($this->crud, 'initTooltips(); initDataCopiableFields();');
         // Call backpacks function()
-        ClassHelper::callIfExists($this,'before_index');
+        ClassHelper::callIfExists($this, 'before_index');
         try {
             $result = $this->backpackIndex();
         } catch (\Exception $e) {
-            ClassHelper::callIfExists($this,'after_index',null,false,$e);
+            ClassHelper::callIfExists($this, 'after_index', null, false, $e);
             throw $e;
         }
-        return ClassHelper::callIfExists($this,'after_index',$result,true,null)
+        return ClassHelper::callIfExists($this, 'after_index', $result, true, null)
             ?? $result;
     }
 
     /**
      * The search method
      */
-    public function search() {
+    public function search()
+    {
         // Checks if we have access to this route
         $this->checkAccessOrFail();
+        // the api uses this method for the list, JSON:API clients get the collection document, not the datatable payload
+        if ($this->isJsonApi()) {
+            return $this->jsonApiCollectionResponse();
+        }
         // Backpack does the 'total' count without any core where clause, meaning it returns the count of every record in the table
         // This is bad (lose partner and parent scope), so we need a 'total' with our limits
         // Lets get our count before backpack applies the searches and filters (but with our clause)
         // we override this because we might not be actually searching the DB
         $totalRows = $this->trust_count ? 0 : $this->crud->count();
         // Call backpacks function()
-        ClassHelper::callIfExists($this,'before_search');
+        ClassHelper::callIfExists($this, 'before_search');
         try {
             $value = $this->backpackSearch();
         } catch (\Exception $e) {
-            ClassHelper::callIfExists($this,'after_search',null,false,$e);
+            ClassHelper::callIfExists($this, 'after_search', null, false, $e);
             throw $e;
         }
-        if(!$this->trust_count) {
+        if (!$this->trust_count) {
             $value['recordsTotal'] = $totalRows;
         }
-        return ClassHelper::callIfExists($this,'after_search',$value,$this->isSuccessful($value),null)
+        return ClassHelper::callIfExists($this, 'after_search', $value, $this->isSuccessful($value), null)
             ?? $value;
     }
 }

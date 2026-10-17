@@ -36,6 +36,8 @@ trait DashboardDatatableOperation
                 default:
                     throw new \Exception("Failed to get method of dashboard datatable operation");
             }
+
+            // no API support
         }
     }
 

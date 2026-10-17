@@ -40,16 +40,23 @@ class TenantController extends CrudController
         // Sets up the controller
         $this->setupController();
         // Any other setup thats not operation specific
+        // The validation is set here (not in the create/update setups) so the api spec can read the rules of the request
+        $this->crud->setValidation(TenantRequest::class);
     }
 
+    /**
+     * Everything the API returns (and the only attributes it can filter or sort on), nothing else is ever exposed
+     */
+    public function apiAttributes(): array
+    {
+        return ['name', 'basename', 'enabled', 'address', 'telephone', 'email'];
+    }
 
     /**
      * This method allows you to setup the validation, fields and other stuff for edit/update
      */
     protected function setupUpdateOperation()
     {
-        // Setup validation
-        $this->crud->setValidation(TenantRequest::class);
         // Setup fields
         $this->crud->field('code')->label('Company Code')
             ->type('immutable');

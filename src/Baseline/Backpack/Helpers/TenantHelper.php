@@ -24,14 +24,16 @@ class TenantHelper
     }
 
     public static function currentTenantId() {
+        // token authenticated requests have no session, the tenant is always the token owner's
+        if (backpack_auth() instanceof \Baseline\Backpack\Auth\BackpackSanctumGuard && backpack_auth()->viaToken()) {
+            return backpack_user()->{config('tenant.foreign_key')};
+        }
         if($tenant_id = session(config('tenant.foreign_key'))) {
             return $tenant_id;
         } else {
-            return 
-//                backpack_auth()?->user()?->{config('tenant.foreign_key')} ?? 
-                auth()?->user()?->{config('tenant.foreign_key')};
+            return backpack_user()?->{config('tenant.foreign_key')}
+                ?? auth()?->user()?->{config('tenant.foreign_key')};
         }
-        return null;
     }
 
     public static function getTenantFromUser($user) {

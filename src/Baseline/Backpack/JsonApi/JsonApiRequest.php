@@ -1,0 +1,182 @@
+<?php
+
+namespace Baseline\Backpack\JsonApi;
+
+use Illuminate\Http\Request;
+
+class JsonApiRequest
+{
+    public const MEDIA_TYPE = 'application/vnd.api+json';
+
+    public static function isJsonApi(?Request $request = null): bool
+    {
+        $request ??= request();
+        return str_contains((string)$request->header('Accept'), self::MEDIA_TYPE)
+            || str_contains((string)$request->header('Content-Type'), self::MEDIA_TYPE);
+    }
+
+    /**
+     * Flattens a JSON:API resource object into normal request input and merges it into the request.
+     * Relationships to-one are mapped to "<name>_id", to-many to "<name>" (array of ids).
+     *
+     * @return array|null error details when the payload is invalid (status, detail, pointer)
+     */
+    public static function mergeInput(string $type, bool $updating, $routeId = null, array $rules = []): ?array
+    {
+        $data = request()->json('data');
+        if (!is_array($data)) {
+            return ['status' => 400, 'detail' => 'The request must contain a primary "data" object', 'pointer' => '/data'];
+        }
+        if (($data['type'] ?? null) !== $type) {
+            return ['status' => 409, 'detail' => "The resource type must be '$type'", 'pointer' => '/data/type'];
+        }
+        $attributes = $data['attributes'] ?? [];
+        if (!is_array($attributes)) {
+            return ['status' => 400, 'detail' => 'The resource attributes must be an object', 'pointer' => '/data/attributes'];
+        }
+        $input = $attributes;
+        $pointers = [];
+        foreach ($data['relationships'] ?? [] as $name => $relationship) {
+            $related = $relationship['data'] ?? null;
+            if (is_array($related) && array_is_list($related)) {
+                $input[$name] = array_column($related, 'id');
+                $pointers[$name] = '/data/relationships/' . $name;
+            } else {
+                $input[$name . '_id'] = $related['id'] ?? null;
+                $pointers[$name . '_id'] = '/data/relationships/' . $name;
+            }
+        }
+        $tenantForeignKey = config('tenant.foreign_key');
+        if ($tenantForeignKey !== null && array_key_exists($tenantForeignKey, $input)) {
+            return [
+                'status' => 403,
+                'detail' => "The tenant foreign key cannot be written through the API",
+                'pointer' => $pointers[$tenantForeignKey] ?? '/data/attributes/' . $tenantForeignKey,
+            ];
+        }
+        if ($unknown = self::unknownAttributePath($attributes, $rules)) {
+            $pointer = '/data/attributes/' . implode('/', array_map(
+                fn($part) => str_replace(['~', '/'], ['~0', '~1'], (string)$part),
+                $unknown
+            ));
+            return [
+                'status' => 400,
+                'detail' => "The attribute '" . implode('.', $unknown) . "' is not allowed",
+                'pointer' => $pointer,
+            ];
+        }
+        $input = self::filterInputByRules($input, $rules);
+        if ($updating) {
+            if (!isset($data['id'])) {
+                return ['status' => 400, 'detail' => 'The resource id is required', 'pointer' => '/data/id'];
+            }
+            if ((string)$data['id'] !== (string)$routeId) {
+                return ['status' => 409, 'detail' => 'The resource id does not match the endpoint', 'pointer' => '/data/id'];
+            }
+            $input['id'] = $data['id'];
+        } else {
+            // client generated ids are not supported
+            unset($input['id']);
+            if (isset($data['id'])) {
+                return ['status' => 403, 'detail' => 'Client generated ids are not supported', 'pointer' => '/data/id'];
+            }
+        }
+        request()->json()->replace($input);
+        request()->merge($input);
+        return null;
+    }
+
+    public static function filterInputByRules(array $input, array $rules, bool $includeConfirmed = true): array
+    {
+        $paths = [];
+        foreach ($rules as $attribute => $attributeRules) {
+            $paths[] = explode('.', (string)$attribute);
+            if ($includeConfirmed && self::hasConfirmedRule($attributeRules)) {
+                $paths[] = explode('.', (string)$attribute . '_confirmation');
+            }
+        }
+        return self::filterByRulePaths($input, $paths);
+    }
+
+    private static function unknownAttributePath(array $attributes, array $rules): ?array
+    {
+        $paths = [];
+        foreach ($rules as $attribute => $attributeRules) {
+            $paths[] = explode('.', (string)$attribute);
+            if (self::hasConfirmedRule($attributeRules)) {
+                $paths[] = explode('.', (string)$attribute . '_confirmation');
+            }
+        }
+        return self::findUnknownPath($attributes, $paths);
+    }
+
+    private static function findUnknownPath(array $input, array $paths, array $prefix = []): ?array
+    {
+        foreach ($input as $key => $value) {
+            $matchingPaths = [];
+            $allowedValue = false;
+            foreach ($paths as $path) {
+                if (!$path || ($path[0] !== '*' && (string)$path[0] !== (string)$key)) {
+                    continue;
+                }
+                if (count($path) === 1) {
+                    $allowedValue = true;
+                    break;
+                }
+                $matchingPaths[] = array_slice($path, 1);
+            }
+            if (!$allowedValue && !$matchingPaths) {
+                return [...$prefix, $key];
+            }
+            if (!$allowedValue && is_array($value)) {
+                if ($unknown = self::findUnknownPath($value, $matchingPaths, [...$prefix, $key])) {
+                    return $unknown;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static function hasConfirmedRule(mixed $rules): bool
+    {
+        if (is_string($rules)) {
+            foreach (explode('|', $rules) as $rule) {
+                if (explode(':', $rule, 2)[0] === 'confirmed') {
+                    return true;
+                }
+            }
+        } elseif (is_array($rules)) {
+            foreach ($rules as $rule) {
+                if (self::hasConfirmedRule($rule)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static function filterByRulePaths(array $input, array $paths): array
+    {
+        $filtered = [];
+        foreach ($input as $key => $value) {
+            $matchingPaths = [];
+            $allowWholeValue = false;
+            foreach ($paths as $path) {
+                if (!$path || ($path[0] !== '*' && (string)$path[0] !== (string)$key)) {
+                    continue;
+                }
+                if (count($path) === 1) {
+                    $allowWholeValue = true;
+                    break;
+                }
+                $matchingPaths[] = array_slice($path, 1);
+            }
+            if ($allowWholeValue) {
+                $filtered[$key] = $value;
+            } elseif ($matchingPaths && is_array($value)) {
+                $filtered[$key] = self::filterByRulePaths($value, $matchingPaths);
+            }
+        }
+        return $filtered;
+    }
+}

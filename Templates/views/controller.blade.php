@@ -82,6 +82,24 @@ class {{ $model }}Controller extends CrudController
         // Sets up the controller
         $this->setupController();
         // Any other setup thats not operation specific
+@if(in_array('create',$operations) || in_array('update',$operations))
+        // The validation is set here (not in the create/update setups) so the api spec can read the rules of the request
+        $this->crud->setValidation({{ $model }}Request::class);
+@endif
+    }
+
+    /**
+     * Everything the API returns, and the only attributes it can filter or sort on. The API is default deny, so review
+     * this list for anything which shouldn't leave the system. Computed values are allowed:
+     * 'status' => fn($entry) => $entry->status->label()
+     */
+    public function apiAttributes(): array
+    {
+        return [
+@foreach(\Baseline\Backpack\JsonApi\ApiAttributes::exposable($fields ?? []) as $field)
+            '{{ $field }}',
+@endforeach
+        ];
     }
 
 @if(in_array('list',$operations))
@@ -137,8 +155,6 @@ class {{ $model }}Controller extends CrudController
      */
     protected function setupCreateOperation()
     {
-        // Setup validation
-        $this->crud->setValidation({{ $model }}Request::class);
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Fields for create only
@@ -173,8 +189,6 @@ class {{ $model }}Controller extends CrudController
      */
     protected function setupUpdateOperation()
     {
-        // Setup validation
-        $this->crud->setValidation({{ $model }}Request::class);
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Update specific fields

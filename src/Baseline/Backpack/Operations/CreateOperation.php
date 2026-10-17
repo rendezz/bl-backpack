@@ -11,17 +11,22 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Controller\JsonApiSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Prologue\Alerts\Facades\Alert;
 
 trait CreateOperation
 {
     use CrudSecurity;
     use BaselineCoreController;
+    use JsonApiSupport;
 
     use \Backpack\CRUD\app\Http\Controllers\Operations\CreateOperation {
         store as backpackStore;
@@ -50,6 +55,9 @@ trait CreateOperation
             'uses' => $controller . '@store',
             'operation' => 'create',
         ]);
+
+        // Only need store method for API routes, the create method is not used in API
+        ControllerHelper::setupApiRoute('post', $routeName, $controller, 'create', '', 'store', 'create');
     }
 
     public function setupCreateDefaults()
@@ -90,6 +98,29 @@ trait CreateOperation
 
     public function store()
     {
+        if ($this->isJsonApi()) return $this->storeJsonApi();
+        return $this->storeEntry();
+    }
+
+    /**
+     * The JSON:API flavour of store: same access checks, vetos, preparation, validation and hooks,
+     * but answers with a JSON:API document (201) or JSON:API errors (422 for validation failures)
+     */
+    public function storeJsonApi()
+    {
+        if ($error = $this->prepareJsonApiInput(false)) return $error;
+        try {
+            $result = $this->storeEntry();
+        } catch (ValidationException $e) {
+            return JsonApiResponse::validationError($e->validator);
+        }
+        // vetos and after_store hooks may answer with their own response
+        if ($result instanceof JsonResponse || !$this->crud->entry) return $result;
+        return $this->jsonApiEntryResponse($this->crud->entry, 201);
+    }
+
+    protected function storeEntry()
+    {
         // can't check perms on creating a partner
         if ($this->basename != config('tenant.relation')) {
             // Check access
@@ -122,5 +153,4 @@ trait CreateOperation
         return ClassHelper::callIfExists($this, 'after_store', $result, $this->isSuccessful($result), null)
             ?? $result;
     }
-
 }

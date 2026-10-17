@@ -1,0 +1,33 @@
+<?php
+
+namespace Baseline\Backpack\Middleware;
+
+use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
+use Closure;
+
+/**
+ * JSON:API clients get a 401 document instead of a redirect to the login page, and
+ * disabled users/tenants a 403 document.
+ */
+class JsonApiAuthenticate
+{
+    public function handle($request, Closure $next)
+    {
+        if (!JsonApiRequest::isJsonApi($request)) {
+            return $next($request);
+        }
+        $guard = backpack_auth();
+        if (!$guard->check()) {
+            return JsonApiResponse::error(401, 'Unauthenticated');
+        }
+        $user = $guard->user();
+        $tenant_id = \Baseline\Backpack\Helpers\TenantHelper::currentTenantId();
+        if (!$user->enabled
+            || ($tenant_id != null && !\Baseline\Backpack\Helpers\TenantHelper::isValidTenant($tenant_id))
+        ) {
+            return JsonApiResponse::error(403, 'Forbidden', 'The user or tenant is disabled');
+        }
+        return $next($request);
+    }
+}

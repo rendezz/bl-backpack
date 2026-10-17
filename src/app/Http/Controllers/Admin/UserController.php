@@ -67,6 +67,16 @@ class UserController extends CrudController
         // Sets up the controller
         $this->setupController();
         // Any other setup thats not operation specific
+        // The validation is set here (not in the create/update setups) so the api spec can read the rules of the request
+        $this->crud->setValidation(UserRequest::class);
+    }
+
+    /**
+     * Everything the API returns (and the only attributes it can filter or sort on), nothing else is ever exposed
+     */
+    public function apiAttributes(): array
+    {
+        return ['name', 'email', 'enabled'];
     }
 
     protected function setupListOperation()
@@ -95,8 +105,6 @@ class UserController extends CrudController
      */
     protected function setupCreateOperation()
     {
-        // Setup validation
-        $this->crud->setValidation(UserRequest::class);
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Fields for create only
@@ -130,8 +138,6 @@ class UserController extends CrudController
      */
     protected function setupUpdateOperation()
     {
-        // Setup validation
-        $this->crud->setValidation(UserRequest::class);
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Update specific fields

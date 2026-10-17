@@ -10,14 +10,18 @@ namespace Baseline\Backpack\Operations;
 
 
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Controller\JsonApiSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 trait SecretOperation
 {
     use CrudSecurity;
+    use JsonApiSupport;
 
     private $secret_attribute = "secret";
 
@@ -47,12 +51,18 @@ trait SecretOperation
             'uses'      => $controller.'@secret',
             'operation' => 'secret',
         ]);
+
+        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'secret', '/{' . $routeName . '}/secret', 'secret', 'secret');
     }
 
 
     public function secret() {
         // Check access
         $this->checkAccessOrFail();
+        // revealing a secret through the api has to be a conscious decision, list the attribute in $json_api_allow_sensitive
+        if (JsonApiRequest::isJsonApi() && !$this->jsonApiAllowsSensitive($this->getSecretAttribute())) {
+            return JsonApiResponse::error(403, 'Forbidden', 'This secret is not available through the API');
+        }
         // get current entry
         $object = $this->crud->getCurrentEntry();
         // get the secret

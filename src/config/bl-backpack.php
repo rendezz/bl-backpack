@@ -8,6 +8,23 @@ return [
         // add additional prefixes here
         //'api.enduser' => 'app/Schema/EndUser',
     ],
+    'api' => [
+        // the name of the api, used e.g. as the title of the generated OpenAPI spec and the name of the Postman collection
+        'name' => env('BL_BACKPACK_API_NAME', 'bl-backpack API'),
+        // the version of the api in the generated OpenAPI spec
+        'version' => env('BL_BACKPACK_API_VERSION', '1.0.0'),
+        // set to false to disable the api routes (token endpoints and crud routes)
+        'enabled' => env('BL_BACKPACK_API_ENABLED', false),
+        // the global base route (tenant.global_baseroute) controllers are excluded from the api unless this is true
+        'include_global' => false,
+        // url prefix for all api routes (the token endpoints are POST {prefix}/auth/login, /logout, /refresh)
+        'prefix' => 'api/bl-backpack/v1',
+        'json_api' => [
+            // clients send Accept: application/vnd.api+json to the normal crud routes
+            'page_size' => 25,
+            'max_page_size' => 100,
+        ],
+    ],
     'validation' => [
         'numbers_supported' => ['ZA', 'US', 'GB'],
     ],

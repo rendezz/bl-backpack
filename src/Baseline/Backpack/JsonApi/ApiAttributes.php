@@ -1,0 +1,76 @@
+<?php
+
+namespace Baseline\Backpack\JsonApi;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Helpers for a controller's api attribute list (apiAttributes()), which is an allowlist of everything the api returns.
+ * It uses the same format as the fetch_attributes of the FetchOperation:
+ *  - 'name'                  a model attribute
+ *  - 'label' => fn($entry)   a computed value (must be a Closure)
+ *  - 'label' => 'literal'    a fixed value
+ */
+class ApiAttributes
+{
+    public const SENSITIVE_PATTERN = '/(password|passwd|secret|token|api_?key|private_?key|remember)/i';
+
+    public static function isSensitiveName(string $name): bool
+    {
+        return (bool)preg_match(self::SENSITIVE_PATTERN, $name);
+    }
+
+    /** @return string[] the names which look sensitive */
+    public static function sensitive(array $names): array
+    {
+        return array_values(array_filter($names, fn($name) => self::isSensitiveName((string)$name)));
+    }
+
+    /** @return string[] the names which don't look sensitive */
+    public static function exposable(array $names): array
+    {
+        return array_values(array_filter($names, fn($name) => !self::isSensitiveName((string)$name)));
+    }
+
+    /** @return string[] the name of every attribute in the output */
+    public static function names(array $attributes): array
+    {
+        $names = [];
+        foreach ($attributes as $key => $value) {
+            $names[] = is_int($key) ? $value : $key;
+        }
+        return $names;
+    }
+
+    /** @return string[] only the plain model attributes (so the ones which are real columns, not computed values) */
+    public static function columns(array $attributes): array
+    {
+        return array_values(array_filter($attributes, fn($value, $key) => is_int($key), ARRAY_FILTER_USE_BOTH));
+    }
+
+    /**
+     * The exposed attributes which are hidden on the model or look sensitive and haven't been explicitly allowed
+     * @return string[]
+     */
+    public static function unsafe(array $attributes, Model $model, array $allowed = []): array
+    {
+        $hidden = $model->getHidden();
+        $ignore = [$model->getKeyName(), config('tenant.foreign_key')];
+        return array_values(array_filter(self::names($attributes), fn($name) => !in_array($name, $allowed, true)
+            && !in_array($name, $ignore, true)
+            && (in_array($name, $hidden, true) || self::isSensitiveName((string)$name))));
+    }
+
+    public static function build(Model $entry, array $attributes): array
+    {
+        $result = [];
+        foreach ($attributes as $key => $value) {
+            if (is_int($key)) {
+                $result[$value] = $entry->getAttribute($value);
+            } else {
+                $result[$key] = $value instanceof \Closure ? $value($entry) : $value;
+            }
+        }
+        return $result;
+    }
+}

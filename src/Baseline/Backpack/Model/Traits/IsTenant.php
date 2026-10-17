@@ -4,7 +4,6 @@
 namespace Baseline\Backpack\Model\Traits;
 
 
-use Baseline\Backpack\Helpers\DebugHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
@@ -12,7 +11,23 @@ use Illuminate\Support\Facades\Route;
 
 trait IsTenant
 {
+    // true while the scope resolves auth, so the User query auth triggers doesn't re-enter the scope
+    protected static bool $resolvingTenantAuth = false;
 
+    public function __construct(array $attributes = [])
+    {
+        $this->addTenantIdToFillable();
+        parent::__construct($attributes);
+    }
+
+    // updates fillable with the tenant id foreign key
+
+    public function addTenantIdToFillable()
+    {
+        if (!in_array(config('tenant.foreign_key'), $this->fillable)) {
+            $this->fillable[] = config('tenant.foreign_key');
+        }
+    }
 
     public static function bootIsTenant()
     {
@@ -21,35 +36,54 @@ trait IsTenant
             return $this->getModel()->belongsTo(config('tenant.model'), config('tenant.foreign_key'));
         });
         static::addGlobalScope('tenant', function (Builder $builder) {
-            // adds the global scope if this route contains the tenant middleware
-            if (in_array('tenant', Route::current()?->middleware() ?? [])) {
-                $table = (new static())->table;
-//                Log::debug("Adding global scope to $table/" . self::class);
-                if (request()->bearerToken() && !auth()->check()) {
-                    // this is where we have a token, but we are not authenticated yet
-                    // so we don't want to filter the results
-//                    Log::debug("Not authed yet");
-                    return;
-                } else {
-//                    Log::debug("Authed");
-                    $builder->where($table . '.' . config('tenant.foreign_key'), TenantHelper::currentTenantId());
-                }
+            $debugOn = config('tenant.global_scope_debug', false);
+            if (!Route::current()) {
+                return;
             }
+            // adds the global scope if this route contains the tenant middleware
+            if (!in_array('tenant', Route::current()?->middleware() ?? [])) {
+                if ($debugOn) {
+                    Log::debug('Skipping tenant scope on ' . (new static())->getTable() . ' because route [' . Route::current()?->uri() . '] does not have tenant middleware, [' . implode(',', Route::current()?->middleware() ?? []) . ']');
+                }
+                return;
+            }
+            // nested query triggered by authentication itself
+            if (self::$resolvingTenantAuth) {
+                if ($debugOn) {
+                    Log::debug('Skipping tenant scope on ' . (new static())->getTable() . ' because already resolving auth');
+                }
+                return;
+            }
+
+            self::$resolvingTenantAuth = true;
+            try {
+                if ($debugOn) {
+                    Log::debug('Checking if authenticated for tenant scope on ' . (new static())->getTable());
+                }
+                $authed = auth()->check() || backpack_auth()->check();
+            } finally {
+                if ($debugOn) {
+                    Log::debug('Finished checking if authenticated for tenant scope on ' . (new static())->getTable() . '. Authenticated: ' . ($authed ? 'true' : 'false'));
+                }
+                self::$resolvingTenantAuth = false;
+            }
+
+            // not authenticated in any way: don't scope
+            if (!$authed) {
+                if ($debugOn) {
+                    Log::debug('Not adding tenant scope to ' . (new static())->getTable() . ' because not authenticated');
+                }
+                return;
+            }
+
+            if ($debugOn) {
+                Log::debug('Adding tenant scope to ' . (new static())->getTable() . ' for tenant id ' . TenantHelper::currentTenantId());
+            }
+            $builder->where(
+                (new static())->getTable() . '.' . config('tenant.foreign_key'),
+                TenantHelper::currentTenantId()
+            );
         });
-    }
-
-    // updates fillable with the tenant id foreign key
-    public function __construct(array $attributes = [])
-    {
-        $this->addTenantIdToFillable();
-        parent::__construct($attributes);
-    }
-
-    public function addTenantIdToFillable()
-    {
-        if (!in_array(config('tenant.foreign_key'), $this->fillable)) {
-            $this->fillable[] = config('tenant.foreign_key');
-        }
     }
 
     public function getAttribute($key)

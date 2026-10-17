@@ -28,6 +28,26 @@ trait CrudSecurity
     }
 
     /**
+     * Personal access tokens must carry the 'jsonapi' ability (or crud:<basename>:<operation>), and
+     * the 'global' ability for the global base route. Session users are unaffected.
+     */
+    protected function checkTokenAbilityOrFail($user)
+    {
+        if (!backpack_auth() instanceof \Baseline\Backpack\Auth\BackpackSanctumGuard || !backpack_auth()->viaToken()) {
+            return;
+        }
+        $operation = $this->crud->getCurrentOperation();
+        if (!$user->tokenCan('jsonapi') && !$user->tokenCan("crud:{$this->basename}:{$operation}")) {
+            Log::error("Token for $user->email lacks the ability for {$this->basename}:{$operation}, denying access");
+            abort(403);
+        }
+        if (preg_match('%^(' . preg_quote(trim(config('bl-backpack.api.prefix', 'api'), '/'), '%') . '/)?' . preg_quote(config('tenant.global_baseroute'), '%') . '/%', request()->path()) && !$user->tokenCan('global')) {
+            Log::error("Token for $user->email lacks the 'global' ability, denying access");
+            abort(403);
+        }
+    }
+
+    /**
      * checks if the current user has access to the route.
      */
     public function checkAccessOrFail()
@@ -38,6 +58,7 @@ trait CrudSecurity
             Log::error("Failed to find user, denying access");
             abort(403);
         }
+        $this->checkTokenAbilityOrFail($user);
         // currently the user's partner id has to match his session partner_id
         if (!TenantHelper::userAccessToCurrentTenant($user)) {
             Log::error("User $user->email doesn't have access to tenant " . TenantHelper::currentTenantId() . ", denying access");

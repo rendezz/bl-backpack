@@ -109,6 +109,62 @@ class ControllerHelper
         }
     }
 
+    public static function apiEnabled(): bool
+    {
+        return (bool)config('bl-backpack.api.enabled', false);
+    }
+
+    /**
+     * Registers the api equivalent of a crud route, used by the operations' setup*Routes methods.
+     * The route lives under the api prefix (instead of the admin prefix of the group it is declared in),
+     * always answers JSON:API and uses the same controller method, route parameters and operation.
+     *
+     * @param string|array $methods http method(s)
+     * @param string $name route name suffix, the route is named bl-backpack.api.{basename}.{name}
+     * @param string $path path after the controller's route, e.g. '', '/search' or '/{basename}/json_fetch'
+     * @param string $uses controller method
+     */
+    static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [])
+    {
+        if (!self::apiEnabled()) {
+            return;
+        }
+        $config = self::getControllerConfigByBasename($routeName);
+        if ($config['baseroute'] == config('tenant.global_baseroute', 'global') && !config('bl-backpack.api.include_global', false)) {
+            return;
+        }
+        $admin_prefix = preg_quote(trim(config('backpack.base.route_prefix', 'admin'), '/'), '%');
+        $base = preg_replace('%^' . $admin_prefix . '(/|$)%', '', $config['baseroute']);
+        $middleware = ['api', 'bl_api'];
+        if ($config['baseroute'] == config('tenant.global_baseroute', 'global')) {
+            $middleware[] = 'global_permission';
+        } else {
+            $middleware[] = 'tenant';
+        }
+        $router = app('router');
+        // the operation traits run inside the admin group, the api routes must not inherit its prefix or middleware
+        $groupStack = new \ReflectionProperty($router, 'groupStack');
+        $original = $groupStack->getValue($router);
+        $groupStack->setValue($router, []);
+        try {
+            $router->group([
+                'prefix' => trim(config('bl-backpack.api.prefix', 'api') . '/' . $base, '/'),
+                'middleware' => $middleware,
+            ], function () use ($router, $methods, $routeName, $controller, $name, $path, $uses, $operation, $where, $config) {
+                $route = $router->match((array)$methods, trim($config['route'] . $path, '/'), [
+                    'as' => 'bl-backpack.api.' . $routeName . '.' . $name,
+                    'uses' => $controller . '@' . $uses,
+                    'operation' => $operation,
+                ]);
+                foreach ($where as $parameter => $regex) {
+                    $route->where($parameter, $regex);
+                }
+            });
+        } finally {
+            $groupStack->setValue($router, $original);
+        }
+    }
+
     public static function getMenuConfig()
     {
         if (!self::$menu) {
@@ -176,11 +232,11 @@ class ControllerHelper
             // in every other circumstance we do (SECURITY!!)
             if ($controller->crud->basename == config('tenant.relation')) {
                 // we can't add the standard here, we need to add the key, not the foreign key
-                $wheres[$controller->crud->model->getTable() . '.id'] = session(config('tenant.foreign_key'));
+                $wheres[$controller->crud->model->getTable() . '.id'] = TenantHelper::currentTenantId();
             } else {
                 // we need to check if this model is not a tenant model (must be explicitely stated)
                 if (!property_exists($controller->crud->model, 'is_non_tenant') || !$controller->crud->model->is_non_tenant) {
-                    $wheres[$controller->crud->model->getTable() . '.' . (config('tenant.foreign_key'))] = session(config('tenant.foreign_key'));
+                    $wheres[$controller->crud->model->getTable() . '.' . (config('tenant.foreign_key'))] = TenantHelper::currentTenantId();
                 }
             }
         }

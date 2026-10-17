@@ -17,21 +17,23 @@ class RouteHelper
 
     static function is_create($field = null)
     {
-        if(!$field) $field = ControllerHelper::getCurrentController()->basename;
-        if (request()->method() == 'POST' && preg_match("/\\/$field(\\/|\$)/", request()->path()) && !Route::current()->hasParameter($field)) {
-            return true;
-        }
-        return false;
+        return ControllerHelper::getCurrentController()->crud->getOperation() === 'create';
+//        if(!$field) $field = ControllerHelper::getCurrentController()->basename;
+//        if (request()->method() == 'POST' && preg_match("/\\/$field(\\/|\$)/", request()->path()) && !Route::current()->hasParameter($field)) {
+//            return true;
+//        }
+//        return false;
     }
 
     static function is_update($field = null)
     {
-        if(!$field) $field = ControllerHelper::getCurrentController()->basename;
+        return ControllerHelper::getCurrentController()->crud->getOperation() === 'update';
+//        if(!$field) $field = ControllerHelper::getCurrentController()->basename;
 //        if (request()->method() == 'POST' && preg_match("/\\/$field(\\/|\$)/", request()->path()) && Route::current()->hasParameter($field)) {
-        if (in_array(request()->method(),['POST','PUT']) && preg_match("/\\/$field(\\/|\$)/", request()->path()) && Route::current()->hasParameter($field)) {
-            return true;
-        }
-        return false;
+//        if (in_array(request()->method(),['POST','PUT']) && preg_match("/\\/$field(\\/|\$)/", request()->path()) && Route::current()->hasParameter($field)) {
+//            return true;
+//        }
+//        return false;
     }
 
     static function parseRoute($route,$givenParameters = []) {

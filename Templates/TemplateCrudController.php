@@ -9,6 +9,7 @@
 namespace App\Http\Controllers\Admin;
 
 
+use App\Http\Requests\Admin\TemplateCrudRequest;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Helpers\FilterHelper;
@@ -53,6 +54,19 @@ class TemplateCrudController extends CrudController
         // Sets up the controller
         $this->setupController();
         // Any other setup thats not operation specific
+        // The validation is set here (not in the create/update setups) so the api spec can read the rules of the request
+        $this->crud->setValidation(TemplateCrudRequest::class);
+    }
+
+    /**
+     * Everything the API returns, and the only attributes it can filter or sort on. The API is default deny, without this
+     * (or a $json_api_transformer) every API request for this controller is a 403, so think about what is safe to expose.
+     * Computed values are allowed: 'status' => fn($entry) => $entry->status->label()
+     * Hidden and sensitive looking attributes (password, token, secret, ...) are refused.
+     */
+    public function apiAttributes(): array
+    {
+        return ['name'];
     }
 
     protected function setupListOperation()
@@ -80,8 +94,6 @@ class TemplateCrudController extends CrudController
      */
     protected function setupCreateOperation()
     {
-        // Setup validation
-        $this->crud->setValidation(StoreClientRequest::class);
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Fields for create only
@@ -110,8 +122,6 @@ class TemplateCrudController extends CrudController
      */
     protected function setupUpdateOperation()
     {
-        // Setup validation
-        $this->crud->setValidation(UpdateClientRequest::class);
         // Setup fields
         $this->setupCommonFields(); // this is for fields common to both update and create
         // Update specific fields

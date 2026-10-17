@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
+use Baseline\Backpack\Controller\JsonApiSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\LogHelper;
@@ -19,6 +20,7 @@ trait ShowOperation
 {
     use CrudSecurity;
     use BaselineCoreController;
+    use JsonApiSupport;
 
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation {
         show as backpackShow;
@@ -40,12 +42,20 @@ trait ShowOperation
             'uses'      => $controller.'@show',
             'operation' => 'show',
         ]);
+        // JSON:API style fetch of a single resource, GET {route}/{id}
+        // we are leaving this here for the moment, but we may move it to list, since we don't really use show and it could impact the UI,
+        // but we need to be able to fetch a single resource for the API
+        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'show', '/{' . $routeName . '}', 'show', 'show',
+            [$routeName => '^(?!create$|json_fetch$)[^/]+$']);
 
     }
 
     public function show($id) {
         // Check access
         $this->checkAccessOrFail();
+        if ($this->isJsonApi()) {
+            return $this->jsonApiEntryResponse($this->crud->getCurrentEntry());
+        }
         // Stop the ui from printing "Back to list"
         $this->crud->denyAccess('list');
         // Set the heading
