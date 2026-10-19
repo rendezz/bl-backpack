@@ -14,7 +14,45 @@ class PostmanRenderer
     public function collection(array $spec, string $name): array
     {
         $items = [['name' => 'Auth', 'item' => array_map(fn($e) => $this->authItem($e), $spec['auth'])]];
+        $variables = [];
+        $variableNames = [];
         foreach ($spec['resources'] as $basename => $resource) {
+            foreach ($resource['endpoints'] as $endpoint) {
+                foreach ($endpoint['parameters'] as $parameter) {
+                    if (!in_array($parameter, $variableNames, true)) {
+                        $variables[] = ['key' => $parameter, 'value' => '', 'type' => 'string'];
+                        $variableNames[] = $parameter;
+                    }
+                }
+            }
+            if (!in_array($basename, $variableNames, true)) {
+                $variables[] = ['key' => $basename, 'value' => '', 'type' => 'string'];
+                $variableNames[] = $basename;
+            }
+            foreach (['create', 'update'] as $operation) {
+                foreach ($resource[$operation] ?? [] as $field) {
+                    if ($operation === 'create' && ($field['kind'] ?? null) === 'to-one') {
+                        $variable = $field['relation'];
+                        if (!in_array($variable, $variableNames, true)) {
+                            $variables[] = ['key' => $variable, 'value' => '', 'type' => 'string'];
+                            $variableNames[] = $variable;
+                        }
+                    }
+                    if (($field['kind'] ?? null) !== 'attribute') {
+                        continue;
+                    }
+                    $variable = $basename . '_' . $field['name'];
+                    if (!in_array($variable, $variableNames, true)) {
+                        $value = ApiSpecBuilder::exampleValue($field['schema'] ?? []);
+                        $variables[] = [
+                            'key' => $variable,
+                            'value' => is_string($value) ? $value : json_encode($value),
+                            'type' => 'string',
+                        ];
+                        $variableNames[] = $variable;
+                    }
+                }
+            }
             $items[] = [
                 'name' => Str::headline($basename),
                 'item' => array_map(fn($e) => $this->crudItem($e, $basename, $resource), $resource['endpoints']),
@@ -25,6 +63,7 @@ class PostmanRenderer
                 'name' => $name,
                 'schema' => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
             ],
+            'variable' => $variables,
             'auth' => ['type' => 'bearer', 'bearer' => [['key' => 'token', 'value' => '{{' . self::TOKEN . '}}', 'type' => 'string']]],
             'item' => $items,
         ];
@@ -44,13 +83,11 @@ class PostmanRenderer
         ];
     }
 
-    private function request(array $endpoint, ?array $body = null, array $query = []): array
+    private function request(array $endpoint, ?array $body = null, array $query = [], array $unquotedVariables = []): array
     {
-        $variables = [];
-        $path = array_map(function ($segment) use (&$variables) {
+        $path = array_map(function ($segment) {
             if (preg_match('/^\{(\w+)\}$/', $segment, $m)) {
-                $variables[] = ['key' => $m[1], 'value' => ''];
-                return ':' . $m[1];
+                return '{{' . $m[1] . '}}';
             }
             return $segment;
         }, explode('/', $endpoint['uri']));
@@ -61,7 +98,6 @@ class PostmanRenderer
                 'raw' => self::BASE_URL . '/' . implode('/', $path),
                 'host' => [self::BASE_URL],
                 'path' => $path,
-                'variable' => $variables,
             ],
         ];
         if ($query) {
@@ -70,9 +106,14 @@ class PostmanRenderer
         }
         if ($body !== null) {
             $request['header'][] = ['key' => 'Content-Type', 'value' => JsonApiRequest::MEDIA_TYPE];
+            $rawBody = $body ? json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : '{}';
+            foreach ($unquotedVariables as $variable) {
+                $quoted = json_encode('{{' . $variable . '}}');
+                $rawBody = str_replace($quoted, '{{' . $variable . '}}', $rawBody);
+            }
             $request['body'] = [
                 'mode' => 'raw',
-                'raw' => $body ? json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : '{}',
+                'raw' => $rawBody,
                 'options' => ['raw' => ['language' => 'json']],
             ];
         }
@@ -108,32 +149,67 @@ class PostmanRenderer
         $operation = $endpoint['operation'];
         $body = null;
         $query = [];
+        $unquotedVariables = [];
         if (in_array($operation, ['create', 'update']) && in_array($endpoint['method'], ['POST', 'PUT', 'PATCH'])) {
             $data = ['type' => $basename];
             if ($operation == 'update') {
-                $data['id'] = '';
+                $data['id'] = '{{' . $basename . '}}';
             }
-            $data += $this->fieldsPayload($resource[$operation] ?? []);
+            $fields = $resource[$operation] ?? [];
+            $data += $this->fieldsPayload($fields, $basename, $operation === 'create');
+            foreach ($fields as $field) {
+                if ($field['kind'] == 'attribute' && ($field['schema']['type'] ?? 'string') !== 'string') {
+                    $unquotedVariables[] = $basename . '_' . $field['name'];
+                }
+            }
             $body = ['data' => $data];
         } elseif ($endpoint['method'] == 'POST') {
             $body = [];
         }
         if ($operation == 'list' && $endpoint['method'] == 'GET') {
-            $query = ['page[number]' => '1', 'page[size]' => '25', 'sort' => '-id', 'filter[column]' => ''];
+            $query = ['page[number]' => '1', 'page[size]' => '25', 'sort' => '-id', 'filter[column][contains]' => ''];
         }
-        return ['name' => $endpoint['name'] . ' (' . $endpoint['method'] . ')', 'request' => $this->request($endpoint, $body, $query)];
+        $item = [
+            'name' => $endpoint['name'] . ' (' . $endpoint['method'] . ')',
+            'request' => $this->request($endpoint, $body, $query, $unquotedVariables),
+        ];
+        if ($operation == 'create' && $endpoint['method'] == 'POST') {
+            $variable = json_encode($basename, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $item['event'] = [[
+                'listen' => 'test',
+                'script' => [
+                    'type' => 'text/javascript',
+                    'exec' => [
+                        'if (pm.response.code === 201) {',
+                        '    const data = pm.response.json().data;',
+                        '    if (data && data.id !== undefined) {',
+                        "        pm.collectionVariables.set($variable, data.id);",
+                        '    }',
+                        '}',
+                    ],
+                ],
+            ]];
+        }
+        return $item;
     }
 
     /** @param array<string, array> $fields */
-    private function fieldsPayload(array $fields): array
+    private function fieldsPayload(array $fields, ?string $variablePrefix = null, bool $relationshipVariables = false): array
     {
         $attributes = [];
         $relationships = [];
         foreach ($fields as $field) {
             if ($field['kind'] == 'to-one') {
-                $relationships[$field['relation']] = ['data' => ['type' => $field['relation'], 'id' => '']];
+                $relationships[$field['relation']] = [
+                    'data' => [
+                        'type' => $field['relation'],
+                        'id' => $relationshipVariables ? '{{' . $field['relation'] . '}}' : '',
+                    ],
+                ];
             } else {
-                $attributes[$field['name']] = ApiSpecBuilder::exampleValue($field['schema']);
+                $attributes[$field['name']] = $variablePrefix === null
+                    ? ApiSpecBuilder::exampleValue($field['schema'])
+                    : '{{' . $variablePrefix . '_' . $field['name'] . '}}';
             }
         }
         $payload = ['attributes' => (object)$attributes];

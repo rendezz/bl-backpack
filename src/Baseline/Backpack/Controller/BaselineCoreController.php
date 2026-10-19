@@ -177,37 +177,35 @@ trait BaselineCoreController
      */
     public function mergeParents()
     {
-        // check tenant access
-        $parameters = Route::current()->parameters();
-        $merge = [];
-        // Adds the tenant_id
-        if ($this->global_access && TenantHelper::amISuperTenant()) {
-            Log::info("Skipping overriding tenant allocation for route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
-        } else {
-            //Log::debug("Merging in tenant foreign key " . config('tenant.foreign_key') . " -> " . session(config('tenant.foreign_key')));
-            $merge = [config('tenant.foreign_key') => TenantHelper::currentTenantId()];
-        }
-        // Adds all the parameters from the route
-        foreach ($parameters as $parameter => $value) {
-            if ($parameter != $this->basename) {
-                //Log::debug("Merging $parameter => $value");
-                if($this->ignore_parents[$this->basename][$parameter] ?? null) {
-                    //Log::warning("We are not adding parent $param to security where clause because it is listed as being ignored on $controller->basename");
-                } elseif (($this->map_parents[$this->basename][$parameter] ?? null) !== null) {
-                    // map a parent to another foreign key
-                    $merge[$this->map_parents[$this->basename][$parameter]."_id"] = $value;
-                }else {
-                    //Log::debug("Adding $controller->basename - ".$param." ".(debug_backtrace()[1]['function']));
-                    $merge[$parameter . "_id"] = $value;
-                }
-            }
-        }
+        $merge = $this->parentInput(true);
         // we need to add them as fields (or they don't make it into SQL)
         foreach ($merge as $key => $value) {
             $this->crud->addField(['type' => 'hidden', 'name' => $key]);
         }
         // then add them to the request
         request()->merge($merge);
+    }
+
+    protected function parentInput(bool $logSkippedTenant = false): array
+    {
+        $merge = [];
+        if ($this->global_access && TenantHelper::amISuperTenant()) {
+            if ($logSkippedTenant) {
+                Log::info("Skipping overriding tenant allocation for route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
+            }
+        } else {
+            $merge = [config('tenant.foreign_key') => TenantHelper::currentTenantId()];
+        }
+        foreach (Route::current()->parameters() as $parameter => $value) {
+            if ($parameter != $this->basename && !($this->ignore_parents[$this->basename][$parameter] ?? null)) {
+                if (($this->map_parents[$this->basename][$parameter] ?? null) !== null) {
+                    $merge[$this->map_parents[$this->basename][$parameter]."_id"] = $value;
+                } else {
+                    $merge[$parameter . "_id"] = $value;
+                }
+            }
+        }
+        return $merge;
     }
 
     /**

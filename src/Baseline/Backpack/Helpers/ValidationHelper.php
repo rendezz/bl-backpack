@@ -16,6 +16,14 @@ use Illuminate\Support\Facades\Validator;
 class ValidationHelper
 {
 
+    /**
+     * Register a custom validation rule defined by this helper.
+     *
+     * @param string $name The validation rule name and corresponding method name.
+     * @param string $message Fallback validation message when no translation exists.
+     * @return void
+     * @throws \Exception If no matching method exists.
+     */
     public static function addValidator($name, $message = "")
     {
         if (method_exists(__CLASS__, $name)) {
@@ -30,6 +38,16 @@ class ValidationHelper
         }
     }
 
+    /**
+     * Validate that a referenced model belongs to the current tenant.
+     *
+     * Blank values are accepted so optional fields can use this rule.
+     *
+     * @param string $attribute The validated input name.
+     * @param mixed $value The model identifier to check.
+     * @param array<int, mixed> $parameters Rule parameters; the first is the model class.
+     * @return bool Whether the value is blank or belongs to the current tenant.
+     */
     public static function in_tenant($attribute, $value, $parameters)
     {
         // If the value is blank, don't check it.
@@ -38,6 +56,17 @@ class ValidationHelper
         return TenantHelper::checkCurrentTenantOwns($value, $parameters[0]);
     }
 
+    /**
+     * Validate that a value exists in a collection belonging to the route's parent.
+     *
+     * Parameters are the parent basename, child collection relationship, and child attribute.
+     *
+     * @param string $attribute The validated input name.
+     * @param mixed $value The value to find in the parent's child collection.
+     * @param array<int, mixed> $parameters Rule parameters in the documented order.
+     * @return bool Whether a matching child exists.
+     * @throws \Exception If required parameters are missing or the parent cannot be resolved.
+     */
     public static function in_parent($attribute, $value, $parameters)
     {
         // in_parent:parent,attribute_collection,field_to_check
@@ -59,6 +88,17 @@ class ValidationHelper
         }
     }
 
+    /**
+     * Validate that a value is unique within the current tenant.
+     *
+     * Parameters are the model class and an optional identifier to exclude from the check.
+     *
+     * @param string $attribute The database column to check.
+     * @param mixed $value The value that must be unique.
+     * @param array<int, mixed> $parameters Rule parameters in the documented order.
+     * @return bool Whether no other row in the current tenant has the value.
+     * @throws \Exception If the model class parameter is missing.
+     */
     public static function unique_in_tenant($attribute, $value, $parameters)
     {
         // unique_in_tenant:<class>,[<ignore_id>]
@@ -75,6 +115,17 @@ class ValidationHelper
         return $query->first() == null;
     }
 
+    /**
+     * Validate that a value is unique in a collection belonging to the route's parent.
+     *
+     * Parameters are the parent basename, parent collection relationship, and optional identifier to exclude.
+     *
+     * @param string $attribute The database column to check.
+     * @param mixed $value The value that must be unique.
+     * @param array<int, mixed> $parameters Rule parameters in the documented order.
+     * @return bool Whether no matching child exists under the parent.
+     * @throws \Exception If required parameters are missing or the parent cannot be resolved.
+     */
     public static function unique_in_parent($attribute, $value, $parameters)
     {
         // unique_in_parent:<parent>,<parent_collection_attribute>,<ignore_id>
@@ -99,6 +150,16 @@ class ValidationHelper
         }
     }
 
+    /**
+     * Validate a lowercase basename beginning and ending with a letter.
+     *
+     * The optional first rule parameter replaces the default allowed dash character.
+     *
+     * @param string $attribute The validated input name.
+     * @param mixed $value The value to validate.
+     * @param array<int, string> $parameters Optional rule parameters.
+     * @return int|false The result from preg_match.
+     */
     public static function valid_basename($attribute, $value, $parameters)
     {
         $dash = '-';
@@ -108,21 +169,56 @@ class ValidationHelper
         return preg_match('/^[a-z][a-z0-9' . $dash . ']+[a-z]$/', $value);
     }
 
+    /**
+     * Validate that a value is a longitude in the range -180 through 180.
+     *
+     * @param string $attribute The validated input name.
+     * @param mixed $value The longitude to validate.
+     * @param array<int, mixed> $parameters Unused rule parameters.
+     * @return bool Whether the value is numeric and within range.
+     */
     public static function valid_long($attribute, $value, $parameters)
     {
         return is_numeric($value) && ($value >= -180 && $value <= 180);
     }
 
+    /**
+     * Validate that a value is a latitude in the range -90 through 90.
+     *
+     * @param string $attribute The validated input name.
+     * @param mixed $value The latitude to validate.
+     * @param array<int, mixed> $parameters Unused rule parameters.
+     * @return bool Whether the value is numeric and within range.
+     */
     public static function valid_lat($attribute, $value, $parameters)
     {
         return is_numeric($value) && ($value >= -90 && $value <= 90);
     }
 
+    /**
+     * Replace placeholders for the value_if custom validation rule.
+     *
+     * @param string $message The untranslated or translated validation message.
+     * @param string $attribute The validated input name.
+     * @param string $rule The validation rule name.
+     * @param array<int, mixed> $parameters Replacement values in placeholder order.
+     * @return string The message with its placeholders replaced.
+     */
     public static function replacer_value_if($message, $attribute, $rule, $parameters)
     {
         return str_replace([':value_if', ':other_field', ':other_value'], $parameters, $message);
     }
 
+    /**
+     * Validate that a value matches a required value when another input matches its condition.
+     *
+     * Parameters are the required value, the other input name, and the value that activates the check.
+     *
+     * @param string $attribute The validated input name.
+     * @param mixed $value The submitted value.
+     * @param array<int, mixed> $parameters Rule parameters in the documented order.
+     * @return bool Whether the conditional comparison passes.
+     */
     public static function value_if($attribute, $value, $parameters)
     {
 

@@ -95,6 +95,7 @@ trait CrudSecurity
         try {
             // If there are parameters to check
             if (count($parameters) > 0) {
+                $securityWheres = [];
                 foreach ($parameters as $parameter => $value) {
                     //Log::debug("Checking user " . $user->email . ", tenant " . TenantHelper::currentTenantId() . " has access to $parameter -> " . $value);
                     // Get the model of the parameter
@@ -131,6 +132,16 @@ trait CrudSecurity
                             abort(403);
                         }
                     }
+                    $model = new $modelType();
+                    foreach($securityWheres as $parent_name => $parent_value) {
+                        $model = $model->where($parent_name,$parent_value);
+                    }
+                    // If this model doesn't exist (with the parent constraints), then we abort
+                    if (!$model->where("id", $value)->first()) {
+                        Log::error("Access is denied, user " . $user->email . " is not allowed to access $parameter $value (where=" . json_encode($securityWheres) . "), it doesn't seem to exist with constraints");
+                        abort(404);
+                    }
+                    $securityWheres[$parameter."_id"] = $value;
                 }
             }
         } catch (\Exception $e) {

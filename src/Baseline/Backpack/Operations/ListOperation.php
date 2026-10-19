@@ -65,6 +65,18 @@ trait ListOperation
         // so it returns the whole list, but in a post context it has search parameters, so it returns a filtered list
         ControllerHelper::setupApiRoute('get', $routeName, $controller, 'index', '', 'search', 'list');
         ControllerHelper::setupApiRoute('post', $routeName, $controller, 'search', '/search', 'search', 'list');
+        // Fetch a single resource through the list operation so controllers without ShowOperation still expose it.
+        ControllerHelper::setupApiRoute(
+            'get',
+            $routeName,
+            $controller,
+            'show',
+            '/{' . $routeName . '}',
+            'showJsonApiEntry',
+            'list',
+            [$routeName => '^(?!create$|json_fetch$)[^/]+$'],
+            'show'
+        );
     }
 
     public function setupListDefaults()
@@ -98,10 +110,8 @@ trait ListOperation
         });
 
         $this->backpackSetupListDefaults();
-//        $this->crud->showChildrenButtons(true);
         // replacing the macro call with the underlying method
-        $this->crud->setOperationSetting('children.buttons.show', true);
-//        $this->crud->scripts[] = '/bl-backpack/js/filters.js';
+//        $this->crud->setOperationSetting('children.buttons.show', true);
         Widget::add('filters_scripts')
             ->type('script')
             ->content('bl-backpack/js/filters.js');
@@ -165,5 +175,16 @@ trait ListOperation
         }
         return ClassHelper::callIfExists($this, 'after_search', $value, $this->isSuccessful($value), null)
             ?? $value;
+    }
+
+    /** Return one API resource using the list operation's scoped query. */
+    public function showJsonApiEntry()
+    {
+        $this->checkAccessOrFail();
+        $key = $this->crud->model->getQualifiedKeyName();
+        $entry = (clone $this->crud->query)
+            ->where($key, Route::current()->parameter($this->basename))
+            ->firstOrFail();
+        return $this->jsonApiEntryResponse($entry);
     }
 }

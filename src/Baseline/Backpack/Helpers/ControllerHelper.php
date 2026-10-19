@@ -123,8 +123,9 @@ class ControllerHelper
      * @param string $name route name suffix, the route is named bl-backpack.api.{basename}.{name}
      * @param string $path path after the controller's route, e.g. '', '/search' or '/{basename}/json_fetch'
      * @param string $uses controller method
+     * @param string|null $apiOperation operation name exposed in generated API specs
      */
-    static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [])
+    static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [], ?string $apiOperation = null)
     {
         if (!self::apiEnabled()) {
             return;
@@ -150,11 +151,12 @@ class ControllerHelper
             $router->group([
                 'prefix' => trim(config('bl-backpack.api.prefix', 'api') . '/' . $base, '/'),
                 'middleware' => $middleware,
-            ], function () use ($router, $methods, $routeName, $controller, $name, $path, $uses, $operation, $where, $config) {
+            ], function () use ($router, $methods, $routeName, $controller, $name, $path, $uses, $operation, $where, $apiOperation, $config) {
                 $route = $router->match((array)$methods, trim($config['route'] . $path, '/'), [
                     'as' => 'bl-backpack.api.' . $routeName . '.' . $name,
                     'uses' => $controller . '@' . $uses,
                     'operation' => $operation,
+                    'api_operation' => $apiOperation ?? $operation,
                 ]);
                 foreach ($where as $parameter => $regex) {
                     $route->where($parameter, $regex);

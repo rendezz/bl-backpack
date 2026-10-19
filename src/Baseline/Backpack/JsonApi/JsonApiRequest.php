@@ -21,7 +21,13 @@ class JsonApiRequest
      *
      * @return array|null error details when the payload is invalid (status, detail, pointer)
      */
-    public static function mergeInput(string $type, bool $updating, $routeId = null, array $rules = []): ?array
+    public static function mergeInput(
+        string $type,
+        bool $updating,
+        $routeId = null,
+        array $rules = [],
+        array $serverManagedFields = []
+    ): ?array
     {
         $data = request()->json('data');
         if (!is_array($data)) {
@@ -53,6 +59,15 @@ class JsonApiRequest
                 'detail' => "The tenant foreign key cannot be written through the API",
                 'pointer' => $pointers[$tenantForeignKey] ?? '/data/attributes/' . $tenantForeignKey,
             ];
+        }
+        foreach ($serverManagedFields as $field) {
+            if (array_key_exists($field, $input)) {
+                return [
+                    'status' => 403,
+                    'detail' => "The '$field' field is set by the server and cannot be written through the API",
+                    'pointer' => $pointers[$field] ?? '/data/attributes/' . $field,
+                ];
+            }
         }
         if ($unknown = self::unknownAttributePath($attributes, $rules)) {
             $pointer = '/data/attributes/' . implode('/', array_map(

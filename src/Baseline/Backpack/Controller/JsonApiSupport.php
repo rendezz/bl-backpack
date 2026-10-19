@@ -6,7 +6,9 @@ use Baseline\Backpack\JsonApi\ApiAttributes;
 use Baseline\Backpack\JsonApi\JsonApiRequest;
 use Baseline\Backpack\JsonApi\JsonApiResource;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * JSON:API writes only accept input names declared by the operation's form request or CRUD validation rules;
  * model fillable rules and request validation still apply. The tenant foreign key is never writable.
- *  - $json_api_filterable / $json_api_sortable: columns to filter/sort on, limited to the exposed attributes
+ *  - $json_api_filterable / $json_api_sortable: columns to filter/sort on; dotted relationship filter paths must be explicitly listed
  *  - $json_api_allow_sensitive: attribute names which are allowed to be exposed even though they look sensitive
  */
 trait JsonApiSupport
@@ -35,17 +37,19 @@ trait JsonApiSupport
     /**
      * Merges the JSON:API payload into the request input, returns an error response if its invalid
      */
-    protected function prepareJsonApiInput(bool $updating, ?array &$rules = null)
+    protected function prepareJsonApiInput(bool $updating, ?array &$rules = null, ?array &$serverManagedFields = null)
     {
         if ($error = $this->jsonApiGate()) {
             return $error;
         }
         $rules ??= $this->jsonApiWriteRules($updating);
+        $serverManagedFields ??= $this->jsonApiServerManagedFields($updating);
         $error = JsonApiRequest::mergeInput(
             $this->basename,
             $updating,
             $updating ? $this->getId() : null,
-            $rules
+            $rules,
+            $serverManagedFields
         );
         if ($error) {
             return JsonApiResponse::error($error['status'], 'Invalid Request', $error['detail'], $error['pointer']);
@@ -69,12 +73,31 @@ trait JsonApiSupport
         return $rules;
     }
 
-    protected function withJsonApiStrippedRequest(string $operation, array $rules, \Closure $callback): mixed
+    protected function jsonApiServerManagedFields(bool $updating): array
+    {
+        if ($updating || $this->basename == config('tenant.relation')) {
+            return [];
+        }
+        return array_keys($this->parentInput());
+    }
+
+    protected function withJsonApiStrippedRequest(
+        string $operation,
+        array $rules,
+        \Closure $callback,
+        array $serverManagedFields = []
+    ): mixed
     {
         $previous = $this->crud->getOperationSetting('strippedRequest', $operation);
         $keyName = $this->crud->model->getKeyName();
-        $this->crud->setOperationSetting('strippedRequest', static function ($request) use ($rules, $keyName) {
-            $input = JsonApiRequest::filterInputByRules($request->json()->all(), $rules, false);
+        $this->crud->setOperationSetting('strippedRequest', function ($request) use ($rules, $keyName, $serverManagedFields) {
+            $allInput = $request->json()->all();
+            $input = JsonApiRequest::filterInputByRules($allInput, $rules, false);
+            foreach ($serverManagedFields as $field) {
+                if (array_key_exists($field, $allInput)) {
+                    $input[$field] = $allInput[$field];
+                }
+            }
             unset($input[$keyName]);
             return $input;
         }, $operation);
@@ -89,7 +112,28 @@ trait JsonApiSupport
     /** The declared allowlist of attributes, null if the controller hasn't declared one */
     protected function jsonApiAttributes(): ?array
     {
-        return method_exists($this, 'apiAttributes') ? $this->apiAttributes() : null;
+        if (!method_exists($this, 'apiAttributes')) {
+            return null;
+        }
+        $attributes = $this->apiAttributes();
+        $operation = request()->route()?->getAction('operation');
+        if (!in_array($operation, ['list', 'create', 'update'], true)
+            || !isset($this->basename)
+            || !isset($this->crud->model)) {
+            return $attributes;
+        }
+
+        $modelKey = $this->crud->model->getKeyName();
+        $tenantKey = config('tenant.foreign_key');
+        $attributeNames = ApiAttributes::names($attributes);
+        foreach (array_keys($this->parentInput()) as $field) {
+            if ($field === $modelKey || $field === $tenantKey || in_array($field, $attributeNames, true)) {
+                continue;
+            }
+            $attributes[] = $field;
+            $attributeNames[] = $field;
+        }
+        return $attributes;
     }
 
     /** The value of one of the optional $json_api_* controller properties, the default if the controller doesn't declare it */
@@ -178,7 +222,120 @@ trait JsonApiSupport
         }
         $exposed = array_merge([$key], ApiAttributes::columns($attributes));
         $columns = Schema::getColumnListing($this->crud->model->getTable());
-        return array_values(array_intersect(is_array($declared) ? $declared : $exposed, $exposed, $columns));
+        $allowed = is_array($declared) ? $declared : $exposed;
+        $queryColumns = array_intersect($allowed, $exposed, $columns);
+        if ($property === 'json_api_filterable' && is_array($declared)) {
+            $queryColumns = array_merge(
+                $queryColumns,
+                array_filter($declared, fn($path) => is_string($path) && str_contains($path, '.'))
+            );
+        }
+        return array_values(array_unique($queryColumns));
+    }
+
+    /** Resolve an allowlisted field path to its model, optional relationship path and column */
+    private function jsonApiFilterTarget(string $path): ?array
+    {
+        $segments = explode('.', $path);
+        $column = array_pop($segments);
+        $model = $this->crud->model;
+        $relations = [];
+
+        foreach ($segments as $name) {
+            if (!method_exists($model, $name) || !is_callable([$model, $name])) {
+                return null;
+            }
+            $relation = $model->$name();
+            if (!$relation instanceof Relation) {
+                return null;
+            }
+            $relations[] = $name;
+            $model = $relation->getRelated();
+        }
+
+        if (!in_array($column, Schema::getColumnListing($model->getTable()), true)) {
+            return null;
+        }
+        return [
+            'relation' => $relations ? implode('.', $relations) : null,
+            'table' => $model->getTable(),
+            'column' => $column,
+        ];
+    }
+
+    /** Apply a validated operator; false indicates an invalid operator value */
+    private function jsonApiApplyFilter(Builder $query, array $target, string $operator, mixed $value): bool
+    {
+        $column = $target['table'] . '.' . $target['column'];
+        $values = [];
+        $isNull = false;
+        if ($operator === 'in') {
+            if (is_array($value)) {
+                if (!array_is_list($value) || array_filter($value, fn($item) => !is_scalar($item))) {
+                    return false;
+                }
+                $values = $value;
+            } elseif (is_scalar($value)) {
+                $values = explode(',', (string)$value);
+            } else {
+                return false;
+            }
+        } elseif ($operator === 'null') {
+            if (is_bool($value)) {
+                $isNull = $value;
+            } elseif (is_string($value) && in_array(strtolower($value), ['true', 'false', '1', '0'], true)) {
+                $isNull = in_array(strtolower($value), ['true', '1'], true);
+            } else {
+                return false;
+            }
+        } elseif (!is_scalar($value)) {
+            return false;
+        }
+
+        $apply = function (Builder $builder) use ($column, $operator, $value, $values, $isNull): void {
+            switch ($operator) {
+                case 'eq':
+                    $builder->where($column, '=', $value);
+                    break;
+                case 'ne':
+                    $builder->where($column, '!=', $value);
+                    break;
+                case 'in':
+                    $builder->whereIn($column, $values);
+                    break;
+                case 'contains':
+                    $builder->where($column, 'like', '%' . (string)$value . '%');
+                    break;
+                case 'starts':
+                    $builder->where($column, 'like', (string)$value . '%');
+                    break;
+                case 'ends':
+                    $builder->where($column, 'like', '%' . (string)$value);
+                    break;
+                case 'gt':
+                    $builder->where($column, '>', $value);
+                    break;
+                case 'gte':
+                    $builder->where($column, '>=', $value);
+                    break;
+                case 'lt':
+                    $builder->where($column, '<', $value);
+                    break;
+                case 'lte':
+                    $builder->where($column, '<=', $value);
+                    break;
+                case 'null':
+                    $isNull ? $builder->whereNull($column) : $builder->whereNotNull($column);
+                    break;
+            }
+        };
+
+        if ($target['relation']) {
+            $query->whereHas($target['relation'], $apply);
+        } else {
+            $apply($query);
+        }
+        return true;
     }
 
     protected function jsonApiCollectionResponse()
@@ -198,7 +355,22 @@ trait JsonApiSupport
             if (!in_array($column, $filterable)) {
                 return JsonApiResponse::error(400, 'Invalid Filter', "Cannot filter on '$column'", null);
             }
-            $query->whereIn("$table.$column", explode(',', (string)$value));
+            $target = $this->jsonApiFilterTarget((string)$column);
+            if (!$target) {
+                return JsonApiResponse::error(400, 'Invalid Filter', "Cannot filter on '$column'", null);
+            }
+            if (is_array($value) && !array_is_list($value)) {
+                foreach ($value as $operator => $operatorValue) {
+                    if (!in_array($operator, ['eq', 'ne', 'in', 'contains', 'starts', 'ends', 'gt', 'gte', 'lt', 'lte', 'null'], true)) {
+                        return JsonApiResponse::error(400, 'Invalid Filter', "Unsupported filter operator '$operator'", null);
+                    }
+                    if (!$this->jsonApiApplyFilter($query, $target, $operator, $operatorValue)) {
+                        return JsonApiResponse::error(400, 'Invalid Filter', "Invalid value for '$operator' on '$column'", null);
+                    }
+                }
+            } elseif (!$this->jsonApiApplyFilter($query, $target, 'in', $value)) {
+                return JsonApiResponse::error(400, 'Invalid Filter', "Invalid value for '$column'", null);
+            }
         }
         if ($sort = request()->input('sort')) {
             foreach (explode(',', $sort) as $part) {

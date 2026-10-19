@@ -90,7 +90,7 @@ class ApiSpecBuilder
             'name' => $name,
             'route' => $route->getName(),
             'basename' => $basename,
-            'operation' => $route->getAction('operation'),
+            'operation' => $route->getAction('api_operation') ?? $route->getAction('operation'),
             'method' => array_values(array_diff($route->methods(), ['HEAD', 'PUT']) ?: ['PUT'])[0],
             'uri' => implode('/', $path),
             'parameters' => $parameters,

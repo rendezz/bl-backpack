@@ -307,8 +307,14 @@ class OpenApiRenderer
                 'maximum' => (int)config('bl-backpack.api.json_api.max_page_size', 100),
                 'default' => (int)config('bl-backpack.api.json_api.page_size', 25)]],
             ['name' => 'sort', 'in' => 'query', 'description' => 'Comma separated columns, prefix with `-` for descending', 'schema' => ['type' => 'string']],
-            ['name' => 'filter', 'in' => 'query', 'description' => 'filter[column]=a,b on an exposed attribute',
-                'style' => 'deepObject', 'explode' => true, 'schema' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]],
+            ['name' => 'filter', 'in' => 'query',
+                'description' => 'Use filter[field]=a,b for membership or filter[field][operator]=value with eq, ne, in, contains, starts, ends, gt, gte, lt, lte, or null (true/false). Dotted relationship paths must be listed in $json_api_filterable.',
+                'style' => 'deepObject', 'explode' => true, 'schema' => ['type' => 'object', 'additionalProperties' => [
+                    'oneOf' => [
+                        ['type' => 'string'],
+                        ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
+                    ],
+                ]]],
             ['name' => "fields[$basename]", 'in' => 'query', 'description' => 'Comma separated attributes to return', 'schema' => ['type' => 'string']],
         ];
     }

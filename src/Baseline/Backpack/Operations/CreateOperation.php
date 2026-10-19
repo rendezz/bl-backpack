@@ -109,9 +109,15 @@ trait CreateOperation
     public function storeJsonApi()
     {
         $rules = null;
-        if ($error = $this->prepareJsonApiInput(false, $rules)) return $error;
+        $serverManagedFields = null;
+        if ($error = $this->prepareJsonApiInput(false, $rules, $serverManagedFields)) return $error;
         try {
-            $result = $this->withJsonApiStrippedRequest('create', $rules, fn() => $this->storeEntry());
+            $result = $this->withJsonApiStrippedRequest(
+                'create',
+                $rules,
+                fn() => $this->storeEntry(),
+                $serverManagedFields
+            );
         } catch (ValidationException $e) {
             return JsonApiResponse::validationError($e->validator);
         }

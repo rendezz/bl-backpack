@@ -37,20 +37,29 @@ trait IsTenant
         });
         static::addGlobalScope('tenant', function (Builder $builder) {
             $debugOn = config('tenant.global_scope_debug', false);
+            $table = null;
             if (!Route::current()) {
+                return;
+            }
+            $table ??= new static();
+            // cater for the case where the model is a non tenant model (no tenant foreign key) but the route is a tenant route. In this case, we don't want to add the scope because it will fail.
+            if(property_exists($table,'is_non_tenant') && ($table->is_non_tenant ?? false)) {
+                if ($debugOn) {
+                    Log::debug('Skipping tenant scope on ' . $table->getTable() . ' because it is a non-tenant model');
+                }
                 return;
             }
             // adds the global scope if this route contains the tenant middleware
             if (!in_array('tenant', Route::current()?->middleware() ?? [])) {
                 if ($debugOn) {
-                    Log::debug('Skipping tenant scope on ' . (new static())->getTable() . ' because route [' . Route::current()?->uri() . '] does not have tenant middleware, [' . implode(',', Route::current()?->middleware() ?? []) . ']');
+                    Log::debug('Skipping tenant scope on ' . $table->getTable() . ' because route [' . Route::current()?->uri() . '] does not have tenant middleware, [' . implode(',', Route::current()?->middleware() ?? []) . ']');
                 }
                 return;
             }
             // nested query triggered by authentication itself
             if (self::$resolvingTenantAuth) {
                 if ($debugOn) {
-                    Log::debug('Skipping tenant scope on ' . (new static())->getTable() . ' because already resolving auth');
+                    Log::debug('Skipping tenant scope on ' . $table->getTable() . ' because already resolving auth');
                 }
                 return;
             }
@@ -58,12 +67,12 @@ trait IsTenant
             self::$resolvingTenantAuth = true;
             try {
                 if ($debugOn) {
-                    Log::debug('Checking if authenticated for tenant scope on ' . (new static())->getTable());
+                    Log::debug('Checking if authenticated for tenant scope on ' . $table->getTable());
                 }
                 $authed = auth()->check() || backpack_auth()->check();
             } finally {
                 if ($debugOn) {
-                    Log::debug('Finished checking if authenticated for tenant scope on ' . (new static())->getTable() . '. Authenticated: ' . ($authed ? 'true' : 'false'));
+                    Log::debug('Finished checking if authenticated for tenant scope on ' . $table->getTable() . '. Authenticated: ' . ($authed ? 'true' : 'false'));
                 }
                 self::$resolvingTenantAuth = false;
             }
@@ -71,16 +80,16 @@ trait IsTenant
             // not authenticated in any way: don't scope
             if (!$authed) {
                 if ($debugOn) {
-                    Log::debug('Not adding tenant scope to ' . (new static())->getTable() . ' because not authenticated');
+                    Log::debug('Not adding tenant scope to ' . $table->getTable() . ' because not authenticated');
                 }
                 return;
             }
 
             if ($debugOn) {
-                Log::debug('Adding tenant scope to ' . (new static())->getTable() . ' for tenant id ' . TenantHelper::currentTenantId());
+                Log::debug('Adding tenant scope to ' . $table->getTable() . ' for tenant id ' . TenantHelper::currentTenantId());
             }
             $builder->where(
-                (new static())->getTable() . '.' . config('tenant.foreign_key'),
+                $table->getTable() . '.' . config('tenant.foreign_key'),
                 TenantHelper::currentTenantId()
             );
         });

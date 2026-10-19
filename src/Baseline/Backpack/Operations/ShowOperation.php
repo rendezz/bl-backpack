@@ -42,12 +42,6 @@ trait ShowOperation
             'uses'      => $controller.'@show',
             'operation' => 'show',
         ]);
-        // JSON:API style fetch of a single resource, GET {route}/{id}
-        // we are leaving this here for the moment, but we may move it to list, since we don't really use show and it could impact the UI,
-        // but we need to be able to fetch a single resource for the API
-        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'show', '/{' . $routeName . '}', 'show', 'show',
-            [$routeName => '^(?!create$|json_fetch$)[^/]+$']);
-
     }
 
     public function show($id) {
