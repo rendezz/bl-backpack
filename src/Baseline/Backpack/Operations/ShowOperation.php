@@ -10,7 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiSupport;
+use Baseline\Backpack\Controller\JsonApiShowSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\LogHelper;
@@ -20,7 +20,7 @@ trait ShowOperation
 {
     use CrudSecurity;
     use BaselineCoreController;
-    use JsonApiSupport;
+    use JsonApiShowSupport;
 
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation {
         show as backpackShow;
@@ -37,6 +37,8 @@ trait ShowOperation
     protected function setupShowRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        $entity = $this->jsonApiEntityName($routeName);
+        $this->registerApiDocumentation('show', "Returns a single {$entity} resource identified by its route parameter.");
         Route::get($config['route'].'/{'.$routeName.'}/show', [
             'as'        => $routeName.'.show',
             'uses'      => $controller.'@show',

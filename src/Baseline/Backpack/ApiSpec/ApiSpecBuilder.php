@@ -22,7 +22,13 @@ use Illuminate\Support\Str;
  *  - blocked:   names of the routes the api refuses (no apiAttributes() declared, or a secret without opt in)
  *  - warnings:  what could not be inspected
  *
- * An endpoint is: name, route, method, uri, parameters (route parameters), operation, basename
+ * An endpoint is: name, route, method, uri, parameters (route parameters), operation, basename, docs (url or null),
+ * documentation (markdown or null)
+ * A resource also has docs: the url of its documentation (or null), and documentation (markdown or null)
+ *
+ * Documentation links are resolved by docsUrl(): the controller's apiDocs(), then bl-backpack.api.docs.links, then the
+ * bl-backpack.api.docs.url template. Embedded Markdown is read from route metadata populated by the operation
+ * setup methods, with apiDocumentation() as the fallback for custom controllers.
  * A field is: name, schema, required, kind ('attribute' | 'to-one'), relation (the relationship name for to-one)
  */
 class ApiSpecBuilder
@@ -44,7 +50,7 @@ class ApiSpecBuilder
         $routes = collect(RouteFacade::getRoutes()->getRoutes())
             ->filter(fn(Route $route) => Str::startsWith((string)$route->getName(), self::PREFIX))
             ->sortBy(fn(Route $route) => $route->uri());
-        $spec = ['auth' => [], 'resources' => [], 'blocked' => [], 'warnings' => []];
+        $spec = ['auth' => [], 'auth_documentation' => null, 'resources' => [], 'blocked' => [], 'warnings' => []];
         foreach ($routes as $route) {
             if ($this->isBlocked($route)) {
                 $spec['blocked'][] = $route->getName();
@@ -52,12 +58,22 @@ class ApiSpecBuilder
             }
             $suffix = Str::after($route->getName(), self::PREFIX);
             if (in_array($suffix, ['login', 'logout', 'refresh'])) {
+                $spec['auth_documentation'] ??= $route->getAction('api_collection_documentation')
+                    ?: $this->controllerDocumentation($route);
                 $spec['auth'][] = $this->endpoint($route, $suffix, null);
                 continue;
             }
             [$basename, $name] = array_pad(explode('.', $suffix, 2), 2, $suffix);
             $resource = &$spec['resources'][$basename];
-            $resource ??= ['endpoints' => [], 'attributes' => [], 'create' => null, 'update' => null];
+            $resource ??= [
+                'endpoints' => [],
+                'attributes' => [],
+                'create' => null,
+                'update' => null,
+                'docs' => $this->docsUrl($route, $basename, null, null),
+                'documentation' => $route->getAction('api_collection_documentation')
+                    ?: $this->controllerDocumentation($route),
+            ];
             $endpoint = $this->endpoint($route, $name, $basename);
             $resource['endpoints'][] = $endpoint;
             if ($endpoint['operation'] == 'create' && $resource['create'] === null) {
@@ -94,7 +110,54 @@ class ApiSpecBuilder
             'method' => array_values(array_diff($route->methods(), ['HEAD', 'PUT']) ?: ['PUT'])[0],
             'uri' => implode('/', $path),
             'parameters' => $parameters,
+            'docs' => $this->docsUrl($route, $basename ?? 'auth', $route->getAction('api_operation') ?? $route->getAction('operation'), $name),
+            'documentation' => $route->getAction('api_documentation')
+                ?: $this->controllerDocumentation($route, $route->getAction('api_operation') ?? $route->getAction('operation')),
         ];
+    }
+
+    private function controllerDocumentation(Route $route, ?string $operation = null): ?string
+    {
+        $controller = $this->controller($route);
+        if (!$controller || !method_exists($controller, 'apiDocumentation')) {
+            return null;
+        }
+
+        $documentation = $this->call($controller, 'apiDocumentation', [$operation]);
+        return is_string($documentation) && trim($documentation) !== '' ? $documentation : null;
+    }
+
+    /**
+     * The documentation url of an endpoint (or, without operation and name, of the whole resource).
+     * Lookup keys, most specific first: the operation, the endpoint name, '*'. Sources: the controller's apiDocs()
+     * (array key => url), config bl-backpack.api.docs.links[basename], then the config bl-backpack.api.docs.url template
+     * with {basename}, {operation} and {name}.
+     */
+    private function docsUrl(Route $route, string $basename, ?string $operation, ?string $name): ?string
+    {
+        $keys = array_values(array_filter([$operation, $name, '*']));
+        if ($operation === null && $name === null) {
+            $keys = ['*'];
+        }
+        $sources = [];
+        $controller = $this->controller($route);
+        if ($controller && method_exists($controller, 'apiDocs')) {
+            $sources[] = (array)$this->call($controller, 'apiDocs');
+        }
+        $sources[] = (array)config("bl-backpack.api.docs.links.$basename", []);
+        foreach ($sources as $links) {
+            foreach ($keys as $key) {
+                if (is_string($links[$key] ?? null) && $links[$key] !== '') {
+                    return $links[$key];
+                }
+            }
+        }
+        $template = config('bl-backpack.api.docs.url');
+        if (!is_string($template) || $template === '') {
+            return null;
+        }
+        $url = strtr($template, ['{basename}' => $basename, '{operation}' => $operation ?? '', '{name}' => $name ?? '']);
+        return $operation === null && $name === null ? rtrim($url, '#/') : $url;
     }
 
     private function controller(Route $route): ?object
@@ -106,9 +169,9 @@ class ApiSpecBuilder
         return $this->controllers[$class] ??= (new \ReflectionClass($class))->newInstanceWithoutConstructor();
     }
 
-    private function call(object $controller, string $method): mixed
+    private function call(object $controller, string $method, array $arguments = []): mixed
     {
-        return (new \ReflectionMethod($controller, $method))->invoke($controller);
+        return (new \ReflectionMethod($controller, $method))->invokeArgs($controller, $arguments);
     }
 
     /**

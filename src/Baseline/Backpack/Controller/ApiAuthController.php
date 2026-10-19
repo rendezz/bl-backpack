@@ -15,15 +15,31 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 class ApiAuthController extends Controller
 {
+    use JsonApiSupport;
+
     /** Called by routes/api.php inside the api prefix/middleware group */
     public static function setupApiRoutes(): void
     {
-        Route::group(['prefix' => 'auth'], function () {
-            Route::post('login', [static::class, 'login'])
+        $documentation = new static();
+        $documentation->registerApiCollectionDocumentation('This API collection allows you to authenticate users and manage their access tokens for subsequent API requests.');
+        $documentation->registerApiDocumentation('login', 'Authenticates a user and returns a bearer token for subsequent API requests.');
+        $documentation->registerApiDocumentation('logout', 'Revokes the bearer token supplied with the request.');
+        $documentation->registerApiDocumentation('refresh', 'Rotates the current bearer token and returns a replacement token.');
+
+        Route::group(['prefix' => 'auth'], function () use ($documentation) {
+            $login = Route::post('login', [static::class, 'login'])
                 ->middleware('throttle:10,1')
                 ->name('bl-backpack.api.login');
-            Route::post('logout', [static::class, 'logout'])->name('bl-backpack.api.logout');
-            Route::post('refresh', [static::class, 'refresh'])->name('bl-backpack.api.refresh');
+            $logout = Route::post('logout', [static::class, 'logout'])->name('bl-backpack.api.logout');
+            $refresh = Route::post('refresh', [static::class, 'refresh'])->name('bl-backpack.api.refresh');
+            foreach (['login' => $login, 'logout' => $logout, 'refresh' => $refresh] as $operation => $route) {
+                $route->setAction(array_merge($route->getAction(), [
+                    'operation' => $operation,
+                    'api_operation' => $operation,
+                    'api_documentation' => $documentation->apiDocumentation($operation),
+                    'api_collection_documentation' => $documentation->apiDocumentation(),
+                ]));
+            }
         });
     }
 

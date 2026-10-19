@@ -13,7 +13,14 @@ class PostmanRenderer
 
     public function collection(array $spec, string $name): array
     {
-        $items = [['name' => 'Auth', 'item' => array_map(fn($e) => $this->authItem($e), $spec['auth'])]];
+        $authFolder = [
+            'name' => 'Auth',
+            'item' => array_map(fn($e) => $this->withDocs($this->authItem($e), $e), $spec['auth']),
+        ];
+        if (!empty($spec['auth_documentation'])) {
+            $authFolder['description'] = $spec['auth_documentation'];
+        }
+        $items = [$authFolder];
         $variables = [];
         $variableNames = [];
         foreach ($spec['resources'] as $basename => $resource) {
@@ -53,10 +60,11 @@ class PostmanRenderer
                     }
                 }
             }
-            $items[] = [
+            $folder = [
                 'name' => Str::headline($basename),
-                'item' => array_map(fn($e) => $this->crudItem($e, $basename, $resource), $resource['endpoints']),
+                'item' => array_map(fn($e) => $this->withDocs($this->crudItem($e, $basename, $resource), $e), $resource['endpoints']),
             ];
+            $items[] = $this->withDocs($folder, $resource);
         }
         return [
             'info' => [
@@ -67,6 +75,25 @@ class PostmanRenderer
             'auth' => ['type' => 'bearer', 'bearer' => [['key' => 'token', 'value' => '{{' . self::TOKEN . '}}', 'type' => 'string']]],
             'item' => $items,
         ];
+    }
+
+    /** Adds the documentation link to the description of an item or folder */
+    private function withDocs(array $item, array $source): array
+    {
+        $descriptions = [];
+        if (!empty($source['documentation'])) {
+            $descriptions[] = $source['documentation'];
+        }
+        if (!empty($source['docs'])) {
+            $descriptions[] = 'Documentation: ' . $source['docs'];
+        }
+        if ($descriptions) {
+            $item['description'] = implode("\n\n", $descriptions);
+            if (isset($item['request'])) {
+                $item['request']['description'] = $item['description'];
+            }
+        }
+        return $item;
     }
 
     public function environment(string $name, string $baseUrl): array

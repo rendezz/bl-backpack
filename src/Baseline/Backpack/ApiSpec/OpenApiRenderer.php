@@ -16,16 +16,28 @@ class OpenApiRenderer
         $paths = [];
         $tags = [];
 
-        $tags[] = ['name' => 'Auth'];
+        $authTag = ['name' => 'Auth'];
+        if (!empty($spec['auth_documentation'])) {
+            $authTag['description'] = $spec['auth_documentation'];
+        }
+        $tags[] = $authTag;
         foreach ($spec['auth'] as $endpoint) {
-            $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->authOperation($endpoint);
+            $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->authOperation($endpoint) + $this->externalDocs($endpoint['docs'] ?? null);
         }
         foreach ($spec['resources'] as $basename => $resource) {
             $label = Str::headline($basename);
-            $tags[] = ['name' => $label];
+            $tag = ['name' => $label] + $this->externalDocs($resource['docs'] ?? null);
+            if (!empty($resource['documentation'])) {
+                $tag['description'] = $resource['documentation'];
+            }
+            $tags[] = $tag;
             $schemas += $this->resourceSchemas($basename, $label, $resource);
             foreach ($resource['endpoints'] as $endpoint) {
-                $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->crudOperation($endpoint, $basename, $label, $resource);
+                $operation = $this->crudOperation($endpoint, $basename, $label, $resource) + $this->externalDocs($endpoint['docs'] ?? null);
+                if (!empty($endpoint['documentation'])) {
+                    $operation['description'] = $endpoint['documentation'];
+                }
+                $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $operation;
             }
         }
 
@@ -47,6 +59,11 @@ class OpenApiRenderer
             ],
             'security' => [['bearerAuth' => []]],
         ];
+    }
+
+    private function externalDocs(?string $url): array
+    {
+        return $url ? ['externalDocs' => ['description' => 'Documentation', 'url' => $url]] : [];
     }
 
     private function commonSchemas(): array

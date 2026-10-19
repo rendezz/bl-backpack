@@ -10,7 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiSupport;
+use Baseline\Backpack\Controller\JsonApiWriteSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\LogHelper;
@@ -23,7 +23,7 @@ trait UpdateOperation
 {
     use CrudSecurity;
     use BaselineCoreController;
-    use JsonApiSupport;
+    use JsonApiWriteSupport;
 
     use \Backpack\CRUD\app\Http\Controllers\Operations\UpdateOperation {
         update as backpackUpdate;
@@ -41,6 +41,8 @@ trait UpdateOperation
     protected function setupUpdateRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        $entity = $this->jsonApiEntityName($routeName);
+        $this->registerApiDocumentation('update', "Updates an existing {$entity} resource identified by its route parameter.");
         Route::get($config['route'].'/{'.$routeName.'}/edit', [
             'as'        => $routeName.'.edit',
             'uses'      => $controller.'@edit',
@@ -54,7 +56,7 @@ trait UpdateOperation
         ]);
 
         // The api doesn't need the edit method, since it is just a form, but we do need the update method
-        ControllerHelper::setupApiRoute('patch', $routeName, $controller, 'update', '/{' . $routeName . '}', 'update', 'update');
+        ControllerHelper::setupApiRoute('patch', $routeName, $controller, 'update', '/{' . $routeName . '}', 'update', 'update', [], null, $this->apiDocumentation('update'), $this->apiDocumentation());
     }
 
     public function edit($id) {

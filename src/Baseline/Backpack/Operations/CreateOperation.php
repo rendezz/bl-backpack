@@ -11,7 +11,7 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiSupport;
+use Baseline\Backpack\Controller\JsonApiWriteSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
@@ -26,7 +26,7 @@ trait CreateOperation
 {
     use CrudSecurity;
     use BaselineCoreController;
-    use JsonApiSupport;
+    use JsonApiWriteSupport;
 
     use \Backpack\CRUD\app\Http\Controllers\Operations\CreateOperation {
         store as backpackStore;
@@ -44,6 +44,8 @@ trait CreateOperation
     protected function setupCreateRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        $entity = $this->jsonApiEntityName($routeName);
+        $this->registerApiDocumentation('create', "Creates a new {$entity} resource for the current tenant.");
         Route::get($config['route'] . '/create', [
             'as' => $routeName . '.create',
             'uses' => $controller . '@create',
@@ -57,7 +59,7 @@ trait CreateOperation
         ]);
 
         // Only need store method for API routes, the create method is not used in API
-        ControllerHelper::setupApiRoute('post', $routeName, $controller, 'create', '', 'store', 'create');
+        ControllerHelper::setupApiRoute('post', $routeName, $controller, 'create', '', 'store', 'create', [], null, $this->apiDocumentation('create'), $this->apiDocumentation());
     }
 
     public function setupCreateDefaults()

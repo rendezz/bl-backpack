@@ -9,6 +9,7 @@
 namespace Baseline\Backpack\Helpers;
 
 
+use Baseline\Backpack\Controller\JsonApiSupport;
 use Baseline\Backpack\Helpers\ClassFinder;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Log;
@@ -42,7 +43,7 @@ class ControllerHelper
                 // Integrations
                 array_map(fn($a) => 'App\\Integration\\' . $a . '\\Http\\Controllers\\Admin', config('bl-backpack.integration') ?? []),
                 // Modules
-                array_map(fn($a) => 'Modules\\'.$a->getName().'\\Http\\Controllers\\Admin', array_values(Module::allEnabled())),
+                array_map(fn($a) => 'Modules\\' . $a->getName() . '\\Http\\Controllers\\Admin', array_values(Module::allEnabled())),
             )
         );
         $configs = [];
@@ -124,8 +125,10 @@ class ControllerHelper
      * @param string $path path after the controller's route, e.g. '', '/search' or '/{basename}/json_fetch'
      * @param string $uses controller method
      * @param string|null $apiOperation operation name exposed in generated API specs
+     * @param string|null $apiDocumentation operation Markdown embedded in generated API specs
+     * @param string|null $apiCollectionDocumentation collection Markdown embedded in generated API specs
      */
-    static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [], ?string $apiOperation = null)
+    static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [], ?string $apiOperation = null, ?string $apiDocumentation = null, ?string $apiCollectionDocumentation = null)
     {
         if (!self::apiEnabled()) {
             return;
@@ -151,12 +154,14 @@ class ControllerHelper
             $router->group([
                 'prefix' => trim(config('bl-backpack.api.prefix', 'api') . '/' . $base, '/'),
                 'middleware' => $middleware,
-            ], function () use ($router, $methods, $routeName, $controller, $name, $path, $uses, $operation, $where, $apiOperation, $config) {
+            ], function () use ($router, $methods, $routeName, $controller, $name, $path, $uses, $operation, $where, $apiOperation, $apiDocumentation, $apiCollectionDocumentation, $config) {
                 $route = $router->match((array)$methods, trim($config['route'] . $path, '/'), [
                     'as' => 'bl-backpack.api.' . $routeName . '.' . $name,
                     'uses' => $controller . '@' . $uses,
                     'operation' => $operation,
                     'api_operation' => $apiOperation ?? $operation,
+                    'api_documentation' => $apiDocumentation,
+                    'api_collection_documentation' => $apiCollectionDocumentation,
                 ]);
                 foreach ($where as $parameter => $regex) {
                     $route->where($parameter, $regex);
@@ -278,5 +283,11 @@ class ControllerHelper
             'uses' => $controller . '@' . $action,
             'operation' => $action,
         ]);
+    }
+
+    public static function hasJsonApiSupport($controller)
+    {
+        return in_array(JsonApiSupport::class, class_uses_recursive($controller));
+
     }
 }

@@ -19,6 +19,16 @@ return [
         'include_global' => false,
         // url prefix for all api routes (the token endpoints are POST {prefix}/auth/login, /logout, /refresh)
         'prefix' => 'api/bl-backpack/v1',
+        // links to the documentation of the api, added to the generated OpenAPI (externalDocs of the tags and operations)
+        // and Postman (descriptions) specs. A controller can also define apiDocs(): array, same format as 'links[basename]'
+        'docs' => [
+            // url template for every endpoint, placeholders: {basename}, {operation} (list, show, create, ...), {name}
+            // e.g. 'https://docs.example.com/api/{basename}#{operation}'
+            'url' => env('BL_BACKPACK_API_DOCS_URL'),
+            // explicit links by controller basename (or 'auth'), keyed by operation, endpoint name or '*' (the whole controller)
+            // e.g. 'invoice' => ['*' => 'https://docs.example.com/invoices', 'create' => 'https://docs.example.com/invoices/new']
+            'links' => [],
+        ],
         'json_api' => [
             // clients send Accept: application/vnd.api+json to the normal crud routes
             'page_size' => 25,

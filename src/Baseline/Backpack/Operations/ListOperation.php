@@ -11,7 +11,7 @@ namespace Baseline\Backpack\Operations;
 
 use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiSupport;
+use Baseline\Backpack\Controller\JsonApiListSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;
@@ -24,7 +24,7 @@ trait ListOperation
 {
     // We need this for our automatic limits
     use CrudSecurity;
-    use JsonApiSupport;
+    use JsonApiListSupport;
 
     // we want to use the functionality from backpack, but we need to stick our own stuff in there
     use \Backpack\CRUD\app\Http\Controllers\Operations\ListOperation {
@@ -42,6 +42,9 @@ trait ListOperation
     protected function setupListRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        $entity = $this->jsonApiEntityName($routeName);
+        $this->registerApiDocumentation('list', "Returns a paginated collection of {$entity} resources. Use the page, sort, filter, and fields query parameters to shape the response.");
+        $this->registerApiDocumentation('show', "Returns a single {$entity} resource identified by its route parameter.");
         Route::get($config['route'] . '/', [
             'as' => $routeName . '.index',
             'uses' => $controller . '@index',
@@ -63,8 +66,8 @@ trait ListOperation
         // In the web space, the list operation doesn't actuallty get anything, it lays it all out, so we actually use
         // the search method for both in the api, just that the search method in a get context has no search parameters,
         // so it returns the whole list, but in a post context it has search parameters, so it returns a filtered list
-        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'index', '', 'search', 'list');
-        ControllerHelper::setupApiRoute('post', $routeName, $controller, 'search', '/search', 'search', 'list');
+        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'index', '', 'search', 'list', [], null, $this->apiDocumentation('list'), $this->apiDocumentation());
+        ControllerHelper::setupApiRoute('post', $routeName, $controller, 'search', '/search', 'search', 'list', [], null, $this->apiDocumentation('list'), $this->apiDocumentation());
         // Fetch a single resource through the list operation so controllers without ShowOperation still expose it.
         ControllerHelper::setupApiRoute(
             'get',
@@ -75,7 +78,9 @@ trait ListOperation
             'showJsonApiEntry',
             'list',
             [$routeName => '^(?!create$|json_fetch$)[^/]+$'],
-            'show'
+            'show',
+            $this->apiDocumentation('show'),
+            $this->apiDocumentation()
         );
     }
 

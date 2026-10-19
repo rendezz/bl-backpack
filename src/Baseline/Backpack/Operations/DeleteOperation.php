@@ -39,13 +39,15 @@ trait DeleteOperation
     protected function setupDeleteRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        $entity = $this->jsonApiEntityName($routeName);
+        $this->registerApiDocumentation('delete', "Deletes the {$entity} resource identified by its route parameter.");
         Route::delete($config['route'].'/{'.$routeName.'}', [
             'as'        => $routeName.'.destroy',
             'uses'      => $controller.'@destroy',
             'operation' => 'delete',
         ]);
 
-        ControllerHelper::setupApiRoute('delete', $routeName, $controller, 'destroy', '/{' . $routeName . '}', 'destroy', 'delete');
+        ControllerHelper::setupApiRoute('delete', $routeName, $controller, 'destroy', '/{' . $routeName . '}', 'destroy', 'delete', [], null, $this->apiDocumentation('delete'), $this->apiDocumentation());
     }
 
     public function destroy($id) {

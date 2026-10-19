@@ -10,7 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiSupport;
+use Baseline\Backpack\Controller\JsonApiSecretSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\JsonApi\JsonApiRequest;
@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 trait SecretOperation
 {
     use CrudSecurity;
-    use JsonApiSupport;
+    use JsonApiSecretSupport;
 
     private $secret_attribute = "secret";
 
@@ -46,13 +46,15 @@ trait SecretOperation
     protected function setupSecretRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        $entity = $this->jsonApiEntityName($routeName);
+        $this->registerApiDocumentation('secret', "Returns the configured secret value for the {$entity} resource when sensitive API access is explicitly allowed.");
         Route::get($config['route'].'/{'.$routeName.'}/secret', [
             'as'        => $routeName.'.secret',
             'uses'      => $controller.'@secret',
             'operation' => 'secret',
         ]);
 
-        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'secret', '/{' . $routeName . '}/secret', 'secret', 'secret');
+        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'secret', '/{' . $routeName . '}/secret', 'secret', 'secret', [], null, $this->apiDocumentation('secret'), $this->apiDocumentation());
     }
 
 
