@@ -33,7 +33,7 @@ trait JsonApiSupport
             if(method_exists($this, 'apiCollectionDocumentation')) {
                 return $this->apiCollectionDocumentation();
             } else {
-                return "This API collection allows you to manage " . $this->jsonApiEntityName() . " resources, please see the individual operation documentation for details.";
+                return $this->apiDocumentationRegistry['__collection'] ?? "This API collection allows you to manage " . $this->jsonApiEntityName() . " resources, please see the individual operation documentation for details.";
             }
         }
         return $this->apiDocumentationRegistry[$operation];
@@ -47,12 +47,15 @@ trait JsonApiSupport
     protected function jsonApiEntityName(string $fallback = 'resource'): string
     {
         try {
-            $api_entity_name = (string)($this->crud?->entity_name == 'entry' || $this->crud?->entity_name === null)
-                ? (ControllerHelper::getControllerConfigByBasename($this->basename)['entity_name_strings'][0] ?? $fallback)
-                : $this->crud?->entity_name;
-            return $api_entity_name;
+            if(property_exists($this,'crud') && ($this->crud?->entity_name !== 'entry' && $this->crud?->entity_name !== null)) {
+                return $this->crud?->entity_name;
+            } elseif (property_exists($this,'basename') && $crudConfig = ControllerHelper::getControllerConfigByBasename($this->basename)) {
+                return ($crudConfig['entity_name_strings'] ?? [])[0] ?? $fallback;
+            } else {
+                return $fallback;
+            }
         } catch (\Throwable $e) {
-            Log::error("Failed to determine API entity name for controller " . static::class . ": " . $e->getMessage());
+            Log::error("Failed to determine API entity name for controller " . static::class . ": " . $e->getMessage(), ['exception' => $e]);
         }
         return $fallback;
     }

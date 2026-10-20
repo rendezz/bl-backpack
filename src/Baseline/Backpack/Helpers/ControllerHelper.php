@@ -116,6 +116,23 @@ class ControllerHelper
     }
 
     /**
+     * Controllers can opt out of api routes by declaring a property listing the route names to skip, e.g.
+     * protected $excludeApiRoutes = ['destroy', 'search'];
+     * Names are the route name suffixes: index, search, show, create, update, destroy, secret.
+     * Use ['*'] to exclude every api route of the controller.
+     */
+    public static function isApiRouteExcluded($controller, string $name): bool
+    {
+        $class = ltrim(explode('@', (string)$controller)[0], '\\');
+        if (!class_exists($class)) {
+            return false;
+        }
+        $excluded = (new \ReflectionClass($class))->getDefaultProperties()['excludeApiRoutes'] ?? [];
+        $excluded = (array)$excluded;
+        return in_array('*', $excluded, true) || in_array($name, $excluded, true);
+    }
+
+    /**
      * Registers the api equivalent of a crud route, used by the operations' setup*Routes methods.
      * The route lives under the api prefix (instead of the admin prefix of the group it is declared in),
      * always answers JSON:API and uses the same controller method, route parameters and operation.
@@ -131,6 +148,9 @@ class ControllerHelper
     static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [], ?string $apiOperation = null, ?string $apiDocumentation = null, ?string $apiCollectionDocumentation = null)
     {
         if (!self::apiEnabled()) {
+            return;
+        }
+        if (self::isApiRouteExcluded($controller, $name)) {
             return;
         }
         $config = self::getControllerConfigByBasename($routeName);

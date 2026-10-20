@@ -59,6 +59,8 @@ Other generator commands include `bl-backpack:create_migration`, `bl-backpack:cr
 
 JSON:API requests can use the same CRUD routes as browser requests by sending `Accept: application/vnd.api+json` (and the matching `Content-Type` for request bodies). The package also provides optional API routes and Sanctum bearer-token authentication.
 
+A controller can exclude api routes by declaring `protected $excludeApiRoutes = ['destroy', 'search'];` (names: `index`, `search`, `show`, `create`, `update`, `destroy`, `secret`, or `['*']` for all). Web routes are unaffected.
+
 API routes are disabled by default. Enable them in `config/bl-backpack.php` or through `BL_BACKPACK_API_ENABLED=true`. The default API prefix is `api/bl-backpack/v1`. Configure Sanctum and your `backpack` guard for the `bl-backpack` driver when using bearer tokens.
 
 The API is default deny: a controller must declare the attributes it exposes by implementing `apiAttributes()`, otherwise its API requests are answered with a 403. Writes are not limited to exposed attributes, but normal request validation and model mass-assignment rules still apply; the tenant foreign key is always rejected. Hidden and sensitive looking attributes are refused in API responses. Run `php artisan bl-backpack:api_audit` to review what every controller exposes.
