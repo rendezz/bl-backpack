@@ -120,29 +120,50 @@ class OpenApiRenderer
     private function resourceSchemas(string $basename, string $label, array $resource): array
     {
         $name = Str::studly($basename);
-        $attributes = $resource['attributes'] ?: [];
-        $schemas = [
-            "{$name}Attributes" => [
-                'type' => 'object',
-                'properties' => $attributes ? array_map(fn($s) => $s ?: (object)[], $attributes) : (object)[],
-            ],
-            "{$name}Resource" => [
-                'type' => 'object',
-                'required' => ['type', 'id'],
-                'properties' => [
-                    'type' => ['type' => 'string', 'enum' => [$basename]],
-                    'id' => ['type' => 'string'],
-                    'attributes' => ['$ref' => "#/components/schemas/{$name}Attributes"],
-                    'links' => ['type' => 'object', 'properties' => ['self' => ['type' => 'string']]],
-                ],
-            ],
-        ];
+        $schemas = $this->resourceSchemaPair($name, $basename, $resource['attributes'] ?: []);
+        foreach ($resource['endpoints'] as $endpoint) {
+            $key = $this->operationSchemaKey($name, $endpoint, $resource);
+            if ($key !== "{$name}Resource") {
+                $schemas += $this->resourceSchemaPair(substr($key, 0, -8), $basename, $endpoint['attributes']);
+            }
+        }
         foreach (['create' => 'Create', 'update' => 'Update'] as $operation => $suffix) {
             if ($resource[$operation] !== null || $this->hasOperation($resource, $operation)) {
                 $schemas["{$name}{$suffix}Request"] = $this->requestSchema($basename, $resource[$operation], $operation == 'update');
             }
         }
         return $schemas;
+    }
+
+    /** The Attributes and Resource schemas under a prefix */
+    private function resourceSchemaPair(string $prefix, string $basename, array $attributes): array
+    {
+        return [
+            "{$prefix}Attributes" => [
+                'type' => 'object',
+                'properties' => $attributes ? array_map(fn($s) => $s ?: (object)[], $attributes) : (object)[],
+            ],
+            "{$prefix}Resource" => [
+                'type' => 'object',
+                'required' => ['type', 'id'],
+                'properties' => [
+                    'type' => ['type' => 'string', 'enum' => [$basename]],
+                    'id' => ['type' => 'string'],
+                    'attributes' => ['$ref' => "#/components/schemas/{$prefix}Attributes"],
+                    'links' => ['type' => 'object', 'properties' => ['self' => ['type' => 'string']]],
+                ],
+            ],
+        ];
+    }
+
+    /** The resource schema an endpoint returns: its own when its operation exposes something other than the resource's union */
+    private function operationSchemaKey(string $name, array $endpoint, array $resource): string
+    {
+        $attributes = $endpoint['attributes'] ?? null;
+        if ($attributes === null || $attributes == ($resource['attributes'] ?: [])) {
+            return "{$name}Resource";
+        }
+        return $name . Str::studly($endpoint['operation']) . 'Resource';
     }
 
     private function hasOperation(array $resource, string $operation): bool
@@ -243,9 +264,11 @@ class OpenApiRenderer
     private function crudOperation(array $endpoint, string $basename, string $label, array $resource): array
     {
         $type = Str::studly($basename);
+        $ref = ['$ref' => '#/components/schemas/' . $this->operationSchemaKey($type, $endpoint, $resource)];
+        $many = $endpoint['many'] ?? $endpoint['operation'] === 'list';
         $single = ['content' => [self::JSON_API => ['schema' => [
             'type' => 'object',
-            'properties' => ['data' => ['$ref' => "#/components/schemas/{$type}Resource"]],
+            'properties' => ['data' => $many ? ['type' => 'array', 'items' => $ref] : $ref],
         ]]]];
         $operationName = $endpoint['operation'];
         $operation = [
@@ -261,14 +284,16 @@ class OpenApiRenderer
         switch ($operationName) {
             case 'list':
                 $operation['parameters'] = array_merge($operation['parameters'], $this->listParameters($basename));
-                $operation['responses']['200'] = ['description' => 'A page of resources', 'content' => [self::JSON_API => ['schema' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'data' => ['type' => 'array', 'items' => ['$ref' => "#/components/schemas/{$type}Resource"]],
-                        'meta' => ['type' => 'object', 'properties' => ['total' => ['type' => 'integer']]],
-                        'links' => ['$ref' => '#/components/schemas/JsonApiLinks'],
-                    ],
-                ]]]];
+                $operation['responses']['200'] = $many
+                    ? ['description' => 'A page of resources', 'content' => [self::JSON_API => ['schema' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'data' => ['type' => 'array', 'items' => $ref],
+                            'meta' => ['type' => 'object', 'properties' => ['total' => ['type' => 'integer']]],
+                            'links' => ['$ref' => '#/components/schemas/JsonApiLinks'],
+                        ],
+                    ]]]]
+                    : ['description' => 'The resource'] + $single;
                 $operation['responses']['400'] = $this->ref('BadRequest');
                 break;
             case 'show':
@@ -295,8 +320,18 @@ class OpenApiRenderer
                 $operation['responses']['409'] = $this->ref('Conflict');
                 break;
             default:
-                $operation['responses']['200'] = ['description' => 'OK'];
-                if ($endpoint['method'] == 'POST') {
+                $operation['responses']['200'] = ($endpoint['attributes'] ?? [])
+                    ? ['description' => $many ? 'The resources' : 'The resource'] + $single
+                    : ['description' => 'OK'];
+                if (isset($endpoint['fields'])) {
+                    if (in_array($endpoint['method'], ApiSpecBuilder::BODY_METHODS)) {
+                        $operation['requestBody'] = ['required' => true, 'content' => [self::JSON_API => ['schema' => $this->requestSchema($basename, $endpoint['fields'], false)]]];
+                    } else {
+                        $operation['parameters'] = array_merge($operation['parameters'], $this->fieldParameters($endpoint['fields']));
+                    }
+                    $operation['responses']['400'] = $this->ref('BadRequest');
+                    $operation['responses']['422'] = $this->ref('Unprocessable');
+                } elseif (in_array($endpoint['method'], ApiSpecBuilder::BODY_METHODS)) {
                     $operation['requestBody'] = ['content' => [self::JSON_API => ['schema' => ['type' => 'object']]]];
                 }
         }
@@ -314,6 +349,17 @@ class OpenApiRenderer
             'delete' => "Delete $label",
             default => Str::headline($name) . " ($label)",
         };
+    }
+
+    /** The fields of a form request as query parameters, for the methods which have no body */
+    private function fieldParameters(array $fields): array
+    {
+        return array_values(array_map(fn($field) => [
+            'name' => $field['name'],
+            'in' => 'query',
+            'required' => (bool)$field['required'],
+            'schema' => $field['schema'] ?: ['type' => 'string'],
+        ], $fields));
     }
 
     private function listParameters(string $basename): array

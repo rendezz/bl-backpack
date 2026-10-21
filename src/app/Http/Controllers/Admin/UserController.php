@@ -40,6 +40,8 @@ class UserController extends CrudController
         'model' => 'App\Models\User',
         'entity_name_strings' => ['user', 'users'],
         'basename' => 'user',
+        // true adds the JSON:API routes for this controller (default false)
+        'json_api_routes' => true,
         'menu' => [
             'group' => [
                 'label' => 'Users',
@@ -71,12 +73,27 @@ class UserController extends CrudController
         $this->crud->setValidation(UserRequest::class);
     }
 
-    /**
-     * Everything the API returns (and the only attributes it can filter or sort on), nothing else is ever exposed
-     */
-    public function apiAttributes(): array
+    /** Everything the API returns (and the only attributes it can filter or sort on), nothing else is ever exposed */
+    private const API_ATTRIBUTES = ['name', 'email', 'enabled'];
+
+    protected function setupListDefaults()
     {
-        return ['name', 'email', 'enabled'];
+        $this->registerApiAttributes('list', self::API_ATTRIBUTES);
+    }
+
+    protected function setupShowDefaults()
+    {
+        $this->registerApiAttributes('show', self::API_ATTRIBUTES);
+    }
+
+    protected function setupCreateDefaults()
+    {
+        $this->registerApiAttributes('create', self::API_ATTRIBUTES);
+    }
+
+    protected function setupUpdateDefaults()
+    {
+        $this->registerApiAttributes('update', self::API_ATTRIBUTES);
     }
 
     protected function setupListOperation()

@@ -63,7 +63,7 @@ A controller can exclude api routes by declaring `protected $excludeApiRoutes = 
 
 API routes are disabled by default. Enable them in `config/bl-backpack.php` or through `BL_BACKPACK_API_ENABLED=true`. The default API prefix is `api/bl-backpack/v1`. Configure Sanctum and your `backpack` guard for the `bl-backpack` driver when using bearer tokens.
 
-The API is default deny: a controller must declare the attributes it exposes by implementing `apiAttributes()`, otherwise its API requests are answered with a 403. Writes are not limited to exposed attributes, but normal request validation and model mass-assignment rules still apply; the tenant foreign key is always rejected. Hidden and sensitive looking attributes are refused in API responses. Run `php artisan bl-backpack:api_audit` to review what every controller exposes.
+The API is off unless a controller opts in with `'json_api_routes' => true,` in its `$crud_config` (default `false`). For opted-in controllers the API is default deny: each operation registers the attributes it exposes in its `setup{Operation}Defaults()` method with `registerApiAttributes()`. An operation without a registration exposes only its id. Writes are not limited to exposed attributes, but normal request validation and model mass-assignment rules still apply; the tenant foreign key is always rejected. Hidden and sensitive looking attributes are refused in API responses. Run `php artisan bl-backpack:api_audit` to review what every operation exposes.
 
 See [JSON:API and API operations](docs/JsonApiOperations.md) for request formats, pagination and filtering, authentication, token abilities, and API spec generation. When the API is enabled, generate an OpenAPI spec plus a Postman collection and environment with:
 

@@ -2,12 +2,15 @@
 
 namespace Baseline\Backpack\Controller;
 
+use Baseline\Backpack\ApiSpec\ApiSpecBuilder;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\JsonApi\ApiAttributes;
 use Baseline\Backpack\JsonApi\JsonApiRequest;
 use Baseline\Backpack\JsonApi\JsonApiResource;
+use Baseline\Backpack\JsonApi\OperationRequest;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -65,14 +68,124 @@ trait JsonApiSupport
         return JsonApiRequest::isJsonApi();
     }
 
-    /** The declared allowlist of attributes, null if the controller hasn't declared one */
-    protected function jsonApiAttributes(): ?array
+    protected function not_json_abort(): void
     {
-        if (!method_exists($this, 'apiAttributes')) {
-            return null;
+        if (!$this->isJsonApi()) {
+            abort(JsonApiResponse::error(
+                415,
+                'Unsupported Media Type',
+                'This operation requires JSON:API.'
+            ));
         }
-        $attributes = $this->apiAttributes();
-        $operation = request()->route()?->getAction('operation');
+    }
+
+    /** Operation specific allowlist, registered from the operation's setup{Operation}Defaults() method */
+    protected array $attributesRegistry = [];
+    /** Manual json schema types for registered attributes which are not model columns, by operation then attribute */
+    protected array $apiAttributeTypesRegistry = [];
+
+    /**
+     * Registers what the api exposes for an operation. $types maps an attribute name to a json schema, for attributes
+     * which aren't model columns (or whose column type is not what the api should document), e.g.
+     * registerApiAttributes('show', ['name', 'is_archived' => fn($entry) => ...], ['is_archived' => ['type' => 'boolean']])
+     * $many says whether the operation returns a list of entries (true) or a single one (false), it defaults to true
+     * for 'list' and false for any other operation. It is only used to document the response in the api spec.
+     */
+    protected function registerApiAttributes(string $operation, array $attributes, array $types = [], ?bool $many = null): void
+    {
+        $this->attributesRegistry[$operation] = $attributes;
+        $this->apiAttributeTypesRegistry[$operation] = $types;
+        if ($many !== null) {
+            $this->apiCardinalityRegistry[$operation] = $many;
+        }
+    }
+
+    /** The form request class of an operation, by operation */
+    protected array $apiRequestRegistry = [];
+
+    /**
+     * Registers the form request of an operation, from its setup{Operation}Defaults() method. The api spec reads the
+     * body of the operation from its rules and the operation validates against it with validateApiRequest(). Not for
+     * create and update, which use $this->crud->setValidation().
+     *
+     * @param class-string<FormRequest> $requestClass
+     */
+    protected function registerApiRequest(string $operation, string $requestClass): void
+    {
+        if (in_array($operation, OperationRequest::CRUD_OPERATIONS)) {
+            throw new \LogicException("The $operation operation validates with \$this->crud->setValidation(), not registerApiRequest()");
+        }
+        if (!is_subclass_of($requestClass, FormRequest::class)) {
+            throw new \InvalidArgumentException("$requestClass is not a FormRequest");
+        }
+        $this->apiRequestRegistry[$operation] = $requestClass;
+    }
+
+    /** The form request class the operation registered, null if it didn't */
+    public function jsonApiRequestClass(?string $operation = null): ?string
+    {
+        $operation ??= request()->route()?->getAction('operation');
+        return $this->apiRequestRegistry[$operation] ?? null;
+    }
+
+    /**
+     * Validates the current request (the query parameters of a GET, the body of a POST/PUT/PATCH) against the form request the operation registered with registerApiRequest(), and
+     * returns the validated input. A JSON:API body is flattened into normal input first (attributes, and
+     * relationships as <name>_id), refusing attributes the rules don't know. A document that is not valid is answered
+     * with the JSON:API error and a failed validation throws the usual ValidationException.
+     *
+     * Call it from the operation's method: $input = $this->validateApiRequest();
+     */
+    protected function validateApiRequest(?string $operation = null): array
+    {
+        $operation ??= request()->route()?->getAction('operation');
+        $class = $this->jsonApiRequestClass($operation)
+            ?? throw new \LogicException(static::class . " has no api request registered for '$operation', use registerApiRequest()");
+        $formRequest = $class::createFrom(request());
+        $formRequest->setContainer(app())->setRedirector(app('redirect'));
+        if (in_array(request()->method(), ApiSpecBuilder::BODY_METHODS) && $this->isJsonApi()) {
+            $error = JsonApiRequest::mergeInput($this->basename, false, null, OperationRequest::rules($formRequest, $operation));
+            if ($error) {
+                abort(JsonApiResponse::error($error['status'], 'Invalid Request', $error['detail'], $error['pointer']));
+            }
+            $formRequest = $class::createFrom(request());
+            $formRequest->setContainer(app())->setRedirector(app('redirect'));
+        }
+        $formRequest->validateResolved();
+        return $formRequest->validated();
+    }
+
+    /** Whether the operation's resultset is a list (true) or a single entry (false), by operation */
+    protected array $apiCardinalityRegistry = [];
+
+    /** Whether the operation returns a list of entries. $many of registerApiAttributes(), default: only 'list' does */
+    public function jsonApiOperationIsList(?string $operation = null): bool
+    {
+        $operation ??= request()->route()?->getAction('operation');
+        return $this->apiCardinalityRegistry[$operation] ?? $operation === 'list';
+    }
+
+    /** The operations which have registered attributes */
+    public function jsonApiOperations(): array
+    {
+        return array_keys($this->attributesRegistry);
+    }
+
+    /** The manual json schema types of an operation's registered attributes, by attribute name */
+    public function jsonApiAttributeTypes(?string $operation = null): array
+    {
+        $operation ??= request()->route()?->getAction('operation');
+        return $this->apiAttributeTypesRegistry[$operation] ?? [];
+    }
+
+    /**
+     * The allowlist of attributes for an operation (defaults to the current request's operation). Empty when the
+     * operation hasn't registered any, so only the id is exposed.
+     */
+    protected function jsonApiAttributes(?string $operation = null): array
+    {
+        $operation ??= request()->route()?->getAction('operation');
+        $attributes = $this->attributesRegistry[$operation] ?? [];
         if (!in_array($operation, ['list', 'create', 'update'], true)
             || !isset($this->basename)
             || !isset($this->crud->model)) {
@@ -104,23 +217,23 @@ trait JsonApiSupport
         return $class ? new $class() : null;
     }
 
+    /** The attributes the api may expose although they look sensitive, from $crud_config['json_api_allow_sensitive'] */
+    public static function jsonApiSensitiveAllowlist(): array
+    {
+        return isset(static::$crud_config) ? (array)(static::$crud_config['json_api_allow_sensitive'] ?? []) : [];
+    }
+
     /** The exposed attributes which are hidden/sensitive looking and not explicitly allowed */
     protected function jsonApiUnsafeAttributes(Model $model): array
     {
-        $attributes = $this->jsonApiAttributes();
-        $allowed = (array)$this->jsonApiProperty('json_api_allow_sensitive', []);
-        return $attributes === null ? [] : ApiAttributes::unsafe($attributes, $model, $allowed);
+        return ApiAttributes::unsafe($this->jsonApiAttributes(), $model, static::jsonApiSensitiveAllowlist());
     }
 
     protected function jsonApiGate()
     {
-        if ($this->jsonApiAttributes() === null && !$this->jsonApiTransformer()) {
-            Log::warning("Refused an api request for '{$this->basename}', " . static::class . " has no apiAttributes() or \$json_api_transformer");
-            return JsonApiResponse::error(403, 'Forbidden', 'This resource is not available through the API');
-        }
         if ($unsafe = $this->jsonApiUnsafeAttributes($this->crud->model)) {
-            throw new \LogicException(static::class . '::apiAttributes() exposes sensitive attributes [' . implode(', ', $unsafe)
-                . '], remove them or list them in $json_api_allow_sensitive');
+            throw new \LogicException(static::class . ' registers sensitive api attributes [' . implode(', ', $unsafe)
+                . '], remove them or list them in $crud_config[\'json_api_allow_sensitive\']');
         }
         return null;
     }
@@ -134,9 +247,24 @@ trait JsonApiSupport
         return url(trim(trim(config('bl-backpack.api.prefix', 'api'), '/') . '/' . $path, '/'));
     }
 
-    protected function jsonApiResource(Model $entry): array
+    /**
+     * @param Model|array $entry a model, or an associative array of attributes
+     * @param int|string $counter the id used for an array without an 'id' key
+     */
+    protected function jsonApiResource(Model|array $entry, int|string $counter = 1): array
     {
-        $resource = JsonApiResource::make($entry, $this->basename, $this->jsonApiTransformer(), $this->jsonApiBaseUrl(), $this->jsonApiAttributes());
+        $resource = JsonApiResource::make($entry, $this->basename, $this->jsonApiTransformer(), $this->jsonApiBaseUrl(), $this->jsonApiAttributes(), $counter);
+        return $this->jsonApiSparseFields($resource);
+    }
+
+    /** Same transformer and attribute restriction as a model; the array's keys act as its attributes. */
+    protected function jsonApiArrayResource(array $entry, int|string $counter = 1): array
+    {
+        return $this->jsonApiResource($entry, $counter);
+    }
+
+    protected function jsonApiSparseFields(array $resource): array
+    {
         $fields = request()->input('fields.' . $this->basename);
         if ($fields) {
             $resource['attributes'] = (object)array_intersect_key((array)$resource['attributes'], array_flip(explode(',', $fields)));
@@ -144,7 +272,10 @@ trait JsonApiSupport
         return $resource;
     }
 
-    protected function jsonApiEntryResponse(?Model $entry, int $status = 200)
+    /**
+     * Single entry response. For a collection use jsonApiCollectionEntriesResponse().
+     */
+    protected function jsonApiEntryResponse(Model|array|null $entry, int $status = 200)
     {
         if ($error = $this->jsonApiGate()) {
             return $error;
@@ -152,7 +283,27 @@ trait JsonApiSupport
         if (!$entry) {
             return JsonApiResponse::error(500, 'Server Error', 'The entry could not be loaded');
         }
-        $headers = $status == 201 ? ['Location' => $this->jsonApiBaseUrl() . '/' . $entry->getKey()] : [];
+        $id = $entry instanceof Model ? $entry->getKey() : ($entry['id'] ?? 1);
+        $headers = $status == 201 ? ['Location' => $this->jsonApiBaseUrl() . '/' . $id] : [];
         return JsonApiResponse::document(['data' => $this->jsonApiResource($entry)], $status, $headers);
+    }
+
+    /**
+     * Collection response. Each item is a Model (id is its key) or an associative array (id is its 'id' key,
+     * or its position when there is none).
+     *
+     * @param iterable<Model|array> $entries
+     */
+    protected function jsonApiCollectionEntriesResponse(iterable $entries, int $status = 200)
+    {
+        if ($error = $this->jsonApiGate()) {
+            return $error;
+        }
+        $data = [];
+        $position = 1;
+        foreach ($entries as $entry) {
+            $data[] = $this->jsonApiResource($entry, $position++);
+        }
+        return JsonApiResponse::document(['data' => $data], $status);
     }
 }

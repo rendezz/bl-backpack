@@ -11,6 +11,6 @@ trait JsonApiSecretSupport
 
     protected function jsonApiAllowsSensitive(string $attribute): bool
     {
-        return in_array($attribute, (array)$this->jsonApiProperty('json_api_allow_sensitive', []), true);
+        return in_array($attribute, static::jsonApiSensitiveAllowlist(), true);
     }
 }

@@ -38,6 +38,30 @@ class BackpackSanctumGuard extends SessionGuard
         return parent::user();
     }
 
+    /**
+     * An opaque string identifying the current login across requests, for both session and token auth.
+     * Token logins are keyed on the personal access token id, web logins on the session id.
+     * Values are HMAC-hashed with the app key so raw session/token identifiers are never exposed.
+     * Returns null when nobody is authenticated.
+     */
+    public function sessionString(): ?string
+    {
+        if (!$this->check()) {
+            return null;
+        }
+        if ($this->viaToken()) {
+            return $this->hashSessionValue('token', (string) $this->user()->currentAccessToken()->getKey());
+        }
+        $sessionId = $this->session?->getId();
+
+        return $sessionId ? $this->hashSessionValue('web', $sessionId) : null;
+    }
+
+    protected function hashSessionValue(string $type, string $value): string
+    {
+        return $type . ':' . hash_hmac('sha256', $value, (string) config('app.key'));
+    }
+
     protected function bearerUser(): ?Authenticatable
     {
         $token = $this->request->bearerToken();

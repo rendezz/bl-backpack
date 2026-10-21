@@ -33,13 +33,13 @@ class BuildApiSpec extends Command
 
         $spec = (new ApiSpecBuilder())->build();
         foreach ($spec['blocked'] as $route) {
-            $this->line("<comment>Skipping $route, the api refuses it (no apiAttributes() declared, or a secret without \$json_api_allow_sensitive)</comment>", null, 'v');
+            $this->line("<comment>Skipping $route, the api refuses it (a secret without \$crud_config['json_api_allow_sensitive'])</comment>", null, 'v');
         }
         foreach ($spec['warnings'] as $warning) {
             $this->warn($warning);
         }
         if (!$spec['auth'] && !$spec['resources']) {
-            $this->error('No usable ' . ApiSpecBuilder::PREFIX . '* routes were found, declare apiAttributes() on the controllers first');
+            $this->error('No usable ' . ApiSpecBuilder::PREFIX . '* routes were found, register api attributes in the controllers first');
             return self::FAILURE;
         }
 

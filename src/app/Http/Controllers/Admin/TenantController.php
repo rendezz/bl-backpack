@@ -33,6 +33,8 @@ class TenantController extends CrudController
         'entity_name_strings' => ['company', 'companies'],
         'basename' => 'tenant',
         'icon' => 'la-cog',
+        // true adds the JSON:API routes for this controller (default false)
+        'json_api_routes' => true,
     ];
 
     public function setup()
@@ -44,12 +46,27 @@ class TenantController extends CrudController
         $this->crud->setValidation(TenantRequest::class);
     }
 
-    /**
-     * Everything the API returns (and the only attributes it can filter or sort on), nothing else is ever exposed
-     */
-    public function apiAttributes(): array
+    /** Everything the API returns (and the only attributes it can filter or sort on), nothing else is ever exposed */
+    private const API_ATTRIBUTES = ['name', 'basename', 'enabled', 'address', 'telephone', 'email'];
+
+    protected function setupListDefaults()
     {
-        return ['name', 'basename', 'enabled', 'address', 'telephone', 'email'];
+        $this->registerApiAttributes('list', self::API_ATTRIBUTES);
+    }
+
+    protected function setupShowDefaults()
+    {
+        $this->registerApiAttributes('show', self::API_ATTRIBUTES);
+    }
+
+    protected function setupCreateDefaults()
+    {
+        $this->registerApiAttributes('create', self::API_ATTRIBUTES);
+    }
+
+    protected function setupUpdateDefaults()
+    {
+        $this->registerApiAttributes('update', self::API_ATTRIBUTES);
     }
 
     /**

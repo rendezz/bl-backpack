@@ -190,6 +190,12 @@ class PostmanRenderer
                 }
             }
             $body = ['data' => $data];
+        } elseif (isset($endpoint['fields']) && in_array($endpoint['method'], ApiSpecBuilder::BODY_METHODS)) {
+            $body = ['data' => ['type' => $basename] + $this->fieldsPayload($endpoint['fields'])];
+        } elseif (isset($endpoint['fields'])) {
+            foreach ($endpoint['fields'] as $field) {
+                $query[$field['name']] = (string)ApiSpecBuilder::exampleValue($field['schema']);
+            }
         } elseif ($endpoint['method'] == 'POST') {
             $body = [];
         }

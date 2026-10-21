@@ -7,29 +7,29 @@ use Illuminate\Database\Eloquent\Model;
 class JsonApiResource
 {
     /**
-     * @param Model $entry
+     * @param Model|array $entry a model, or an associative array (its 'id' key is the id)
      * @param string $type the controller basename
      * @param object|null $transformer optional object with transform($entry): array
-     * @param array|null $allowed the controller's apiAttributes(), used when there is no transformer
+     * @param array $allowed the attributes registered for the operation, used when there is no transformer
+     * @param int|string $counter the id for an array without an 'id' key
      */
-    public static function make(Model $entry, string $type, ?object $transformer = null, ?string $selfBase = null, ?array $allowed = null): array
+    public static function make(Model|array $entry, string $type, ?object $transformer = null, ?string $selfBase = null, array $allowed = [], int|string $counter = 1): array
     {
+        $keyName = $entry instanceof Model ? $entry->getKeyName() : 'id';
+        $id = $entry instanceof Model ? $entry->getKey() : ($entry['id'] ?? $counter);
         if ($transformer && method_exists($transformer, 'transform')) {
             $attributes = $transformer->transform($entry);
-        } elseif ($allowed !== null) {
-            $attributes = ApiAttributes::build($entry, $allowed);
         } else {
-            // there is deliberately no "everything on the model" fallback, that would leak whatever gets added to a table later
-            throw new \LogicException('No api attributes or transformer declared for ' . $type);
+            $attributes = ApiAttributes::build($entry, $allowed);
         }
-        unset($attributes[$entry->getKeyName()], $attributes[config('tenant.foreign_key')]);
+        unset($attributes[$keyName], $attributes[config('tenant.foreign_key')]);
         $resource = [
             'type' => $type,
-            'id' => (string)$entry->getKey(),
+            'id' => (string)$id,
             'attributes' => (object)$attributes,
         ];
         if ($selfBase) {
-            $resource['links'] = ['self' => rtrim($selfBase, '/') . '/' . $entry->getKey()];
+            $resource['links'] = ['self' => rtrim($selfBase, '/') . '/' . $id];
         }
         return $resource;
     }

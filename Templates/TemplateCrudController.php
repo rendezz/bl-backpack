@@ -46,6 +46,7 @@ class TemplateCrudController extends CrudController
         'entity_name_strings' => ['**template**', '**templates**'],
         'basename' => '**basename**',
         'parent' => '**parent_basename**', // optional
+        'json_api_routes' => false, // true adds the JSON:API routes for this controller (default false)
         //'baseroute' => 'global', // only for global baseroutes
     ];
 
@@ -59,14 +60,31 @@ class TemplateCrudController extends CrudController
     }
 
     /**
-     * Everything the API returns, and the only attributes it can filter or sort on. The API is default deny, without this
-     * (or a $json_api_transformer) every API request for this controller is a 403, so think about what is safe to expose.
+     * Everything the API returns, and the only attributes it can filter or sort on. The API is default deny, an operation
+     * without a registration only exposes its id, so think about what is safe to expose.
      * Computed values are allowed: 'status' => fn($entry) => $entry->status->label()
      * Hidden and sensitive looking attributes (password, token, secret, ...) are refused.
      */
-    public function apiAttributes(): array
+    private const API_ATTRIBUTES = ['name'];
+
+    protected function setupListDefaults()
     {
-        return ['name'];
+        $this->registerApiAttributes('list', self::API_ATTRIBUTES);
+    }
+
+    protected function setupShowDefaults()
+    {
+        $this->registerApiAttributes('show', self::API_ATTRIBUTES);
+    }
+
+    protected function setupCreateDefaults()
+    {
+        $this->registerApiAttributes('create', self::API_ATTRIBUTES);
+    }
+
+    protected function setupUpdateDefaults()
+    {
+        $this->registerApiAttributes('update', self::API_ATTRIBUTES);
     }
 
     protected function setupListOperation()

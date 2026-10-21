@@ -5,6 +5,7 @@ namespace Baseline\Backpack\ApiSpec;
 use Backpack\CRUD\CrudManager;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\JsonApi\OperationRequest;
 use Baseline\Backpack\Requests\CreateUpdateRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -18,12 +19,14 @@ use Illuminate\Support\Str;
  *
  * Result:
  *  - auth:      endpoints of the token routes (login, logout, refresh)
- *  - resources: by basename: endpoints, attributes (name => json schema), create/update (name => field, null if unknown)
- *  - blocked:   names of the routes the api refuses (no apiAttributes() declared, or a secret without opt in)
+ *  - resources: by basename: endpoints, attributes (name => json schema, the union of what its operations expose), create/update (name => field, null if unknown)
+ *  - blocked:   names of the routes the api refuses (a secret without opt in)
  *  - warnings:  what could not be inspected
  *
  * An endpoint is: name, route, method, uri, parameters (route parameters), operation, basename, docs (url or null),
- * documentation (markdown or null)
+ * documentation (markdown or null), and for an endpoint with an operation: attributes (name => json schema, what that
+ * operation registered), many (whether its resultset is a list or a single entry) and, when the operation registered a
+ * form request, fields (the request input, like a resource's create/update: a body for POST/PUT/PATCH, query parameters otherwise)
  * A resource also has docs: the url of its documentation (or null), and documentation (markdown or null)
  *
  * Documentation links are resolved by docsUrl(): the controller's apiDocs(), then bl-backpack.api.docs.links, then the
@@ -34,6 +37,8 @@ use Illuminate\Support\Str;
 class ApiSpecBuilder
 {
     public const PREFIX = 'bl-backpack.api.';
+    /** The methods which carry the fields of a form request as a body, the others carry them as query parameters */
+    public const BODY_METHODS = ['POST', 'PUT', 'PATCH'];
     /** an operation name without a setupXxxOperation(), see formRequestClass() */
     private const NEUTRAL_OPERATION = 'api_spec';
 
@@ -75,6 +80,13 @@ class ApiSpecBuilder
                     ?: $this->controllerDocumentation($route),
             ];
             $endpoint = $this->endpoint($route, $name, $basename);
+            if ($endpoint['operation'] !== null) {
+                $endpoint['attributes'] = $this->attributes($route, $basename);
+                $endpoint['many'] = $this->isList($route, $endpoint['operation']);
+                if ($this->registeredRequest($route, $endpoint['operation'])) {
+                    $endpoint['fields'] = $this->operationFields($route, $endpoint['operation']);
+                }
+            }
             $resource['endpoints'][] = $endpoint;
             if ($endpoint['operation'] == 'create' && $resource['create'] === null) {
                 $resource['create'] = $this->operationFields($route, 'create');
@@ -82,9 +94,7 @@ class ApiSpecBuilder
             if ($endpoint['operation'] == 'update' && $resource['update'] === null) {
                 $resource['update'] = $this->operationFields($route, 'update');
             }
-            if (!$resource['attributes']) {
-                $resource['attributes'] = $this->attributes($route, $basename);
-            }
+            $resource['attributes'] += $endpoint['attributes'] ?? [];
             unset($resource);
         }
         ksort($spec['resources']);
@@ -166,7 +176,27 @@ class ApiSpecBuilder
         if (!$class || !method_exists($class, 'jsonApiGate')) {
             return null;
         }
-        return $this->controllers[$class] ??= (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+        return $this->controllers[$class] ??= $this->withDefaults((new \ReflectionClass($class))->newInstanceWithoutConstructor());
+    }
+
+    /**
+     * Runs the setup{Operation}Defaults() methods, which is where operations register their api attributes. Backpack only
+     * runs them during a request, and the controller here is built without its constructor. Defaults that need the crud
+     * panel can't run here, so failures are ignored (register the api attributes first in such a method).
+     */
+    public function withDefaults(object $controller): object
+    {
+        foreach ((new \ReflectionClass($controller))->getMethods() as $method) {
+            if (!preg_match('/^setup\w+Defaults$/', $method->getName()) || $method->getNumberOfRequiredParameters()) {
+                continue;
+            }
+            try {
+                $method->invoke($controller);
+            } catch (\Throwable $e) {
+                // not runnable without a crud panel
+            }
+        }
+        return $controller;
     }
 
     private function call(object $controller, string $method, array $arguments = []): mixed
@@ -175,33 +205,43 @@ class ApiSpecBuilder
     }
 
     /**
-     * Whether the api refuses this route: the controller hasn't declared its api attributes (or a transformer), see JsonApiSupport
+     * Whether the api refuses this route. Only a secret without an explicit opt in is refused: an operation with no
+     * registered attributes simply exposes only its id, see JsonApiSupport
      */
     private function isBlocked(Route $route): bool
     {
-        // auth routes and controllers which aren't gated
         if (!$controller = $this->controller($route)) {
             return false;
         }
-        $declared = $this->call($controller, 'jsonApiAttributes') !== null || $this->call($controller, 'jsonApiTransformer');
+        // revealing a secret needs an explicit opt in, see SecretOperation (the secret attribute is only known at request time,
+        // so any opt in counts here)
         return match ($route->getAction('operation')) {
-            'list', 'show', 'create', 'update', 'delete' => !$declared,
-            // revealing a secret needs an explicit opt in, see SecretOperation (the secret attribute is only known at request time,
-            // so any opt in counts here)
-            'secret' => !property_exists($controller, 'json_api_allow_sensitive')
-                || empty((new \ReflectionProperty($controller, 'json_api_allow_sensitive'))->getValue($controller)),
+            'secret' => !method_exists($controller, 'jsonApiSensitiveAllowlist')
+                || empty($controller::jsonApiSensitiveAllowlist()),
             default => false,
         };
     }
 
-    /** @return array<string, array> the exposed attributes with a json schema each */
+    /** Whether the operation declares a list as its resultset, see JsonApiSupport::registerApiAttributes() */
+    private function isList(Route $route, string $operation): bool
+    {
+        $controller = $this->controller($route);
+        if ($controller && method_exists($controller, 'jsonApiOperationIsList')) {
+            return (bool)$this->call($controller, 'jsonApiOperationIsList', [$operation]);
+        }
+        return $operation === 'list';
+    }
+
+    /** @return array<string, array> the attributes the endpoint's operation exposes with a json schema each */
     private function attributes(Route $route, string $basename): array
     {
         $controller = $this->controller($route);
-        $attributes = $controller ? $this->call($controller, 'jsonApiAttributes') : null;
+        $operation = $route->getAction('api_operation') ?? $route->getAction('operation');
+        $attributes = $controller ? $this->call($controller, 'jsonApiAttributes', [$operation]) : [];
         if (!$attributes) {
             return [];
         }
+        $types = $controller ? $this->call($controller, 'jsonApiAttributeTypes', [$operation]) : [];
         $columns = [];
         try {
             $model = new (ControllerHelper::getControllerConfigByBasename($basename)['model']);
@@ -214,10 +254,14 @@ class ApiSpecBuilder
         $result = [];
         foreach ($attributes as $key => $value) {
             if (is_int($key)) {
-                $result[$value] = isset($columns[$value]) ? $this->columnSchema($columns[$value]) : [];
+                $name = $value;
+                $schema = isset($columns[$name]) ? $this->columnSchema($columns[$name]) : [];
             } else {
-                $result[$key] = $value instanceof \Closure ? [] : $this->literalSchema($value);
+                $name = $key;
+                $schema = $value instanceof \Closure ? [] : $this->literalSchema($value);
             }
+            // a manually declared type wins, it is how computed or non column attributes are documented
+            $result[$name] = $types[$name] ?? $schema;
         }
         return $result;
     }
@@ -266,20 +310,33 @@ class ApiSpecBuilder
         return $this->fieldCache[$key] = $this->readFields($route, $class, $operation);
     }
 
+    /** The form request the operation registered with registerApiRequest(), null if it didn't */
+    private function registeredRequest(Route $route, string $operation): ?string
+    {
+        $controller = $this->controller($route);
+        if (!$controller || !method_exists($controller, 'jsonApiRequestClass')) {
+            return null;
+        }
+        return $this->call($controller, 'jsonApiRequestClass', [$operation]);
+    }
+
     private function readFields(Route $route, string $class, string $operation): ?array
     {
         try {
-            $requestClass = $this->formRequestClass($route, $class);
-            if (!$requestClass || !is_subclass_of($requestClass, CreateUpdateRequest::class)) {
+            $registered = $this->registeredRequest($route, $operation);
+            $requestClass = $registered ?? $this->formRequestClass($route, $class);
+            if (!$requestClass || (!$registered && !is_subclass_of($requestClass, CreateUpdateRequest::class))) {
                 $this->warnings[] = "$class doesn't set a CreateUpdateRequest with \$this->crud->setValidation() in setup(), "
                     . "so the $operation body of " . Str::after((string)$route->getName(), self::PREFIX) . " is left empty"
                     . ($requestClass ? " (it sets $requestClass)" : '');
                 return null;
             }
-            $rules = $this->withRequest($route, $operation == 'create' ? 'POST' : 'PUT', function () use ($requestClass, $operation) {
-                $request = new $requestClass();
-                return $operation == 'create' ? $request->getCreateRules() : $request->getUpdateRules();
-            });
+            $method = match ($operation) {
+                'create' => 'POST',
+                'update' => 'PUT',
+                default => array_values(array_diff($route->methods(), ['HEAD']))[0] ?? 'POST',
+            };
+            $rules = $this->withRequest($route, $method, fn() => OperationRequest::rules(new $requestClass(), $operation));
             return RuleSchema::fields($rules, config('tenant.foreign_key'));
         } catch (\Throwable $e) {
             $this->warnings[] = "Could not read the $operation rules of $class ({$e->getMessage()}), its body is left empty";

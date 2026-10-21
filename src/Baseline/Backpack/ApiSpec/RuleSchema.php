@@ -116,7 +116,10 @@ class RuleSchema
                     $schema['format'] = 'password';
                     break;
                 case 'in':
-                    $schema['enum'] = array_map('strval', str_getcsv($parameters, ',', '"', ''));
+                    // a bare "in" has no values: free text, not a drop down with one empty option
+                    if (trim($parameters) !== '') {
+                        $schema['enum'] = array_map('strval', str_getcsv($parameters, ',', '"', ''));
+                    }
                     break;
                 case 'min':
                 case 'max':

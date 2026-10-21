@@ -14,6 +14,11 @@ class JsonApiResponse
         return new JsonResponse($document, $status, $headers + ['Content-Type' => JsonApiRequest::MEDIA_TYPE]);
     }
 
+    public static function success($data): JsonResponse
+    {
+        return self::document(['data' => $data]);
+    }
+
     public static function noContent(): JsonResponse
     {
         return new JsonResponse(null, 204, ['Content-Type' => JsonApiRequest::MEDIA_TYPE]);

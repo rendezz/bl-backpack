@@ -116,6 +116,18 @@ class ControllerHelper
     }
 
     /**
+     * Controllers opt in to api routes with 'json_api_routes' => true in $crud_config. The default is false.
+     */
+    public static function hasJsonApiRoutes($controller): bool
+    {
+        $class = ltrim(explode('@', (string)$controller)[0], '\\');
+        if (!class_exists($class) || !isset($class::$crud_config)) {
+            return false;
+        }
+        return (bool)($class::$crud_config['json_api_routes'] ?? false);
+    }
+
+    /**
      * Controllers can opt out of api routes by declaring a property listing the route names to skip, e.g.
      * protected $excludeApiRoutes = ['destroy', 'search'];
      * Names are the route name suffixes: index, search, show, create, update, destroy, secret.
@@ -147,7 +159,7 @@ class ControllerHelper
      */
     static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [], ?string $apiOperation = null, ?string $apiDocumentation = null, ?string $apiCollectionDocumentation = null)
     {
-        if (!self::apiEnabled()) {
+        if (!self::apiEnabled() || !self::hasJsonApiRoutes($controller)) {
             return;
         }
         if (self::isApiRouteExcluded($controller, $name)) {

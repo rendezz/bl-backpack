@@ -61,7 +61,7 @@ trait SecretOperation
     public function secret() {
         // Check access
         $this->checkAccessOrFail();
-        // revealing a secret through the api has to be a conscious decision, list the attribute in $json_api_allow_sensitive
+        // revealing a secret through the api has to be a conscious decision, list the attribute in $crud_config['json_api_allow_sensitive']
         if (JsonApiRequest::isJsonApi() && !$this->jsonApiAllowsSensitive($this->getSecretAttribute())) {
             return JsonApiResponse::error(403, 'Forbidden', 'This secret is not available through the API');
         }

@@ -5,8 +5,8 @@ namespace Baseline\Backpack\JsonApi;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Helpers for a controller's api attribute list (apiAttributes()), which is an allowlist of everything the api returns.
- * It uses the same format as the fetch_attributes of the FetchOperation:
+ * Helpers for a controller's registered api attributes, an allowlist of everything the api returns (none registered
+ * means only the id is returned). It uses the same format as the fetch_attributes of the FetchOperation:
  *  - 'name'                  a model attribute
  *  - 'label' => fn($entry)   a computed value (must be a Closure)
  *  - 'label' => 'literal'    a fixed value
@@ -61,12 +61,13 @@ class ApiAttributes
             && (in_array($name, $hidden, true) || self::isSensitiveName((string)$name))));
     }
 
-    public static function build(Model $entry, array $attributes): array
+    /** @param Model|array $entry a model, or an associative array whose keys play the part of the attributes */
+    public static function build(Model|array $entry, array $attributes): array
     {
         $result = [];
         foreach ($attributes as $key => $value) {
             if (is_int($key)) {
-                $result[$value] = $entry->getAttribute($value);
+                $result[$value] = is_array($entry) ? ($entry[$value] ?? null) : $entry->getAttribute($value);
             } else {
                 $result[$key] = $value instanceof \Closure ? $value($entry) : $value;
             }

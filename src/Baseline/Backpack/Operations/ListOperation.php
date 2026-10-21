@@ -77,7 +77,7 @@ trait ListOperation
             '/{' . $routeName . '}',
             'showJsonApiEntry',
             'list',
-            [$routeName => '^(?!create$|json_fetch$)[^/]+$'],
+            [$routeName => '^\d+$'], // only integers
             'show',
             $this->apiDocumentation('show'),
             $this->apiDocumentation()

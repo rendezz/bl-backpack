@@ -63,6 +63,7 @@ class {{ $model }}Controller extends CrudController
         'entity_name_strings' => ['{{ $name_singular }}', '{{ $name_plural }}'],
         'basename' => '{{ $basename }}',
         'icon' => 'la-cog',
+        'json_api_routes' => false, // true adds the JSON:API routes for this controller (default false)
         @if($route_parent ?? false)'parent' => '{{ $route_parent }}', // optional
 
         // The button menu items on parents
@@ -89,17 +90,34 @@ class {{ $model }}Controller extends CrudController
     }
 
     /**
-     * Everything the API returns, and the only attributes it can filter or sort on. The API is default deny, so review
-     * this list for anything which shouldn't leave the system. Computed values are allowed:
-     * 'status' => fn($entry) => $entry->status->label()
+     * Everything the API returns, and the only attributes it can filter or sort on. The API is default deny, an operation
+     * without a registration only exposes its id, so review this list for anything which shouldn't leave the system.
+     * Computed values are allowed: 'status' => fn($entry) => $entry->status->label()
      */
-    public function apiAttributes(): array
-    {
-        return [
+    private const API_ATTRIBUTES = [
 @foreach(\Baseline\Backpack\JsonApi\ApiAttributes::exposable($fields ?? []) as $field)
-            '{{ $field }}',
+        '{{ $field }}',
 @endforeach
-        ];
+    ];
+
+    protected function setupListDefaults()
+    {
+        $this->registerApiAttributes('list', self::API_ATTRIBUTES);
+    }
+
+    protected function setupShowDefaults()
+    {
+        $this->registerApiAttributes('show', self::API_ATTRIBUTES);
+    }
+
+    protected function setupCreateDefaults()
+    {
+        $this->registerApiAttributes('create', self::API_ATTRIBUTES);
+    }
+
+    protected function setupUpdateDefaults()
+    {
+        $this->registerApiAttributes('update', self::API_ATTRIBUTES);
     }
 
 @if(in_array('list',$operations))

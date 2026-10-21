@@ -10,17 +10,16 @@ namespace Baseline\Backpack\Controller;
 
 
 use App\Helpers\ClassHelper;
-use Backpack\CRUD\app\Library\CrudPanel\Hooks\Facades\LifecycleHook;
 use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Helpers\ControllerHelper;
-use Baseline\Backpack\JsonApi\JsonApiRequest;
-use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Baseline\Backpack\Helpers\RouteHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
+use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Hash;
 use Intervention\Image\Facades\Image;
 use Prologue\Alerts\Facades\Alert;
 
@@ -61,13 +60,13 @@ trait BaselineCoreController
         $this->crud->setModel($config['model']);
         $this->crud->setRoute(RouteHelper::parseRoute($config['full_route']));
         $this->crud->setEntityNameStrings($config['entity_name_strings'][0], $config['entity_name_strings'][1]);
-        if($config['map_parents'] ?? null) {
-            foreach($config['map_parents'] as $parent => $map) {
+        if ($config['map_parents'] ?? null) {
+            foreach ($config['map_parents'] as $parent => $map) {
                 $this->mapParentToAlternateId($this, $parent, $map);
             }
         }
-        if($config['ignore_parents'] ?? null) {
-            foreach($config['ignore_parents'] as $parent) {
+        if ($config['ignore_parents'] ?? null) {
+            foreach ($config['ignore_parents'] as $parent) {
                 $this->ignoreParentsWithEntries($this, $parent);
             }
         }        // limits the where queries to tenant and parents
@@ -77,8 +76,24 @@ trait BaselineCoreController
 
         $this->runAdditionalSetups();
     }
-    
-    public function setupCrudPanelDefaults() {
+
+    public function runAdditionalSetups()
+    {
+        preg_match_all('/(?<=^|;)setup([^;]+?)Controller(;|$)/', implode(';', get_class_methods($this)), $matches);
+
+        if (count($matches[1])) {
+            foreach ($matches[1] as $methodCore) {
+                // this is now a backpack method (that calls our methods, so recurse to death if we call it)
+                if ($methodCore != 'Crud') {
+//                    Log::debug("Running method 'setup".$methodName."Controller'");
+                    $this->{'setup' . $methodCore . 'Controller'}();
+                }
+            }
+        }
+    }
+
+    public function setupCrudPanelDefaults()
+    {
         $crud = $this->crud;
 //        $crud->controller = null;
         $crud->stylesheets = [];
@@ -95,20 +110,6 @@ trait BaselineCoreController
         $crud->data = [];
         $crud->basename = "";
         $crud->baseroute = "";
-    }
-
-    public function runAdditionalSetups() {
-        preg_match_all('/(?<=^|;)setup([^;]+?)Controller(;|$)/', implode(';', get_class_methods($this)), $matches);
-
-        if (count($matches[1])) {
-            foreach ($matches[1] as $methodCore) {
-                // this is now a backpack method (that calls our methods, so recurse to death if we call it)
-                if($methodCore != 'Crud') {
-//                    Log::debug("Running method 'setup".$methodName."Controller'");
-                    $this->{'setup'.$methodCore.'Controller'}();
-                }
-            }
-        }
     }
 
     public function getId()
@@ -141,9 +142,9 @@ trait BaselineCoreController
                         $descriptor_attribute = $config['descriptor_attribute'] ?? 'name';
                         // we hunt for the name, otherwise we default to the entity name
                         $breadcrumbs[$model::findOrFail($part)->{$descriptor_attribute} ??
-                        $model::findOrFail($part)->username ??
-                        $model::findOrFail($part)->basename ??
-                        ucwords($config['entity_name_strings'][0])] = ($method ? url(($config['baseroute'] ?? config('backpack.base.route_prefix'))
+                            $model::findOrFail($part)->username ??
+                            $model::findOrFail($part)->basename ??
+                            ucwords($config['entity_name_strings'][0])] = ($method ? url(($config['baseroute'] ?? config('backpack.base.route_prefix'))
                             . "/" . RouteHelper::parseRoute($config['route']) . "/$part/$method") : false);
                         $last_config = $config;
                     }
@@ -199,7 +200,7 @@ trait BaselineCoreController
         foreach (Route::current()->parameters() as $parameter => $value) {
             if ($parameter != $this->basename && !($this->ignore_parents[$this->basename][$parameter] ?? null)) {
                 if (($this->map_parents[$this->basename][$parameter] ?? null) !== null) {
-                    $merge[$this->map_parents[$this->basename][$parameter]."_id"] = $value;
+                    $merge[$this->map_parents[$this->basename][$parameter] . "_id"] = $value;
                 } else {
                     $merge[$parameter . "_id"] = $value;
                 }
@@ -224,12 +225,12 @@ trait BaselineCoreController
         // Adds all the parameters from the route
         foreach ($parameters as $parameter => $value) {
             if ($parameter != $this->basename) {
-                if($this->ignore_parents[$this->basename][$parameter] ?? null) {
+                if ($this->ignore_parents[$this->basename][$parameter] ?? null) {
                     //Log::warning("We don't add parents who are ignored as fields");
                 } elseif (($this->map_parents[$controller->basename][$parameter] ?? null) !== null) {
                     // map a parent to another foreign key
-                    $this->crud->addField(['name' => $this->map_parents[$this->basename][$parameter]."_id", 'type' => 'hidden']);
-                }else {
+                    $this->crud->addField(['name' => $this->map_parents[$this->basename][$parameter] . "_id", 'type' => 'hidden']);
+                } else {
                     $this->crud->addField(['name' => $parameter . "_id", 'type' => 'hidden']);
                 }
             }
@@ -238,6 +239,68 @@ trait BaselineCoreController
 
     }
 
+    function removeInputIfBlank($input)
+    {
+        if (request()->input($input) === "") {
+            $this->crud->getRequest()->request->remove($input);
+        }
+    }
+
+    public function convertBase64ImageToResponse($image_data, $width = null, $height = null)
+    {
+        $data = explode(',', $image_data);
+        $content = base64_decode($data[1]);
+        $meta = [];
+        if (preg_match('/data:(.*);base64/', $data[0], $meta)) {
+            $types = explode('/', $meta[1]);
+            $img = Image::make($image_data);
+            if ($width && $height) {
+                $img->resize($width, $height);
+            } else if ($width || $height) {
+                $img->resize($width, $height, function (Constraint $constraint) {
+                    $constraint->aspectRatio();
+                });
+            }
+            $response = $img->response()
+                //response(base64_decode($data[1]))
+                ->setStatusCode(200)
+                //->header('Content-Type', $meta[1])
+                ->header('Content-disposition', 'attachment; filename="avatar.' . $types[1] . '"');
+            return $response;
+        }
+        abort(404);
+    }
+
+    public function addVeto(\Closure $checkVeto, string $vetoMessage)
+    {
+        $operation = $this->crud->getCurrentOperation();
+        $this->vetos[$operation] ??= [];
+        $this->vetos[$operation][] = [
+            'check_veto' => $checkVeto,
+            'veto_message' => $vetoMessage,
+        ];
+    }
+
+    public function addScriptlet($scriptlet)
+    {
+        $this->crud->scriptlets[] = $scriptlet;
+    }
+
+    public function addScript($script)
+    {
+//        $this->crud->scripts[] = $script;
+        Widget::add()->type('script')->content($script);
+    }
+
+    public function addStyleSheet($style)
+    {
+//        $this->crud->stylesheets[] = $style;
+        Widget::add()->type('style')->content($style);
+    }
+
+    /*
+     * Call this in the store/update to add the field and add the value to the request
+     */
 
     /**
      * Checks if a CRUD action is successful or not, helps with post processing of a CRUD request
@@ -254,23 +317,12 @@ trait BaselineCoreController
         return $return === "1" || is_array($return) || preg_match('/^HTTP\/1\.[0-9] 302 Found/', $return);
     }
 
-    protected function getParentId($basename = null)
-    {
-        if($basename == null) { $basename = collect(\Illuminate\Support\Facades\Route::current()->parameterNames())->last(); }
-        if (in_array($basename, Route::current()->parameterNames())) {
-            $parent = Route::current()->parameter($basename);
-            return $parent;
-        } else {
-            throw new \Exception('Failed to find parent of type ' . $basename);
-        }
-    }
-
     protected function getParentObject($basename = null)
     {
-        if($basename == null) {
+        if ($basename == null) {
             $paramNames = collect(\Illuminate\Support\Facades\Route::current()->parameterNames());
-            foreach($paramNames->reverse() as $param) {
-                if($param != $this->basename) {
+            foreach ($paramNames->reverse() as $param) {
+                if ($param != $this->basename) {
                     $basename = $param;
                     break;
                 }
@@ -280,28 +332,23 @@ trait BaselineCoreController
         $config = ControllerHelper::getControllerConfigByBasename($basename);
         if ($id && $config) {
             $model = $config['model'];
-            return $model::findOrFail($id);
+            return $model::find($id);
         } else {
             throw new \Exception('Failed to find parent of type ' . $basename);
         }
     }
 
-    function removeInputIfBlank($input)
+    protected function getParentId($basename = null)
     {
-        if (request()->input($input) === "") {
-            $this->crud->getRequest()->request->remove($input);
+        if ($basename == null) {
+            $basename = collect(\Illuminate\Support\Facades\Route::current()->parameterNames())->last();
         }
-    }
-
-    /**
-     * This adds a field to the submitted fields that is preset (like an upstream client_id)
-     *
-     * @param $field_name string the name of the field
-     * @param $value string the preset value of the field
-     */
-    protected function addPresetField($field_name, $value, $options = [])
-    {
-        $this->preset_fields[$field_name] = ['value' => $value, 'options' => $options];
+        if (in_array($basename, Route::current()->parameterNames())) {
+            $parent = Route::current()->parameter($basename);
+            return $parent;
+        } else {
+            throw new \Exception('Failed to find parent of type ' . $basename);
+        }
     }
 
     /**
@@ -319,12 +366,13 @@ trait BaselineCoreController
     }
 
     /*
-     * Call this in the store/update to add the field and add the value to the request
+     * This method is for 1 way hashing of a password.  set encrypt on the field and we will hash it irreversably
      */
-    protected function addJustInTimeField($field,$value,$other_attributes = [])
+
+    protected function addJustInTimeField($field, $value, $other_attributes = [])
     {
         // this is required because we don't submit to SQL any fields which  aren't added to the field list
-        $this->crud->addField(array_merge($other_attributes,['name' => $field, 'type' => 'hidden', 'value' => $value]));
+        $this->crud->addField(array_merge($other_attributes, ['name' => $field, 'type' => 'hidden', 'value' => $value]));
         // This sets it in the request
         request()->merge([$field => $value]);
     }
@@ -365,22 +413,31 @@ trait BaselineCoreController
         $this->default_fields[] = $field;
     }
 
-    /*
-     * This method is for 1 way hashing of a password.  set encrypt on the field and we will hash it irreversably
+    /**
+     * This adds a field to the submitted fields that is preset (like an upstream client_id)
+     *
+     * @param $field_name string the name of the field
+     * @param $value string the preset value of the field
      */
-    protected function prepareEncryptedFieldsForDB() {
+    protected function addPresetField($field_name, $value, $options = [])
+    {
+        $this->preset_fields[$field_name] = ['value' => $value, 'options' => $options];
+    }
+
+    protected function prepareEncryptedFieldsForDB()
+    {
         foreach ($this->crud->fields() as $name => $field) {
-            if(isset($field['encrypt']) && $field['encrypt']) {
+            if (isset($field['encrypt']) && $field['encrypt']) {
                 // check if they are equal (if they are, we need to equalise the hash as well)
                 $original_value = request()->input($field['name']);
                 request()->merge([$field['name'] => Hash::make($original_value)]);
-                if($field['type'] == 'confirmed_password') {
-                    if($original_value == request()->input($field['name']."_confirmation")) {
+                if ($field['type'] == 'confirmed_password') {
+                    if ($original_value == request()->input($field['name'] . "_confirmation")) {
                         // hashes have to be the same because passwords are the same
-                        request()->merge([$field['name']."_confirmation" => request()->input($field['name'])]);
+                        request()->merge([$field['name'] . "_confirmation" => request()->input($field['name'])]);
                     } else {
                         // hashes will be different but passwords were as well
-                        request()->merge([$field['name']."_confirmation" => Hash::make(request()->input($field['name']."_confirmation"))]);
+                        request()->merge([$field['name'] . "_confirmation" => Hash::make(request()->input($field['name'] . "_confirmation"))]);
                     }
                 } else {
                 }
@@ -414,7 +471,7 @@ trait BaselineCoreController
         if ($this->dependency_fields) {
             //$this->crud->scriptlets[] = view('bl-backpack.js.field_management', ["fields" => $this->dependency_fields]);
             $this->crud->scripts[] = '/bl-backpack/js/field_management.js';
-            $this->crud->scriptlets[] = '$(function() { fm_apply('.json_encode($this->dependency_fields, JSON_HEX_TAG).'); })';
+            $this->crud->scriptlets[] = '$(function() { fm_apply(' . json_encode($this->dependency_fields, JSON_HEX_TAG) . '); })';
         }
         // If we have a confimed_password field, then we need this view to manage it.
         $confirmed_password_fields = [];
@@ -428,13 +485,17 @@ trait BaselineCoreController
         }
     }
 
-    protected function addTransform($field,$callback) {
+    // this method checks the model and if it has encryptable on it, it looks through for fake fields to encrypt.
+
+    protected function addTransform($field, $callback)
+    {
         $this->transforms[$field][] = $callback;
     }
 
-    protected function processTransforms() {
-        foreach($this->transforms as $field => $callbacks) {
-            foreach($callbacks as $callback) {
+    protected function processTransforms()
+    {
+        foreach ($this->transforms as $field => $callbacks) {
+            foreach ($callbacks as $callback) {
                 request()->merge([$field => $callback(request()->input($field))]);
             }
         }
@@ -443,39 +504,9 @@ trait BaselineCoreController
     protected function setSubHeading($subheading)
     {
         $this->subheading = $subheading;
+        $this->crud?->setSubheading($subheading);
     }
 
-    private function fixFakeListsFromRepeatableField($new_field, $repeatable_field)
-    {
-        request()->merge([$new_field => request()->input($repeatable_field)]);
-    }
-
-    public function convertBase64ImageToResponse($image_data, $width = null,$height = null)
-    {
-        $data = explode(',', $image_data);
-        $content = base64_decode($data[1]);
-        $meta = [];
-        if (preg_match('/data:(.*);base64/', $data[0], $meta)) {
-            $types = explode('/', $meta[1]);
-            $img = Image::make($image_data);
-            if($width && $height) {
-                $img->resize($width,$height);
-            } else if($width || $height) {
-                $img->resize($width,$height, function(Constraint $constraint) {
-                    $constraint->aspectRatio();
-                });
-            }
-            $response = $img->response()
-                //response(base64_decode($data[1]))
-                ->setStatusCode(200)
-                //->header('Content-Type', $meta[1])
-                ->header('Content-disposition', 'attachment; filename="avatar.' . $types[1] . '"');
-            return $response;
-        }
-        abort(404);
-    }
-
-    // this method checks the model and if it has encryptable on it, it looks through for fake fields to encrypt.
     protected function applyEncryptableOnFakeFields()
     {
         $model = $this->crud->model;
@@ -495,8 +526,8 @@ trait BaselineCoreController
                             $encrypted_value = Crypt::encrypt($value);
                             request()->merge([$encrypt_me => $encrypted_value]);
                             // if its a confirmed password field, we also need to encrypt the confirmed value if the values match
-                            if (isset($field['type']) && $field['type'] == 'confirmed_password' && request()->input($encrypt_me."_confirmation") == $value) {
-                                request()->merge([$encrypt_me."_confirmation" => $encrypted_value]);
+                            if (isset($field['type']) && $field['type'] == 'confirmed_password' && request()->input($encrypt_me . "_confirmation") == $value) {
+                                request()->merge([$encrypt_me . "_confirmation" => $encrypted_value]);
                             }
                         }
                     }
@@ -504,7 +535,6 @@ trait BaselineCoreController
             }
         }
     }
-
 
     protected function fixConfirmedPasswordsInFakeFields()
     {
@@ -520,32 +550,26 @@ trait BaselineCoreController
         }
     }
 
-    protected function saveReturnAddress($current_id = 'create', $input_name = 'return_address') {
-        if($return = request()->input($input_name)) {
-            session([$this->basename.'.'.$current_id.'.return_address' => $return]);
+    protected function saveReturnAddress($current_id = 'create', $input_name = 'return_address')
+    {
+        if ($return = request()->input($input_name)) {
+            session([$this->basename . '.' . $current_id . '.return_address' => $return]);
         }
     }
 
-    protected function getReturnAddress($current_id = 'create') {
-        if($return = request()->session()->pull($this->basename.'.'.$current_id.'.return_address')) {
+    protected function getReturnAddress($current_id = 'create')
+    {
+        if ($return = request()->session()->pull($this->basename . '.' . $current_id . '.return_address')) {
             return $return;
         }
         return null;
     }
-    public function addVeto(\Closure $checkVeto, string $vetoMessage)
+
+    protected function checkVetos()
     {
         $operation = $this->crud->getCurrentOperation();
-        $this->vetos[$operation] ??= [];
-        $this->vetos[$operation][] = [
-            'check_veto' => $checkVeto,
-            'veto_message' => $vetoMessage,
-        ];
-    }
-
-    protected function checkVetos() {
-        $operation = $this->crud->getCurrentOperation();
-        foreach($this->vetos[$operation] ?? [] as $veto) {
-            if(($veto['check_veto'])()) {
+        foreach ($this->vetos[$operation] ?? [] as $veto) {
+            if (($veto['check_veto'])()) {
                 if (JsonApiRequest::isJsonApi()) {
                     return JsonApiResponse::error(409, 'Conflict', $veto['veto_message']);
                 }
@@ -556,18 +580,11 @@ trait BaselineCoreController
                 return redirect()->back()->withInput();
             }
         }
-        return  null;
+        return null;
     }
 
-    public function addScriptlet($scriptlet) {
-        $this->crud->scriptlets[] = $scriptlet;
-    }
-    public function addScript($script) {
-//        $this->crud->scripts[] = $script;
-        Widget::add()->type('script')->content($script);
-    }
-    public function addStyleSheet($style) {
-//        $this->crud->stylesheets[] = $style;
-        Widget::add()->type('style')->content($style);
+    private function fixFakeListsFromRepeatableField($new_field, $repeatable_field)
+    {
+        request()->merge([$new_field => request()->input($repeatable_field)]);
     }
 }
