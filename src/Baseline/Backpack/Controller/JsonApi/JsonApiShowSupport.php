@@ -1,6 +1,6 @@
 <?php
 
-namespace Baseline\Backpack\Controller;
+namespace Baseline\Backpack\Controller\JsonApi;
 
 /**
  * JSON:API support for single-resource reads.

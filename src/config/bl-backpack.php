@@ -19,6 +19,10 @@ return [
         'include_global' => false,
         // url prefix for all api routes (the token endpoints are POST {prefix}/auth/login, /logout, /refresh)
         'prefix' => 'api/bl-backpack/v1',
+        // url prefix for the auth routes (the token endpoints are POST {prefix}/{auth_route_group}/login, /logout, /refresh)
+        'auth_route_group' => 'auth',
+        // the name of the key holding the bearer token in the login and refresh responses
+        'token_key' => 'token',
         // links to the documentation of the api, added to the generated OpenAPI (externalDocs of the tags and operations)
         // and Postman (descriptions) specs. A controller can also define apiDocs(): array, same format as 'links[basename]'
         'docs' => [

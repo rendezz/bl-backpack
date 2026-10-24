@@ -8,14 +8,21 @@ use Illuminate\Support\Str;
 /** Turns the description of ApiSpecBuilder into a Postman v2.1 collection and environment */
 class PostmanRenderer
 {
-    public const BASE_URL = '{{bl_backpack_base_url}}';
-    public const TOKEN = 'bl_backpack_token';
+    /** @param string $variablePrefix prefix of the environment and collection variables, e.g. bl_backpack_ */
+    public function __construct(private readonly string $variablePrefix = ApiSpecBuilder::VARIABLE_PREFIX)
+    {
+    }
+
+    private function variable(string $name): string
+    {
+        return $this->variablePrefix . $name;
+    }
 
     public function collection(array $spec, string $name): array
     {
         $authFolder = [
             'name' => 'Auth',
-            'item' => array_map(fn($e) => $this->withDocs($this->authItem($e), $e), $spec['auth']),
+            'item' => array_map(fn($e) => $this->withDocs($this->authItem($e, $spec['auth_example'] ?? [], $spec['token_key'] ?? 'token'), $e), $spec['auth']),
         ];
         if (!empty($spec['auth_documentation'])) {
             $authFolder['description'] = $spec['auth_documentation'];
@@ -72,7 +79,7 @@ class PostmanRenderer
                 'schema' => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
             ],
             'variable' => $variables,
-            'auth' => ['type' => 'bearer', 'bearer' => [['key' => 'token', 'value' => '{{' . self::TOKEN . '}}', 'type' => 'string']]],
+            'auth' => ['type' => 'bearer', 'bearer' => [['key' => 'token', 'value' => '{{' . $this->variable('token') . '}}', 'type' => 'string']]],
             'item' => $items,
         ];
     }
@@ -101,10 +108,10 @@ class PostmanRenderer
         return [
             'name' => $name,
             'values' => [
-                ['key' => 'bl_backpack_base_url', 'value' => $baseUrl, 'type' => 'default', 'enabled' => true],
-                ['key' => 'bl_backpack_username', 'value' => '', 'type' => 'default', 'enabled' => true],
-                ['key' => 'bl_backpack_password', 'value' => '', 'type' => 'secret', 'enabled' => true],
-                ['key' => self::TOKEN, 'value' => '', 'type' => 'secret', 'enabled' => true],
+                ['key' => $this->variable('base_url'), 'value' => $baseUrl, 'type' => 'default', 'enabled' => true],
+                ['key' => $this->variable('username'), 'value' => '', 'type' => 'default', 'enabled' => true],
+                ['key' => $this->variable('password'), 'value' => '', 'type' => 'secret', 'enabled' => true],
+                ['key' => $this->variable('token'), 'value' => '', 'type' => 'secret', 'enabled' => true],
             ],
             '_postman_variable_scope' => 'environment',
         ];
@@ -122,8 +129,8 @@ class PostmanRenderer
             'method' => $endpoint['method'],
             'header' => [['key' => 'Accept', 'value' => JsonApiRequest::MEDIA_TYPE]],
             'url' => [
-                'raw' => self::BASE_URL . '/' . implode('/', $path),
-                'host' => [self::BASE_URL],
+                'raw' => '{{' . $this->variable('base_url') . '}}/' . implode('/', $path),
+                'host' => ['{{' . $this->variable('base_url') . '}}'],
                 'path' => $path,
             ],
         ];
@@ -147,11 +154,11 @@ class PostmanRenderer
         return $request;
     }
 
-    private function authItem(array $endpoint): array
+    private function authItem(array $endpoint, array $authExample = [], string $tokenKey = 'token'): array
     {
         $name = $endpoint['name'];
         $request = $this->request($endpoint, $name == 'login'
-            ? [backpack_authentication_column() => '{{bl_backpack_username}}', 'password' => '{{bl_backpack_password}}', 'device_name' => 'postman']
+            ? [backpack_authentication_column() => '{{' . $this->variable('username') . '}}', 'password' => '{{' . $this->variable('password') . '}}', 'device_name' => 'postman']
             : null);
         // auth endpoints answer plain JSON, not JSON:API
         $request['header'] = [['key' => 'Accept', 'value' => 'application/json']];
@@ -161,14 +168,33 @@ class PostmanRenderer
         if ($name == 'login') {
             $request['auth'] = ['type' => 'noauth'];
         }
+        $token = $this->variable('token');
         $script = $name == 'logout'
-            ? "pm.environment.unset('" . self::TOKEN . "');"
-            : "if (pm.response.code === 200) {\n    pm.environment.set('" . self::TOKEN . "', pm.response.json().token);\n}";
-        return [
+            ? "pm.environment.unset('$token');"
+            : "if (pm.response.code === 200) {\n    pm.environment.set('$token', pm.response.json()[" . json_encode($tokenKey) . "]);\n}";
+        $item = [
             'name' => ucfirst($name),
             'event' => [['listen' => 'test', 'script' => ['type' => 'text/javascript', 'exec' => explode("\n", $script)]]],
             'request' => $request,
         ];
+        if ($name != 'logout') {
+            $body = ($authExample + [
+                $tokenKey => '1|aBcDeFgHiJkLmNoPqRsTuVwXyZ',
+                'token_type' => 'Bearer',
+                'expires_at' => '2030-01-01T00:00:00+00:00',
+            ]);
+            $item['response'] = [[
+                'name' => 'Success',
+                'originalRequest' => $request,
+                'status' => 'OK',
+                'code' => 200,
+                '_postman_previewlanguage' => 'json',
+                'header' => [['key' => 'Content-Type', 'value' => 'application/json']],
+                'body' => json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            ]];
+        }
+
+        return $item;
     }
 
     private function crudItem(array $endpoint, string $basename, array $resource): array
@@ -201,6 +227,9 @@ class PostmanRenderer
         }
         if ($operation == 'list' && $endpoint['method'] == 'GET') {
             $query = ['page[number]' => '1', 'page[size]' => '25', 'sort' => '-id', 'filter[column][contains]' => ''];
+        }
+        if (!empty($endpoint['relationships']) && $endpoint['method'] == 'GET') {
+            $query['include'] = implode(',', array_keys($endpoint['relationships']));
         }
         $item = [
             'name' => $endpoint['name'] . ' (' . $endpoint['method'] . ')',

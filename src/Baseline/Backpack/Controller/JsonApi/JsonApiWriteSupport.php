@@ -1,6 +1,6 @@
 <?php
 
-namespace Baseline\Backpack\Controller;
+namespace Baseline\Backpack\Controller\JsonApi;
 
 use Baseline\Backpack\JsonApi\JsonApiRequest;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;

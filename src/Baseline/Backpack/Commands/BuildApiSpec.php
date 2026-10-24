@@ -11,8 +11,9 @@ class BuildApiSpec extends Command
 {
     protected $signature = 'bl-backpack:api_spec
                             {--output-dir= : Directory for the files, defaults to public/bl-backpack/api}
-                            {--base-url= : Server url of the spec and bl_backpack_base_url in the environment, defaults to app.url}
+                            {--base-url= : Server url of the spec and the base url variable in the environment, defaults to app.url}
                             {--name= : The name of the api, defaults to bl-backpack.api.name}
+                            {--variable-prefix= : Prefix of the variables in the postman collection and environment, defaults to bl_backpack_}
                             {--only= : Comma separated formats to write: openapi, postman (default: both)}';
 
     protected $aliases = ['bl-backpack:postman'];
@@ -31,7 +32,13 @@ class BuildApiSpec extends Command
             return self::FAILURE;
         }
 
-        $spec = (new ApiSpecBuilder())->build();
+        $variablePrefix = $this->option('variable-prefix') ?: ApiSpecBuilder::VARIABLE_PREFIX;
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $variablePrefix)) {
+            $this->error("Invalid variable prefix '$variablePrefix', use letters, digits and underscores (not starting with a digit)");
+            return self::FAILURE;
+        }
+
+        $spec = (new ApiSpecBuilder($variablePrefix))->build();
         foreach ($spec['blocked'] as $route) {
             $this->line("<comment>Skipping $route, the api refuses it (a secret without \$crud_config['json_api_allow_sensitive'])</comment>", null, 'v');
         }
@@ -57,7 +64,7 @@ class BuildApiSpec extends Command
             $write('openapi.json', (new OpenApiRenderer())->render($spec, $name, $baseUrl, (string)config('bl-backpack.api.version', '1.0.0')));
         }
         if (in_array('postman', $formats)) {
-            $postman = new PostmanRenderer();
+            $postman = new PostmanRenderer($spec['variable_prefix']);
             $write('bl-backpack.postman_collection.json', $postman->collection($spec, $name));
             $write('bl-backpack.postman_environment.json', $postman->environment($name, $baseUrl));
         }

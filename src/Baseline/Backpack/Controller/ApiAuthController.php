@@ -2,13 +2,17 @@
 
 namespace Baseline\Backpack\Controller;
 
+use Baseline\Backpack\Controller\JsonApi\JsonApiSupport;
 use Baseline\Backpack\Responses\ErrorResponse;
+use Closure;
+use InvalidArgumentException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Sanctum\PersonalAccessToken;
+use UnexpectedValueException;
 
 /**
  * Issues, revokes and rotates Sanctum personal access tokens for the backpack guard.
@@ -17,8 +21,11 @@ class ApiAuthController extends Controller
 {
     use JsonApiSupport;
 
+    /** @var array<int, array{callback: Closure, example: array}> */
+    protected static array $authAttributeCallbacks = [];
+
     /** Called by routes/api.php inside the api prefix/middleware group */
-    public static function setupApiRoutes(): void
+    public static function setupApiRoutes($prefix = null): void
     {
         $documentation = new static();
         $documentation->registerApiCollectionDocumentation('This API collection allows you to authenticate users and manage their access tokens for subsequent API requests.');
@@ -26,7 +33,7 @@ class ApiAuthController extends Controller
         $documentation->registerApiDocumentation('logout', 'Revokes the bearer token supplied with the request.');
         $documentation->registerApiDocumentation('refresh', 'Rotates the current bearer token and returns a replacement token.');
 
-        Route::group(['prefix' => 'auth'], function () use ($documentation) {
+        Route::group(['prefix' => $prefix], function () use ($documentation) {
             $login = Route::post('login', [static::class, 'login'])
                 ->middleware('throttle:10,1')
                 ->name('bl-backpack.api.login');
@@ -64,7 +71,7 @@ class ApiAuthController extends Controller
             return new ErrorResponse('The user is disabled', null, 403);
         }
 
-        return $this->tokenResponse($user, $request->input('device_name', 'api'));
+        return $this->tokenResponse($user, $request, 'login', $request->input('device_name', 'api'));
     }
 
     public function logout(Request $request)
@@ -93,7 +100,59 @@ class ApiAuthController extends Controller
         // rotate: the old token stops working as soon as the new one is issued
         $token->delete();
 
-        return $this->tokenResponse($user, $name, $abilities);
+        return $this->tokenResponse($user, $request, 'refresh', $name, $abilities);
+    }
+
+    /**
+     * Registers a closure that supplies extra values for the login and refresh responses, e.g. from a service
+     * provider's boot(): function ($user, Request $request, string $context): array
+     * $context is 'login' or 'refresh'. Several closures may be registered; later ones win on key clashes.
+     * Core keys (the token key, token_type, expires_at) cannot be overridden.
+     *
+     * $example is required: an example of the array the closure returns. The api spec builder uses it
+     * (its values and types) to document the login and refresh responses.
+     */
+    public static function registerAuthAttributes(Closure $callback, array $example): void
+    {
+        if (!$example) {
+            throw new InvalidArgumentException('An example of the returned auth attributes is required');
+        }
+        $reserved = array_intersect(array_keys($example), self::coreResponseKeys());
+        if ($reserved) {
+            throw new InvalidArgumentException('The auth attributes example cannot contain the core keys: ' . implode(', ', $reserved));
+        }
+        static::$authAttributeCallbacks[] = ['callback' => $callback, 'example' => $example];
+    }
+
+    /** Removes every registered closure (mainly for tests). */
+    public static function clearAuthAttributes(): void
+    {
+        static::$authAttributeCallbacks = [];
+    }
+
+    /** The merged examples of the registered closures, as documented in the api spec */
+    public static function authAttributesExample(): array
+    {
+        $example = [];
+        foreach (static::$authAttributeCallbacks as $registration) {
+            $example = array_merge($example, $registration['example']);
+        }
+
+        return $example;
+    }
+
+    private function authAttributes($user, Request $request, string $context): array
+    {
+        $attributes = [];
+        foreach (static::$authAttributeCallbacks as $registration) {
+            $result = $registration['callback']($user, $request, $context);
+            if (!is_array($result)) {
+                throw new UnexpectedValueException('An auth attributes closure must return an array');
+            }
+            $attributes = array_merge($attributes, $result);
+        }
+
+        return $attributes;
     }
 
     private function currentToken(Request $request): ?PersonalAccessToken
@@ -107,16 +166,27 @@ class ApiAuthController extends Controller
         return $token instanceof PersonalAccessToken ? $token : null;
     }
 
-    private function tokenResponse($user, string $name, array $abilities = ['*']): JsonResponse
+    private function tokenResponse($user, Request $request, string $context, string $name, array $abilities = ['*']): JsonResponse
     {
         $expiration = config('sanctum.expiration');
         $expiresAt = $expiration ? now()->addMinutes($expiration) : null;
         $newToken = $user->createToken($name, $abilities, $expiresAt);
 
-        return response()->json([
-            'token'      => $newToken->plainTextToken,
+        return response()->json(array_merge($this->authAttributes($user, $request, $context), [
+            static::tokenKey() => $newToken->plainTextToken,
             'token_type' => 'Bearer',
             'expires_at' => $expiresAt?->toIso8601String(),
-        ]);
+        ]));
+    }
+
+    /** The name of the key holding the bearer token in the login and refresh responses (bl-backpack.api.token_key) */
+    public static function tokenKey(): string
+    {
+        return config('bl-backpack.api.token_key') ?: 'token';
+    }
+
+    private static function coreResponseKeys(): array
+    {
+        return [self::tokenKey(), 'token_type', 'expires_at'];
     }
 }

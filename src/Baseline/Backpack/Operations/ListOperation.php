@@ -11,7 +11,7 @@ namespace Baseline\Backpack\Operations;
 
 use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiListSupport;
+use Baseline\Backpack\Controller\JsonApi\JsonApiListSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;

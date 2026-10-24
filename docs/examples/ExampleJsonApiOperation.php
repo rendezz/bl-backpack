@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiSupport;
+use Baseline\Backpack\Controller\JsonApi\JsonApiSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Foundation\Http\FormRequest;

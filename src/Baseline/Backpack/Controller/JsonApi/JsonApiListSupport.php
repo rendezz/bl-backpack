@@ -1,6 +1,6 @@
 <?php
 
-namespace Baseline\Backpack\Controller;
+namespace Baseline\Backpack\Controller\JsonApi;
 
 use Baseline\Backpack\JsonApi\ApiAttributes;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
@@ -150,9 +150,7 @@ trait JsonApiListSupport
         if ($error = $this->jsonApiGate()) {
             return $error;
         }
-        if (request()->has('include')) {
-            return JsonApiResponse::error(400, 'Unsupported Parameter', 'Includes are not supported', null);
-        }
+        $includes = $this->jsonApiRequestedIncludes();
         $filterable = $this->jsonApiQueryColumns('json_api_filterable');
         $sortable = $this->jsonApiQueryColumns('json_api_sortable');
         $table = $this->crud->model->getTable();
@@ -193,11 +191,11 @@ trait JsonApiListSupport
         $number = max((int)request()->input('page.number', 1), 1);
         $total = (clone $query)->toBase()->getCountForPagination();
         $last = max((int)ceil($total / $size), 1);
-        $entries = $query->forPage($number, $size)->get();
+        $entries = $query->with($includes)->forPage($number, $size)->get();
 
         $link = fn(int $page) => $this->jsonApiBaseUrl() . '?' . http_build_query(
             array_replace_recursive(request()->query(), ['page' => ['number' => $page, 'size' => $size]]));
-        return JsonApiResponse::document([
+        $document = [
             'data' => $entries->map(fn($entry) => $this->jsonApiResource($entry))->all(),
             'meta' => ['total' => $total],
             'links' => [
@@ -207,6 +205,10 @@ trait JsonApiListSupport
                 'next' => $number < $last ? $link($number + 1) : null,
                 'last' => $link($last),
             ],
-        ]);
+        ];
+        if ($includes) {
+            $document['included'] = $this->jsonApiIncludedResources($entries, $includes);
+        }
+        return JsonApiResponse::document($document);
     }
 }

@@ -22,7 +22,7 @@ class OpenApiRenderer
         }
         $tags[] = $authTag;
         foreach ($spec['auth'] as $endpoint) {
-            $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->authOperation($endpoint) + $this->externalDocs($endpoint['docs'] ?? null);
+            $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->authOperation($endpoint, $spec['auth_example'] ?? [], $spec['token_key'] ?? 'token') + $this->externalDocs($endpoint['docs'] ?? null);
         }
         foreach ($spec['resources'] as $basename => $resource) {
             $label = Str::headline($basename);
@@ -120,11 +120,11 @@ class OpenApiRenderer
     private function resourceSchemas(string $basename, string $label, array $resource): array
     {
         $name = Str::studly($basename);
-        $schemas = $this->resourceSchemaPair($name, $basename, $resource['attributes'] ?: []);
+        $schemas = $this->resourceSchemaPair($name, $basename, $resource['attributes'] ?: [], $resource['relationships'] ?? []);
         foreach ($resource['endpoints'] as $endpoint) {
             $key = $this->operationSchemaKey($name, $endpoint, $resource);
             if ($key !== "{$name}Resource") {
-                $schemas += $this->resourceSchemaPair(substr($key, 0, -8), $basename, $endpoint['attributes']);
+                $schemas += $this->resourceSchemaPair(substr($key, 0, -8), $basename, $endpoint['attributes'], $endpoint['relationships'] ?? []);
             }
         }
         foreach (['create' => 'Create', 'update' => 'Update'] as $operation => $suffix) {
@@ -136,8 +136,25 @@ class OpenApiRenderer
     }
 
     /** The Attributes and Resource schemas under a prefix */
-    private function resourceSchemaPair(string $prefix, string $basename, array $attributes): array
+    private function resourceSchemaPair(string $prefix, string $basename, array $attributes, array $relationships = []): array
     {
+        $properties = [
+            'type' => ['type' => 'string', 'enum' => [$basename]],
+            'id' => ['type' => 'string'],
+            'attributes' => ['$ref' => "#/components/schemas/{$prefix}Attributes"],
+        ];
+        if ($relationships) {
+            $properties['relationships'] = ['type' => 'object', 'properties' => array_map(function ($relationship) {
+                $identifier = ['type' => 'object', 'properties' => [
+                    'type' => ['type' => 'string', 'enum' => [$relationship['type']]],
+                    'id' => ['type' => 'string'],
+                ]];
+                return ['type' => 'object', 'properties' => ['data' => $relationship['many']
+                    ? ['type' => 'array', 'items' => $identifier]
+                    : $identifier + ['nullable' => true]]];
+            }, $relationships)];
+        }
+        $properties['links'] = ['type' => 'object', 'properties' => ['self' => ['type' => 'string']]];
         return [
             "{$prefix}Attributes" => [
                 'type' => 'object',
@@ -146,12 +163,7 @@ class OpenApiRenderer
             "{$prefix}Resource" => [
                 'type' => 'object',
                 'required' => ['type', 'id'],
-                'properties' => [
-                    'type' => ['type' => 'string', 'enum' => [$basename]],
-                    'id' => ['type' => 'string'],
-                    'attributes' => ['$ref' => "#/components/schemas/{$prefix}Attributes"],
-                    'links' => ['type' => 'object', 'properties' => ['self' => ['type' => 'string']]],
-                ],
+                'properties' => $properties,
             ],
         ];
     }
@@ -160,7 +172,8 @@ class OpenApiRenderer
     private function operationSchemaKey(string $name, array $endpoint, array $resource): string
     {
         $attributes = $endpoint['attributes'] ?? null;
-        if ($attributes === null || $attributes == ($resource['attributes'] ?: [])) {
+        if ($attributes === null
+            || ($attributes == ($resource['attributes'] ?: []) && ($endpoint['relationships'] ?? []) == ($resource['relationships'] ?? []))) {
             return "{$name}Resource";
         }
         return $name . Str::studly($endpoint['operation']) . 'Resource';
@@ -226,7 +239,7 @@ class OpenApiRenderer
         ], $endpoint['parameters']);
     }
 
-    private function authOperation(array $endpoint): array
+    private function authOperation(array $endpoint, array $authExample = [], string $tokenKey = 'token'): array
     {
         $name = $endpoint['name'];
         $operation = [
@@ -251,14 +264,54 @@ class OpenApiRenderer
         $operation['responses'] = $name == 'logout'
             ? ['200' => ['description' => 'The token was revoked'], '401' => $this->ref('Unauthorized')]
             : [
-                '200' => ['description' => 'A bearer token', 'content' => ['application/json' => ['schema' => [
-                    'type' => 'object',
-                    'properties' => ['token' => ['type' => 'string']],
-                ]]]],
+                '200' => ['description' => 'A bearer token', 'content' => ['application/json' => [
+                    'schema' => $this->tokenSchema($authExample, $tokenKey),
+                    'example' => $this->tokenExample($authExample, $tokenKey),
+                ]]],
                 '401' => $this->ref('Unauthorized'),
                 '422' => $this->ref('Unprocessable'),
             ];
         return $operation;
+    }
+
+    private function tokenSchema(array $authExample, string $tokenKey): array
+    {
+        $properties = array_map(fn($value) => $this->exampleSchema($value), $authExample);
+        $properties += [
+            $tokenKey => ['type' => 'string'],
+            'token_type' => ['type' => 'string', 'example' => 'Bearer'],
+            'expires_at' => ['type' => 'string', 'format' => 'date-time', 'nullable' => true],
+        ];
+
+        return ['type' => 'object', 'properties' => $properties];
+    }
+
+    private function tokenExample(array $authExample, string $tokenKey): array
+    {
+        return $authExample + [
+            $tokenKey => '1|aBcDeFgHiJkLmNoPqRsTuVwXyZ',
+            'token_type' => 'Bearer',
+            'expires_at' => '2030-01-01T00:00:00+00:00',
+        ];
+    }
+
+    private function exampleSchema($value): array
+    {
+        if (is_array($value)) {
+            if (array_is_list($value)) {
+                return ['type' => 'array', 'items' => $value ? $this->exampleSchema($value[0]) : new \stdClass()];
+            }
+
+            return ['type' => 'object', 'properties' => array_map(fn($v) => $this->exampleSchema($v), $value)];
+        }
+        $type = match (true) {
+            is_int($value) => 'integer',
+            is_float($value) => 'number',
+            is_bool($value) => 'boolean',
+            default => 'string',
+        };
+
+        return $value === null ? ['nullable' => true] : ['type' => $type];
     }
 
     private function crudOperation(array $endpoint, string $basename, string $label, array $resource): array
@@ -266,16 +319,22 @@ class OpenApiRenderer
         $type = Str::studly($basename);
         $ref = ['$ref' => '#/components/schemas/' . $this->operationSchemaKey($type, $endpoint, $resource)];
         $many = $endpoint['many'] ?? $endpoint['operation'] === 'list';
+        $relationships = $endpoint['relationships'] ?? [];
+        $included = $relationships ? ['included' => ['type' => 'array', 'description' => 'The resources of the relationships asked for with include', 'items' => [
+            'type' => 'object',
+            'required' => ['type', 'id'],
+            'properties' => ['type' => ['type' => 'string', 'enum' => array_values(array_unique(array_column($relationships, 'type')))], 'id' => ['type' => 'string'], 'attributes' => ['type' => 'object']],
+        ]]] : [];
         $single = ['content' => [self::JSON_API => ['schema' => [
             'type' => 'object',
-            'properties' => ['data' => $many ? ['type' => 'array', 'items' => $ref] : $ref],
+            'properties' => ['data' => $many ? ['type' => 'array', 'items' => $ref] : $ref] + $included,
         ]]]];
         $operationName = $endpoint['operation'];
         $operation = [
             'tags' => [$label],
             'operationId' => $endpoint['route'],
             'summary' => $this->summary($operationName, $endpoint['name'], $label),
-            'parameters' => $this->pathParameters($endpoint),
+            'parameters' => array_merge($this->pathParameters($endpoint), $this->includeParameters($relationships)),
             'responses' => [
                 '401' => $this->ref('Unauthorized'),
                 '403' => $this->ref('Forbidden'),
@@ -291,7 +350,7 @@ class OpenApiRenderer
                             'data' => ['type' => 'array', 'items' => $ref],
                             'meta' => ['type' => 'object', 'properties' => ['total' => ['type' => 'integer']]],
                             'links' => ['$ref' => '#/components/schemas/JsonApiLinks'],
-                        ],
+                        ] + $included,
                     ]]]]
                     : ['description' => 'The resource'] + $single;
                 $operation['responses']['400'] = $this->ref('BadRequest');
@@ -360,6 +419,20 @@ class OpenApiRenderer
             'required' => (bool)$field['required'],
             'schema' => $field['schema'] ?: ['type' => 'string'],
         ], $fields));
+    }
+
+    /** The include query parameter of an operation which exposes relationships */
+    private function includeParameters(array $relationships): array
+    {
+        if (!$relationships) {
+            return [];
+        }
+        return [[
+            'name' => 'include',
+            'in' => 'query',
+            'description' => 'Comma separated relationships to return in `included`: ' . implode(', ', array_keys($relationships)),
+            'schema' => ['type' => 'string'],
+        ]];
     }
 
     private function listParameters(string $basename): array

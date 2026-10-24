@@ -9,7 +9,7 @@
 namespace Baseline\Backpack\Helpers;
 
 
-use Baseline\Backpack\Controller\JsonApiSupport;
+use Baseline\Backpack\Controller\JsonApi\JsonApiSupport;
 use Baseline\Backpack\Helpers\ClassFinder;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Log;

@@ -11,7 +11,7 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiWriteSupport;
+use Baseline\Backpack\Controller\JsonApi\JsonApiWriteSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
@@ -113,6 +113,8 @@ trait CreateOperation
         $rules = null;
         $serverManagedFields = null;
         if ($error = $this->prepareJsonApiInput(false, $rules, $serverManagedFields)) return $error;
+        // clear the save actions (they have no purpose in a JSON:API request)
+        $this->crud->replaceSaveActions([]);
         try {
             $result = $this->withJsonApiStrippedRequest(
                 'create',

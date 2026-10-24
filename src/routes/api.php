@@ -8,5 +8,5 @@ Route::group([
     'middleware' => ['api'],
 ], function () {
     // load the auth routes
-    \Baseline\Backpack\Controller\ApiAuthController::setupApiRoutes();
+    \Baseline\Backpack\Controller\ApiAuthController::setupApiRoutes(config('bl-backpack.api.auth_route_group', 'auth'));
 });

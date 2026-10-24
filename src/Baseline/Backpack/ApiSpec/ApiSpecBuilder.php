@@ -3,8 +3,10 @@
 namespace Baseline\Backpack\ApiSpec;
 
 use Backpack\CRUD\CrudManager;
+use Baseline\Backpack\Controller\ApiAuthController;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\JsonApi\JsonApiResource;
 use Baseline\Backpack\JsonApi\OperationRequest;
 use Baseline\Backpack\Requests\CreateUpdateRequest;
 use Illuminate\Http\Request;
@@ -19,7 +21,10 @@ use Illuminate\Support\Str;
  *
  * Result:
  *  - auth:      endpoints of the token routes (login, logout, refresh)
- *  - resources: by basename: endpoints, attributes (name => json schema, the union of what its operations expose), create/update (name => field, null if unknown)
+ *  - auth_example: the example custom attributes registered with ApiAuthController::registerAuthAttributes (added to the login and refresh responses)
+ *  - token_key: the key holding the bearer token in the login and refresh responses (bl-backpack.api.token_key)
+ *  - resources: by basename: endpoints, attributes (name => json schema, the union of what its operations expose), relationships (name => type, many; the union of what its operations expose), create/update (name => field, null if unknown)
+ *  - variable_prefix: the prefix of the variables the renderers generate (the constructor argument)
  *  - blocked:   names of the routes the api refuses (a secret without opt in)
  *  - warnings:  what could not be inspected
  *
@@ -37,6 +42,8 @@ use Illuminate\Support\Str;
 class ApiSpecBuilder
 {
     public const PREFIX = 'bl-backpack.api.';
+    /** The default prefix of the variables the renderers generate */
+    public const VARIABLE_PREFIX = 'bl_backpack_';
     /** The methods which carry the fields of a form request as a body, the others carry them as query parameters */
     public const BODY_METHODS = ['POST', 'PUT', 'PATCH'];
     /** an operation name without a setupXxxOperation(), see formRequestClass() */
@@ -44,6 +51,11 @@ class ApiSpecBuilder
 
     /** @var object[] controller instances (without their constructor) by class, used to inspect the api declarations */
     private array $controllers = [];
+
+    /** @param string $variablePrefix prefix of the variables the renderers generate, e.g. bl_backpack_ (bl_backpack_base_url) */
+    public function __construct(private readonly string $variablePrefix = self::VARIABLE_PREFIX)
+    {
+    }
     private array $warnings = [];
     /** @var array<string, array|null> the fields by "class:operation" */
     private array $fieldCache = [];
@@ -55,7 +67,7 @@ class ApiSpecBuilder
         $routes = collect(RouteFacade::getRoutes()->getRoutes())
             ->filter(fn(Route $route) => Str::startsWith((string)$route->getName(), self::PREFIX))
             ->sortBy(fn(Route $route) => $route->uri());
-        $spec = ['auth' => [], 'auth_documentation' => null, 'resources' => [], 'blocked' => [], 'warnings' => []];
+        $spec = ['variable_prefix' => $this->variablePrefix, 'auth' => [], 'auth_documentation' => null, 'auth_example' => ApiAuthController::authAttributesExample(), 'token_key' => ApiAuthController::tokenKey(), 'resources' => [], 'blocked' => [], 'warnings' => []];
         foreach ($routes as $route) {
             if ($this->isBlocked($route)) {
                 $spec['blocked'][] = $route->getName();
@@ -73,8 +85,9 @@ class ApiSpecBuilder
             $resource ??= [
                 'endpoints' => [],
                 'attributes' => [],
-                'create' => null,
+                'relationships' => [],
                 'update' => null,
+                'create' => null,
                 'docs' => $this->docsUrl($route, $basename, null, null),
                 'documentation' => $route->getAction('api_collection_documentation')
                     ?: $this->controllerDocumentation($route),
@@ -82,6 +95,7 @@ class ApiSpecBuilder
             $endpoint = $this->endpoint($route, $name, $basename);
             if ($endpoint['operation'] !== null) {
                 $endpoint['attributes'] = $this->attributes($route, $basename);
+                $endpoint['relationships'] = $this->relationships($route, $basename);
                 $endpoint['many'] = $this->isList($route, $endpoint['operation']);
                 if ($this->registeredRequest($route, $endpoint['operation'])) {
                     $endpoint['fields'] = $this->operationFields($route, $endpoint['operation']);
@@ -95,6 +109,7 @@ class ApiSpecBuilder
                 $resource['update'] = $this->operationFields($route, 'update');
             }
             $resource['attributes'] += $endpoint['attributes'] ?? [];
+            $resource['relationships'] = array_replace($resource['relationships'], $endpoint['relationships'] ?? []);
             unset($resource);
         }
         ksort($spec['resources']);
@@ -262,6 +277,34 @@ class ApiSpecBuilder
             }
             // a manually declared type wins, it is how computed or non column attributes are documented
             $result[$name] = $types[$name] ?? $schema;
+        }
+        return $result;
+    }
+
+    /** @return array<string, array{type: string, many: bool}> the relationships the endpoint's operation exposes, by relation name */
+    private function relationships(Route $route, string $basename): array
+    {
+        $controller = $this->controller($route);
+        $operation = $route->getAction('api_operation') ?? $route->getAction('operation');
+        $registered = $controller ? $this->call($controller, 'jsonApiRelationships', [$operation]) : [];
+        if (!$registered) {
+            return [];
+        }
+        $model = null;
+        try {
+            $model = new (ControllerHelper::getControllerConfigByBasename($basename)['model']);
+        } catch (\Throwable $e) {
+            $this->warnings[] = "Relationships of {$route->getControllerClass()} are unknown ({$e->getMessage()})";
+        }
+        $result = [];
+        foreach ($registered as $name => $related) {
+            $many = false;
+            try {
+                $many = JsonApiResource::relationIsMany($model->$name());
+            } catch (\Throwable $e) {
+                $this->warnings[] = "Cardinality of relationship '$name' of {$route->getControllerClass()} is unknown";
+            }
+            $result[$name] = ['type' => $related, 'many' => $many];
         }
         return $result;
     }

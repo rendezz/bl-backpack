@@ -10,7 +10,7 @@ namespace Baseline\Backpack\Operations;
 
 
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApiSecretSupport;
+use Baseline\Backpack\Controller\JsonApi\JsonApiSecretSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\JsonApi\JsonApiRequest;

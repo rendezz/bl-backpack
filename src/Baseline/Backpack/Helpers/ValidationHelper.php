@@ -108,7 +108,7 @@ class ValidationHelper
         $model = $parameters[0];
         $ignore_id = $parameters[1] ?? null;
         $tenant_id = TenantHelper::currentTenantId();
-        $query = $model::where($attribute, $value)->where('tenant_id', $tenant_id);
+        $query = $model::where($attribute, $value)->where(config('tenant.foreign_key'), $tenant_id);
         if ($ignore_id) {
             $query->where('id', '!=', $ignore_id);
         }

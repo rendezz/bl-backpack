@@ -3,6 +3,11 @@
 namespace Baseline\Backpack\JsonApi;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class JsonApiResource
 {
@@ -13,7 +18,7 @@ class JsonApiResource
      * @param array $allowed the attributes registered for the operation, used when there is no transformer
      * @param int|string $counter the id for an array without an 'id' key
      */
-    public static function make(Model|array $entry, string $type, ?object $transformer = null, ?string $selfBase = null, array $allowed = [], int|string $counter = 1): array
+    public static function make(Model|array $entry, string $type, ?object $transformer = null, ?string $selfBase = null, array $allowed = [], int|string $counter = 1, array $relationships = []): array
     {
         $keyName = $entry instanceof Model ? $entry->getKeyName() : 'id';
         $id = $entry instanceof Model ? $entry->getKey() : ($entry['id'] ?? $counter);
@@ -28,9 +33,43 @@ class JsonApiResource
             'id' => (string)$id,
             'attributes' => (object)$attributes,
         ];
+        if ($relationships && $entry instanceof Model && $linkage = self::relationships($entry, $relationships)) {
+            $resource['relationships'] = $linkage;
+        }
         if ($selfBase) {
             $resource['links'] = ['self' => rtrim($selfBase, '/') . '/' . $id];
         }
         return $resource;
+    }
+
+    /** Whether the relation returns a collection of related models (to-many) rather than at most one */
+    public static function relationIsMany(Relation $relation): bool
+    {
+        return !($relation instanceof BelongsTo || $relation instanceof HasOne || $relation instanceof MorphOne || $relation instanceof HasOneThrough);
+    }
+
+    /**
+     * The relationships member: resource linkage of a relation which is loaded, or of a plain belongs to relation from its
+     * foreign key (no query). Any other relation is left out until it is included, to not query per entry.
+     *
+     * @param array<string, array{type: string, many: bool, foreign_key: ?string}> $descriptors by relation name
+     */
+    private static function relationships(Model $entry, array $descriptors): array
+    {
+        $result = [];
+        foreach ($descriptors as $name => $descriptor) {
+            $type = $descriptor['type'];
+            $identify = fn($model) => ['type' => $type, 'id' => (string)$model->getKey()];
+            if ($entry->relationLoaded($name)) {
+                $related = $entry->getRelation($name);
+                $result[$name] = ['data' => $descriptor['many']
+                    ? collect($related)->map($identify)->values()->all()
+                    : ($related ? $identify($related) : null)];
+            } elseif ($descriptor['foreign_key'] !== null) {
+                $id = $entry->getAttribute($descriptor['foreign_key']);
+                $result[$name] = ['data' => $id === null ? null : ['type' => $type, 'id' => (string)$id]];
+            }
+        }
+        return $result;
     }
 }
