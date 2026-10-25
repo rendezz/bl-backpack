@@ -95,7 +95,7 @@ class {{ $model }}Controller extends CrudController
      * Computed values are allowed: 'status' => fn($entry) => $entry->status->label()
      */
     private const API_ATTRIBUTES = [
-@foreach(\Baseline\Backpack\JsonApi\ApiAttributes::exposable($fields ?? []) as $field)
+@foreach(\Baseline\Backpack\Helpers\JsonApi\ApiAttributesHelper::exposable($fields ?? []) as $field)
         '{{ $field }}',
 @endforeach
     ];

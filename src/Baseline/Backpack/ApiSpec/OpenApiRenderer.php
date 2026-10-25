@@ -2,13 +2,13 @@
 
 namespace Baseline\Backpack\ApiSpec;
 
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Illuminate\Support\Str;
 
 /** Turns the description of ApiSpecBuilder into an OpenAPI 3.0 document */
 class OpenApiRenderer
 {
-    private const JSON_API = JsonApiRequest::MEDIA_TYPE;
+    private const JSON_API = JsonApiRequestHelper::MEDIA_TYPE;
 
     public function render(array $spec, string $title, string $baseUrl, string $version): array
     {
@@ -120,26 +120,38 @@ class OpenApiRenderer
     private function resourceSchemas(string $basename, string $label, array $resource): array
     {
         $name = Str::studly($basename);
-        $schemas = $this->resourceSchemaPair($name, $basename, $resource['attributes'] ?: [], $resource['relationships'] ?? []);
+        $types = ($resource['types'] ?? []) ?: [$basename];
+        $schemas = $this->resourceSchemaPair($name, $types, $resource['attributes'] ?: [], $resource['relationships'] ?? []);
         foreach ($resource['endpoints'] as $endpoint) {
             $key = $this->operationSchemaKey($name, $endpoint, $resource);
             if ($key !== "{$name}Resource") {
-                $schemas += $this->resourceSchemaPair(substr($key, 0, -8), $basename, $endpoint['attributes'], $endpoint['relationships'] ?? []);
+                $schemas += $this->resourceSchemaPair(substr($key, 0, -8), [$endpoint['type'] ?? $types[0]], $endpoint['attributes'], $endpoint['relationships'] ?? []);
             }
         }
         foreach (['create' => 'Create', 'update' => 'Update'] as $operation => $suffix) {
             if ($resource[$operation] !== null || $this->hasOperation($resource, $operation)) {
-                $schemas["{$name}{$suffix}Request"] = $this->requestSchema($basename, $resource[$operation], $operation == 'update');
+                $schemas["{$name}{$suffix}Request"] = $this->requestSchema($this->operationType($resource, $operation, $types[0]), $resource[$operation], $operation == 'update');
             }
         }
         return $schemas;
     }
 
+    /** The type an operation exposes, the first of the resource's types when it has no endpoint for it */
+    private function operationType(array $resource, string $operation, string $fallback): string
+    {
+        foreach ($resource['endpoints'] as $endpoint) {
+            if ($endpoint['operation'] == $operation) {
+                return $endpoint['type'] ?? $fallback;
+            }
+        }
+        return $fallback;
+    }
+
     /** The Attributes and Resource schemas under a prefix */
-    private function resourceSchemaPair(string $prefix, string $basename, array $attributes, array $relationships = []): array
+    private function resourceSchemaPair(string $prefix, array $types, array $attributes, array $relationships = []): array
     {
         $properties = [
-            'type' => ['type' => 'string', 'enum' => [$basename]],
+            'type' => ['type' => 'string', 'enum' => array_values(array_unique($types))],
             'id' => ['type' => 'string'],
             'attributes' => ['$ref' => "#/components/schemas/{$prefix}Attributes"],
         ];
@@ -184,7 +196,7 @@ class OpenApiRenderer
         return (bool)array_filter($resource['endpoints'], fn($e) => $e['operation'] == $operation);
     }
 
-    private function requestSchema(string $basename, ?array $fields, bool $updating): array
+    private function requestSchema(string $resourceType, ?array $fields, bool $updating): array
     {
         $attributes = [];
         $relationships = [];
@@ -196,7 +208,7 @@ class OpenApiRenderer
                     'properties' => ['data' => [
                         'type' => 'object',
                         'nullable' => true,
-                        'properties' => ['type' => ['type' => 'string', 'enum' => [$field['relation']]], 'id' => ['type' => 'string']],
+                        'properties' => ['type' => ['type' => 'string', 'enum' => [$field['resource_type'] ?? $field['relation']]], 'id' => ['type' => 'string']],
                     ]],
                 ];
             } else {
@@ -213,7 +225,7 @@ class OpenApiRenderer
         $data = [
             'type' => 'object',
             'required' => $updating ? ['type', 'id'] : ['type'],
-            'properties' => ['type' => ['type' => 'string', 'enum' => [$basename]]],
+            'properties' => ['type' => ['type' => 'string', 'enum' => [$resourceType]]],
         ];
         if ($updating) {
             $data['properties']['id'] = ['type' => 'string'];
@@ -384,7 +396,7 @@ class OpenApiRenderer
                     : ['description' => 'OK'];
                 if (isset($endpoint['fields'])) {
                     if (in_array($endpoint['method'], ApiSpecBuilder::BODY_METHODS)) {
-                        $operation['requestBody'] = ['required' => true, 'content' => [self::JSON_API => ['schema' => $this->requestSchema($basename, $endpoint['fields'], false)]]];
+                        $operation['requestBody'] = ['required' => true, 'content' => [self::JSON_API => ['schema' => $this->requestSchema($endpoint['request_type'] ?? $basename, $endpoint['fields'], false)]]];
                     } else {
                         $operation['parameters'] = array_merge($operation['parameters'], $this->fieldParameters($endpoint['fields']));
                     }

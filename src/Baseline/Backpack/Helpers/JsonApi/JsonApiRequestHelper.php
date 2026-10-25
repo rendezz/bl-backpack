@@ -1,10 +1,10 @@
 <?php
 
-namespace Baseline\Backpack\JsonApi;
+namespace Baseline\Backpack\Helpers\JsonApi;
 
 use Illuminate\Http\Request;
 
-class JsonApiRequest
+class JsonApiRequestHelper
 {
     public const MEDIA_TYPE = 'application/vnd.api+json';
 

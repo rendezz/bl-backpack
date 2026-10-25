@@ -1,6 +1,6 @@
 <?php
 
-namespace Baseline\Backpack\JsonApi;
+namespace Baseline\Backpack\Helpers\JsonApi;
 
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  *  - 'label' => fn($entry)   a computed value (must be a Closure)
  *  - 'label' => 'literal'    a fixed value
  */
-class ApiAttributes
+class ApiAttributesHelper
 {
     public const SENSITIVE_PATTERN = '/(password|passwd|secret|token|api_?key|private_?key|remember)/i';
 

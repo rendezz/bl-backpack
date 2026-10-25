@@ -5,9 +5,9 @@ namespace Baseline\Backpack\ApiSpec;
 use Backpack\CRUD\CrudManager;
 use Baseline\Backpack\Controller\ApiAuthController;
 use Baseline\Backpack\Helpers\ControllerHelper;
-use Baseline\Backpack\JsonApi\JsonApiRequest;
-use Baseline\Backpack\JsonApi\JsonApiResource;
-use Baseline\Backpack\JsonApi\OperationRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiResourceHelper;
+use Baseline\Backpack\Helpers\JsonApi\OperationRequestHelper;
 use Baseline\Backpack\Requests\CreateUpdateRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -23,7 +23,7 @@ use Illuminate\Support\Str;
  *  - auth:      endpoints of the token routes (login, logout, refresh)
  *  - auth_example: the example custom attributes registered with ApiAuthController::registerAuthAttributes (added to the login and refresh responses)
  *  - token_key: the key holding the bearer token in the login and refresh responses (bl-backpack.api.token_key)
- *  - resources: by basename: endpoints, attributes (name => json schema, the union of what its operations expose), relationships (name => type, many; the union of what its operations expose), create/update (name => field, null if unknown)
+ *  - resources: by basename: endpoints, types (the JSON:API types its operations expose), attributes (name => json schema, the union of what its operations expose), relationships (name => type, many; the union of what its operations expose), create/update (name => field, null if unknown)
  *  - variable_prefix: the prefix of the variables the renderers generate (the constructor argument)
  *  - blocked:   names of the routes the api refuses (a secret without opt in)
  *  - warnings:  what could not be inspected
@@ -32,6 +32,7 @@ use Illuminate\Support\Str;
  * documentation (markdown or null), and for an endpoint with an operation: attributes (name => json schema, what that
  * operation registered), many (whether its resultset is a list or a single entry) and, when the operation registered a
  * form request, fields (the request input, like a resource's create/update: a body for POST/PUT/PATCH, query parameters otherwise)
+ * An endpoint with an operation also has type (the JSON:API resource type that operation exposes, it may differ per operation).
  * A resource also has docs: the url of its documentation (or null), and documentation (markdown or null)
  *
  * Documentation links are resolved by docsUrl(): the controller's apiDocs(), then bl-backpack.api.docs.links, then the
@@ -84,6 +85,7 @@ class ApiSpecBuilder
             $resource = &$spec['resources'][$basename];
             $resource ??= [
                 'endpoints' => [],
+                'types' => [],
                 'attributes' => [],
                 'relationships' => [],
                 'update' => null,
@@ -94,19 +96,30 @@ class ApiSpecBuilder
             ];
             $endpoint = $this->endpoint($route, $name, $basename);
             if ($endpoint['operation'] !== null) {
+                $endpoint['type'] = $this->resourceType($route, $basename, $endpoint['operation']);
                 $endpoint['attributes'] = $this->attributes($route, $basename);
                 $endpoint['relationships'] = $this->relationships($route, $basename);
                 $endpoint['many'] = $this->isList($route, $endpoint['operation']);
                 if ($this->registeredRequest($route, $endpoint['operation'])) {
+                    $endpoint['request_type'] = $this->requestType($route, $basename, $endpoint['operation']);
                     $endpoint['fields'] = $this->operationFields($route, $endpoint['operation']);
+                    foreach ($endpoint['fields'] ?? [] as $fieldName => $field) {
+                        if (($field['kind'] ?? null) === 'to-one' && isset($field['relation'], $endpoint['relationships'][$field['relation']]['type'])) {
+                            $endpoint['fields'][$fieldName]['resource_type'] = $endpoint['relationships'][$field['relation']]['type'];
+                        }
+                    }
+                }
+                // each operation may expose its own type, so the resource lists all of them
+                if (!in_array($endpoint['type'], $resource['types'], true)) {
+                    $resource['types'][] = $endpoint['type'];
                 }
             }
             $resource['endpoints'][] = $endpoint;
             if ($endpoint['operation'] == 'create' && $resource['create'] === null) {
-                $resource['create'] = $this->operationFields($route, 'create');
+                $resource['create'] = $endpoint['fields'] ?? $this->operationFields($route, 'create');
             }
             if ($endpoint['operation'] == 'update' && $resource['update'] === null) {
-                $resource['update'] = $this->operationFields($route, 'update');
+                $resource['update'] = $endpoint['fields'] ?? $this->operationFields($route, 'update');
             }
             $resource['attributes'] += $endpoint['attributes'] ?? [];
             $resource['relationships'] = array_replace($resource['relationships'], $endpoint['relationships'] ?? []);
@@ -247,6 +260,33 @@ class ApiSpecBuilder
         return $operation === 'list';
     }
 
+    /** The JSON:API type exposed by an operation, defaulting to the controller basename */
+    private function resourceType(Route $route, string $basename, ?string $operation): string
+    {
+        $controller = $this->controller($route);
+        if (!$controller || !method_exists($controller, 'jsonApiExposedType')) {
+            return $basename;
+        }
+        try {
+            $type = (string)$this->call($controller, 'jsonApiExposedType', [$operation]);
+            return $type !== '' ? $type : $basename;
+        } catch (\Throwable $e) {
+            $this->warnings[] = "Resource type of {$route->getControllerClass()} is unknown ({$e->getMessage()})";
+            return $basename;
+        }
+    }
+
+    /** The JSON:API type of the request document of an operation, from registerApiRequest()'s type, defaulting to the controller basename */
+    private function requestType(Route $route, string $basename, string $operation): string
+    {
+        $controller = $this->controller($route);
+        if (!$controller || !method_exists($controller, 'jsonApiRequestType')) {
+            return $basename;
+        }
+        $type = (string)$this->call($controller, 'jsonApiRequestType', [$operation]);
+        return $type !== '' ? $type : $basename;
+    }
+
     /** @return array<string, array> the attributes the endpoint's operation exposes with a json schema each */
     private function attributes(Route $route, string $basename): array
     {
@@ -287,6 +327,9 @@ class ApiSpecBuilder
         $controller = $this->controller($route);
         $operation = $route->getAction('api_operation') ?? $route->getAction('operation');
         $registered = $controller ? $this->call($controller, 'jsonApiRelationships', [$operation]) : [];
+        $methods = $controller && method_exists($controller, 'jsonApiRelationshipMethods')
+            ? $this->call($controller, 'jsonApiRelationshipMethods', [$operation])
+            : [];
         if (!$registered) {
             return [];
         }
@@ -299,14 +342,37 @@ class ApiSpecBuilder
         $result = [];
         foreach ($registered as $name => $related) {
             $many = false;
+            $method = $methods[$name] ?? $name;
             try {
-                $many = JsonApiResource::relationIsMany($model->$name());
+                $many = JsonApiResourceHelper::relationIsMany($model->$method());
             } catch (\Throwable $e) {
                 $this->warnings[] = "Cardinality of relationship '$name' of {$route->getControllerClass()} is unknown";
             }
-            $result[$name] = ['type' => $related, 'many' => $many];
+            $result[$name] = ['type' => $this->relatedResourceType($related), 'many' => $many];
         }
         return $result;
+    }
+
+    /** The JSON:API type exposed by the controller behind a related basename */
+    private function relatedResourceType(string $basename): string
+    {
+        try {
+            ControllerHelper::getControllerConfigs();
+            $config = ControllerHelper::getControllerConfigByBasename($basename);
+            $class = $config['controller']['class'] ?? null;
+            if (!is_string($class) || $class === '') {
+                return $basename;
+            }
+            $controller = $this->controllers[$class] ??= $this->withDefaults((new \ReflectionClass($class))->newInstanceWithoutConstructor());
+            if (!method_exists($controller, 'jsonApiExposedType')) {
+                return $basename;
+            }
+            $type = (string)$this->call($controller, 'jsonApiExposedType', ['show']);
+            return $type !== '' ? $type : $basename;
+        } catch (\Throwable $e) {
+            $this->warnings[] = "Resource type of related '$basename' is unknown ({$e->getMessage()})";
+            return $basename;
+        }
     }
 
     private function literalSchema(mixed $value): array
@@ -379,7 +445,7 @@ class ApiSpecBuilder
                 'update' => 'PUT',
                 default => array_values(array_diff($route->methods(), ['HEAD']))[0] ?? 'POST',
             };
-            $rules = $this->withRequest($route, $method, fn() => OperationRequest::rules(new $requestClass(), $operation));
+            $rules = $this->withRequest($route, $method, fn() => OperationRequestHelper::rules(new $requestClass(), $operation));
             return RuleSchema::fields($rules, config('tenant.foreign_key'));
         } catch (\Throwable $e) {
             $this->warnings[] = "Could not read the $operation rules of $class ({$e->getMessage()}), its body is left empty";
@@ -421,8 +487,8 @@ class ApiSpecBuilder
         // a registered route has no parameters until it is bound to a request ("Route is not bound"), so bind a copy to a sample one
         $route = clone $route;
         $request = Request::create('/' . preg_replace('/\{\w+\??\}/', '1', ltrim($route->uri(), '/')), $method);
-        $request->headers->set('Accept', JsonApiRequest::MEDIA_TYPE);
-        $request->headers->set('Content-Type', JsonApiRequest::MEDIA_TYPE);
+        $request->headers->set('Accept', JsonApiRequestHelper::MEDIA_TYPE);
+        $request->headers->set('Content-Type', JsonApiRequestHelper::MEDIA_TYPE);
         $route->bind($request);
         $request->setRouteResolver(fn() => $route);
         $router = app('router');

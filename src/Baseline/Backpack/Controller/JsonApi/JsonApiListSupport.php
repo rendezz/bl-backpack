@@ -2,7 +2,7 @@
 
 namespace Baseline\Backpack\Controller\JsonApi;
 
-use Baseline\Backpack\JsonApi\ApiAttributes;
+use Baseline\Backpack\Helpers\JsonApi\ApiAttributesHelper;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -27,7 +27,7 @@ trait JsonApiListSupport
         if ($attributes === null) {
             return is_array($declared) ? $declared : [$key];
         }
-        $exposed = array_merge([$key], ApiAttributes::columns($attributes));
+        $exposed = array_merge([$key], ApiAttributesHelper::columns($attributes));
         $columns = Schema::getColumnListing($this->crud->model->getTable());
         $allowed = is_array($declared) ? $declared : $exposed;
         $queryColumns = array_intersect($allowed, $exposed, $columns);

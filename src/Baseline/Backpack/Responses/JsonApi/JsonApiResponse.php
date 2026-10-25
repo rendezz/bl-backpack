@@ -2,7 +2,7 @@
 
 namespace Baseline\Backpack\Responses\JsonApi;
 
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Http\JsonResponse;
 
@@ -11,7 +11,7 @@ class JsonApiResponse
     public static function document(array $document, int $status = 200, array $headers = []): JsonResponse
     {
         $document['jsonapi'] = ['version' => '1.0'];
-        return new JsonResponse($document, $status, $headers + ['Content-Type' => JsonApiRequest::MEDIA_TYPE]);
+        return new JsonResponse($document, $status, $headers + ['Content-Type' => JsonApiRequestHelper::MEDIA_TYPE]);
     }
 
     public static function success($data): JsonResponse
@@ -21,7 +21,7 @@ class JsonApiResponse
 
     public static function noContent(): JsonResponse
     {
-        return new JsonResponse(null, 204, ['Content-Type' => JsonApiRequest::MEDIA_TYPE]);
+        return new JsonResponse(null, 204, ['Content-Type' => JsonApiRequestHelper::MEDIA_TYPE]);
     }
 
     public static function error(int $status, string $title, ?string $detail = null, ?string $pointer = null): JsonResponse

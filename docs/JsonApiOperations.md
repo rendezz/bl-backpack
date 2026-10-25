@@ -15,4 +15,4 @@ Send `Accept: application/vnd.api+json` (and the same `Content-Type` for bodies)
 8. [API spec (OpenAPI, Postman)](JsonApiOperations/ApiSpec.md): generating the spec, request bodies and Postman.
 9. [API spec documentation](JsonApiOperations/ApiSpecDocumentation.md): documentation links and embedded Markdown.
 
-The example custom operation is in [`docs/examples/ExampleJsonApiOperation.php`](examples/ExampleJsonApiOperation.php).
+The example custom operation is in [`docs/examples/ExampleJsonApiOperation.php`](examples/ExampleJsonApiOperation.php). A CRUD controller with JSON:API enabled is in [`docs/examples/ExampleCrudController.php`](examples/ExampleCrudController.php).

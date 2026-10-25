@@ -14,7 +14,7 @@ use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\RouteHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
@@ -319,36 +319,12 @@ trait BaselineCoreController
 
     protected function getParentObject($basename = null)
     {
-        if ($basename == null) {
-            $paramNames = collect(\Illuminate\Support\Facades\Route::current()->parameterNames());
-            foreach ($paramNames->reverse() as $param) {
-                if ($param != $this->basename) {
-                    $basename = $param;
-                    break;
-                }
-            }
-        }
-        $id = $this->getParentId($basename);
-        $config = ControllerHelper::getControllerConfigByBasename($basename);
-        if ($id && $config) {
-            $model = $config['model'];
-            return $model::find($id);
-        } else {
-            throw new \Exception('Failed to find parent of type ' . $basename);
-        }
+        return RouteHelper::getParentObject($basename);
     }
 
     protected function getParentId($basename = null)
     {
-        if ($basename == null) {
-            $basename = collect(\Illuminate\Support\Facades\Route::current()->parameterNames())->last();
-        }
-        if (in_array($basename, Route::current()->parameterNames())) {
-            $parent = Route::current()->parameter($basename);
-            return $parent;
-        } else {
-            throw new \Exception('Failed to find parent of type ' . $basename);
-        }
+        return RouteHelper::getParentId($basename);
     }
 
     /**
@@ -570,7 +546,7 @@ trait BaselineCoreController
         $operation = $this->crud->getCurrentOperation();
         foreach ($this->vetos[$operation] ?? [] as $veto) {
             if (($veto['check_veto'])()) {
-                if (JsonApiRequest::isJsonApi()) {
+                if (JsonApiRequestHelper::isJsonApi()) {
                     return JsonApiResponse::error(409, 'Conflict', $veto['veto_message']);
                 }
                 if ($operation == 'delete') {

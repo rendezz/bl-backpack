@@ -1,12 +1,12 @@
 <?php
 
-namespace Baseline\Backpack\JsonApi;
+namespace Baseline\Backpack\Helpers\JsonApi;
 
 use Baseline\Backpack\Requests\CreateUpdateRequest;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** The form request an operation registered with registerApiRequest(): its rules, shared by the api spec and the runtime validation */
-class OperationRequest
+class OperationRequestHelper
 {
     /** Operations whose validation is the controller's $this->crud->setValidation() */
     public const CRUD_OPERATIONS = ['create', 'update'];

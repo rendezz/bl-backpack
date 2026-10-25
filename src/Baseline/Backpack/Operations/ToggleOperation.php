@@ -12,6 +12,7 @@ namespace Baseline\Backpack\Operations;
 use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\Helpers\RouteHelper;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
@@ -41,7 +42,7 @@ trait ToggleOperation
         // get current entry
         //$object = $this->crud->getCurrentEntry();
         // this helps us avoid it attempting to rewrite fake fields
-        $object = $this->getParentObject($this->basename);
+        $object = RouteHelper::getParentObject($this->basename);
         // get attribute to be toggled
         $attribute = request()->get('attribute');
         // is it a default type (have to unselect the others)

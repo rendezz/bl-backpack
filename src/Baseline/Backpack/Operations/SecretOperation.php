@@ -13,7 +13,7 @@ use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Controller\JsonApi\JsonApiSecretSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -62,7 +62,7 @@ trait SecretOperation
         // Check access
         $this->checkAccessOrFail();
         // revealing a secret through the api has to be a conscious decision, list the attribute in $crud_config['json_api_allow_sensitive']
-        if (JsonApiRequest::isJsonApi() && !$this->jsonApiAllowsSensitive($this->getSecretAttribute())) {
+        if (JsonApiRequestHelper::isJsonApi() && !$this->jsonApiAllowsSensitive($this->getSecretAttribute())) {
             return JsonApiResponse::error(403, 'Forbidden', 'This secret is not available through the API');
         }
         // get current entry

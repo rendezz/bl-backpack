@@ -3,7 +3,6 @@
 namespace Baseline\Backpack\JsonApi;
 
 use Baseline\Backpack\Helpers\MiscHelper;
-use Illuminate\Support\Facades\Log;
 
 trait JsonAdapterFields
 {

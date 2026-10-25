@@ -1,31 +1,36 @@
 <?php
 
-namespace Baseline\Backpack\JsonApi;
+namespace Baseline\Backpack\Helpers\JsonApi;
 
+use Baseline\Backpack\Resources\ApiAttributesResource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
 
-class JsonApiResource
+class JsonApiResourceHelper
 {
     /**
      * @param Model|array $entry a model, or an associative array (its 'id' key is the id)
      * @param string $type the controller basename
      * @param object|null $transformer optional object with transform($entry): array
-     * @param array $allowed the attributes registered for the operation, used when there is no transformer
+     * @param array|ApiAttributesResource $allowed the attributes registered for the operation, used when there is no transformer;
+     *                                              a resource builds the values with its toArray()
      * @param int|string $counter the id for an array without an 'id' key
      */
-    public static function make(Model|array $entry, string $type, ?object $transformer = null, ?string $selfBase = null, array $allowed = [], int|string $counter = 1, array $relationships = []): array
+    public static function make(Model|array $entry, string $type, ?object $transformer = null, ?string $selfBase = null, array|ApiAttributesResource $allowed = [], int|string $counter = 1, array $relationships = []): array
     {
         $keyName = $entry instanceof Model ? $entry->getKeyName() : 'id';
         $id = $entry instanceof Model ? $entry->getKey() : ($entry['id'] ?? $counter);
         if ($transformer && method_exists($transformer, 'transform')) {
             $attributes = $transformer->transform($entry);
+        } elseif ($allowed instanceof ApiAttributesResource) {
+            $attributes = $allowed::make($entry)->toArray(Request::capture());
         } else {
-            $attributes = ApiAttributes::build($entry, $allowed);
+            $attributes = ApiAttributesHelper::build($entry, $allowed);
         }
         unset($attributes[$keyName], $attributes[config('tenant.foreign_key')]);
         $resource = [
@@ -52,16 +57,17 @@ class JsonApiResource
      * The relationships member: resource linkage of a relation which is loaded, or of a plain belongs to relation from its
      * foreign key (no query). Any other relation is left out until it is included, to not query per entry.
      *
-     * @param array<string, array{type: string, many: bool, foreign_key: ?string}> $descriptors by relation name
+     * @param array<string, array{type: string, many: bool, foreign_key: ?string, method?: string}> $descriptors by exposed relation name
      */
     private static function relationships(Model $entry, array $descriptors): array
     {
         $result = [];
         foreach ($descriptors as $name => $descriptor) {
+            $method = $descriptor['method'] ?? $name;
             $type = $descriptor['type'];
             $identify = fn($model) => ['type' => $type, 'id' => (string)$model->getKey()];
-            if ($entry->relationLoaded($name)) {
-                $related = $entry->getRelation($name);
+            if ($entry->relationLoaded($method)) {
+                $related = $entry->getRelation($method);
                 $result[$name] = ['data' => $descriptor['many']
                     ? collect($related)->map($identify)->values()->all()
                     : ($related ? $identify($related) : null)];

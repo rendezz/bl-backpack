@@ -2,7 +2,7 @@
 
 namespace Baseline\Backpack\Middleware;
 
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
@@ -18,12 +18,12 @@ class JsonApiNegotiation
 {
     public function handle(Request $request, Closure $next)
     {
-        if (!JsonApiRequest::isJsonApi($request)) {
+        if (!JsonApiRequestHelper::isJsonApi($request)) {
             return $next($request);
         }
         // media type parameters are not allowed on the request content type
         $contentType = (string)$request->header('Content-Type');
-        if ($contentType !== '' && str_contains($contentType, JsonApiRequest::MEDIA_TYPE) && str_contains($contentType, ';')) {
+        if ($contentType !== '' && str_contains($contentType, JsonApiRequestHelper::MEDIA_TYPE) && str_contains($contentType, ';')) {
             return JsonApiResponse::error(415, 'Unsupported Media Type');
         }
         try {

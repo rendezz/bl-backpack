@@ -20,6 +20,34 @@ protected function setupApiDefaults()
 The third argument is optional. It sets the json schema type of an attribute, which overrides the one read from the column.
 Use it for computed attributes, which have no column to read a type from.
 
+Instead of an array, the attributes can be an `ApiAttributesResource` (`Baseline\Backpack\Helpers\JsonApi\ApiAttributesResourceHelper`),
+an abstract `JsonResource`. `exposedAttributes()` lists only the names, which documentation and exposure limits use.
+`toArray()` (from `JsonResource`) returns the computed values of one entry, keyed by name, and is only called when a value
+is needed. The entry is `$this->resource`:
+```php
+class ShowUserAttributes extends ApiAttributesResourceHelper
+{
+    public function exposedAttributes(): array
+    {
+        return ['name', 'email', 'status'];
+    }
+
+    public function toArray(Request $request): array
+    {
+        return [
+            'name' => $this->resource['name'],
+            'email' => $this->resource['email'],
+            'status' => $this->resource->status->label(),
+        ];
+    }
+}
+
+$this->registerApiAttributes('show', new ShowUserAttributes(), [
+    'status' => ['type' => 'string'], // computed attributes still need their json schema here
+]);
+```
+Because `exposedAttributes()` returns names only, the API spec can't infer the json schema of a computed name, so declare it in the third argument.
+
 The fourth argument, `$many`, is also optional. It tells the API spec whether the operation returns a list of entries
 (`true`) or a single entry (`false`). It defaults to `true` for `list` and `false` for every other operation. The API spec
 documents each operation's response with the attributes that operation registered, as a single resource or a list.

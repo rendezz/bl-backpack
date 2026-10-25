@@ -2,7 +2,7 @@
 
 namespace Baseline\Backpack\ApiSpec;
 
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Illuminate\Support\Str;
 
 /** Turns the description of ApiSpecBuilder into a Postman v2.1 collection and environment */
@@ -127,7 +127,7 @@ class PostmanRenderer
         }, explode('/', $endpoint['uri']));
         $request = [
             'method' => $endpoint['method'],
-            'header' => [['key' => 'Accept', 'value' => JsonApiRequest::MEDIA_TYPE]],
+            'header' => [['key' => 'Accept', 'value' => JsonApiRequestHelper::MEDIA_TYPE]],
             'url' => [
                 'raw' => '{{' . $this->variable('base_url') . '}}/' . implode('/', $path),
                 'host' => ['{{' . $this->variable('base_url') . '}}'],
@@ -139,7 +139,7 @@ class PostmanRenderer
             $request['url']['raw'] .= '?' . http_build_query($query);
         }
         if ($body !== null) {
-            $request['header'][] = ['key' => 'Content-Type', 'value' => JsonApiRequest::MEDIA_TYPE];
+            $request['header'][] = ['key' => 'Content-Type', 'value' => JsonApiRequestHelper::MEDIA_TYPE];
             $rawBody = $body ? json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : '{}';
             foreach ($unquotedVariables as $variable) {
                 $quoted = json_encode('{{' . $variable . '}}');
@@ -200,11 +200,12 @@ class PostmanRenderer
     private function crudItem(array $endpoint, string $basename, array $resource): array
     {
         $operation = $endpoint['operation'];
+        $resourceType = $endpoint['type'] ?? $basename;
         $body = null;
         $query = [];
         $unquotedVariables = [];
         if (in_array($operation, ['create', 'update']) && in_array($endpoint['method'], ['POST', 'PUT', 'PATCH'])) {
-            $data = ['type' => $basename];
+            $data = ['type' => $resourceType];
             if ($operation == 'update') {
                 $data['id'] = '{{' . $basename . '}}';
             }
@@ -217,7 +218,7 @@ class PostmanRenderer
             }
             $body = ['data' => $data];
         } elseif (isset($endpoint['fields']) && in_array($endpoint['method'], ApiSpecBuilder::BODY_METHODS)) {
-            $body = ['data' => ['type' => $basename] + $this->fieldsPayload($endpoint['fields'])];
+            $body = ['data' => ['type' => $endpoint['request_type'] ?? $resourceType] + $this->fieldsPayload($endpoint['fields'])];
         } elseif (isset($endpoint['fields'])) {
             foreach ($endpoint['fields'] as $field) {
                 $query[$field['name']] = (string)ApiSpecBuilder::exampleValue($field['schema']);
@@ -264,7 +265,7 @@ class PostmanRenderer
             if ($field['kind'] == 'to-one') {
                 $relationships[$field['relation']] = [
                     'data' => [
-                        'type' => $field['relation'],
+                        'type' => $field['resource_type'] ?? $field['relation'],
                         'id' => $relationshipVariables ? '{{' . $field['relation'] . '}}' : '',
                     ],
                 ];

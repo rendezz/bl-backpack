@@ -4,7 +4,7 @@ namespace Baseline\Backpack\Commands;
 
 use Baseline\Backpack\ApiSpec\ApiSpecBuilder;
 use Baseline\Backpack\Helpers\ControllerHelper;
-use Baseline\Backpack\JsonApi\ApiAttributes;
+use Baseline\Backpack\Helpers\JsonApi\ApiAttributesHelper;
 use Illuminate\Console\Command;
 
 class AuditApi extends Command
@@ -44,13 +44,13 @@ class AuditApi extends Command
             $allowed = $controller::jsonApiSensitiveAllowlist();
             foreach ($call('jsonApiOperations') as $operation) {
                 $attributes = $call('jsonApiAttributes', $operation);
-                $bad = ApiAttributes::unsafe($attributes, new ($config['model']), $allowed);
+                $bad = ApiAttributesHelper::unsafe($attributes, new ($config['model']), $allowed);
                 $unsafe = $unsafe || $bad;
                 $rows[] = [
                     $basename,
                     $operation,
                     $bad ? 'UNSAFE' : 'OK',
-                    implode(', ', ApiAttributes::names($attributes)) . ($bad ? ' [sensitive: ' . implode(', ', $bad) . ']' : ''),
+                    implode(', ', ApiAttributesHelper::names($attributes)) . ($bad ? ' [sensitive: ' . implode(', ', $bad) . ']' : ''),
                 ];
             }
         }

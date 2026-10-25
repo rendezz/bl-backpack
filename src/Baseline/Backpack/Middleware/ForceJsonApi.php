@@ -2,7 +2,7 @@
 
 namespace Baseline\Backpack\Middleware;
 
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Closure;
 
 /**
@@ -12,7 +12,7 @@ class ForceJsonApi
 {
     public function handle($request, Closure $next)
     {
-        $request->headers->set('Accept', JsonApiRequest::MEDIA_TYPE);
+        $request->headers->set('Accept', JsonApiRequestHelper::MEDIA_TYPE);
         return $next($request);
     }
 }

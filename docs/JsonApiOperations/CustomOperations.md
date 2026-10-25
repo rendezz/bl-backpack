@@ -27,6 +27,13 @@ parameters (one per rule key) for the other methods such as GET. `validateApiReq
 and flattens the JSON:API document of a POST/PUT/PATCH into normal input first (relationships become `<name>_id`), answers an invalid document or an attribute
 the rules don't know with a JSON:API error, and then validates. `registerApiRequest()` refuses `create` and `update`.
 
+### The request type
+The optional third argument is the JSON:API `type` the request document must use. It overrides the controller basename, which is the default:
+```php
+$this->registerApiRequest('archive', ArchiveRequest::class, 'archived-user');
+```
+The type applies to the request body only, both in validation and in the api spec (`data.type` of the body). Responses keep their own type (`jsonApiExposedType()`).
+
 See [API spec](ApiSpec.md) for how these rules are turned into the generated schemas.
 
 [Back to the table of contents](../JsonApiOperations.md)

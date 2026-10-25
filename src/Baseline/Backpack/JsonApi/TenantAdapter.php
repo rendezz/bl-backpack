@@ -2,7 +2,6 @@
 
 namespace Baseline\Backpack\JsonApi;
 
-use App\JsonApi\JsonAdapterFields;
 use Baseline\Backpack\Helpers\TenantHelper;
 use Baseline\Backpack\Scopes\EnabledTenantScope;
 use CloudCreativity\LaravelJsonApi\Pagination\StandardStrategy;

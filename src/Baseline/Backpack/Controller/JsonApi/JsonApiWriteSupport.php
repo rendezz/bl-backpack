@@ -2,7 +2,7 @@
 
 namespace Baseline\Backpack\Controller\JsonApi;
 
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 
 /**
@@ -22,7 +22,7 @@ trait JsonApiWriteSupport
         }
         $rules ??= $this->jsonApiWriteRules($updating);
         $serverManagedFields ??= $this->jsonApiServerManagedFields($updating);
-        $error = JsonApiRequest::mergeInput(
+        $error = JsonApiRequestHelper::mergeInput(
             $this->basename,
             $updating,
             $updating ? $this->getId() : null,
@@ -68,7 +68,7 @@ trait JsonApiWriteSupport
         $keyName = $this->crud->model->getKeyName();
         $this->crud->setOperationSetting('strippedRequest', function ($request) use ($rules, $keyName, $serverManagedFields) {
             $allInput = $request->json()->all();
-            $input = JsonApiRequest::filterInputByRules($allInput, $rules, false);
+            $input = JsonApiRequestHelper::filterInputByRules($allInput, $rules, false);
             foreach ($serverManagedFields as $field) {
                 if (array_key_exists($field, $allInput)) {
                     $input[$field] = $allInput[$field];

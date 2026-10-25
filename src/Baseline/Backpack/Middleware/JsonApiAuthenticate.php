@@ -2,7 +2,7 @@
 
 namespace Baseline\Backpack\Middleware;
 
-use Baseline\Backpack\JsonApi\JsonApiRequest;
+use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Closure;
 
@@ -14,7 +14,7 @@ class JsonApiAuthenticate
 {
     public function handle($request, Closure $next)
     {
-        if (!JsonApiRequest::isJsonApi($request)) {
+        if (!JsonApiRequestHelper::isJsonApi($request)) {
             return $next($request);
         }
         $guard = backpack_auth();
