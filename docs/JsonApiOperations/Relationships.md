@@ -10,6 +10,13 @@ The related controller must have opted in (`'json_api_routes' => true`) and the 
 controller registered for its `show` operation (the same sensitive attribute checks apply). A relation which is not a supported Eloquent
 relation (or a morph to) or a related controller which can't be found throws a `LogicException`.
 
+### Model methods which are not relations
+
+A model method which returns a single model or a list of models of another type (not an Eloquent relation) can be registered the same way.
+The method must declare its return type: a model class (single entry) or `array`, `iterable` or a `Collection` (list). Without a declared
+return type the method is called to find out whether it is a relation, and a non-relation throws a `LogicException` asking for the return type.
+Such a method is only called when it is included (`?include=`), once per entry, and its linkage appears only when it is included (like any non-`belongsTo` relation).
+
 - **Linkage.** A resource gets a `relationships` member with resource identifiers (`{"type": "user", "id": "3"}`). A to-one `belongsTo` is
   read from its foreign key (no query, `null` when it is empty). Any other relationship (to-many, has one) gets its linkage only when it is loaded, i.e. included,
   so a list never queries per entry.

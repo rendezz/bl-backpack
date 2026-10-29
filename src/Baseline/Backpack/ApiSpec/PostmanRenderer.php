@@ -117,7 +117,7 @@ class PostmanRenderer
         ];
     }
 
-    private function request(array $endpoint, ?array $body = null, array $query = [], array $unquotedVariables = []): array
+    private function request(array $endpoint, ?array $body = null, array $query = [], array $unquotedVariables = [], string $format = 'jsonapi'): array
     {
         $path = array_map(function ($segment) {
             if (preg_match('/^\{(\w+)\}$/', $segment, $m)) {
@@ -139,7 +139,7 @@ class PostmanRenderer
             $request['url']['raw'] .= '?' . http_build_query($query);
         }
         if ($body !== null) {
-            $request['header'][] = ['key' => 'Content-Type', 'value' => JsonApiRequestHelper::MEDIA_TYPE];
+            $request['header'][] = ['key' => 'Content-Type', 'value' => $format === 'jsonapi' ? JsonApiRequestHelper::MEDIA_TYPE : 'application/json'];
             $rawBody = $body ? json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : '{}';
             foreach ($unquotedVariables as $variable) {
                 $quoted = json_encode('{{' . $variable . '}}');
@@ -201,24 +201,31 @@ class PostmanRenderer
     {
         $operation = $endpoint['operation'];
         $resourceType = $endpoint['type'] ?? $basename;
+        $format = $endpoint['request_format'] ?? 'json';
         $body = null;
         $query = [];
         $unquotedVariables = [];
         if (in_array($operation, ['create', 'update']) && in_array($endpoint['method'], ['POST', 'PUT', 'PATCH'])) {
-            $data = ['type' => $resourceType];
-            if ($operation == 'update') {
-                $data['id'] = '{{' . $basename . '}}';
-            }
             $fields = $resource[$operation] ?? [];
-            $data += $this->fieldsPayload($fields, $basename, $operation === 'create');
+            if ($format === 'jsonapi') {
+                $data = ['type' => $resourceType];
+                if ($operation == 'update') {
+                    $data['id'] = '{{' . $basename . '}}';
+                }
+                $data += $this->fieldsPayload($fields, $basename, $operation === 'create');
+                $body = ['data' => $data];
+            } else {
+                $body = $this->plainPayload($fields, $basename, $operation === 'create');
+            }
             foreach ($fields as $field) {
                 if ($field['kind'] == 'attribute' && ($field['schema']['type'] ?? 'string') !== 'string') {
                     $unquotedVariables[] = $basename . '_' . $field['name'];
                 }
             }
-            $body = ['data' => $data];
         } elseif (isset($endpoint['fields']) && in_array($endpoint['method'], ApiSpecBuilder::BODY_METHODS)) {
-            $body = ['data' => ['type' => $endpoint['request_type'] ?? $resourceType] + $this->fieldsPayload($endpoint['fields'])];
+            $body = $format === 'jsonapi'
+                ? ['data' => ['type' => $endpoint['request_type'] ?? $resourceType] + $this->fieldsPayload($endpoint['fields'])]
+                : $this->plainPayload($endpoint['fields']);
         } elseif (isset($endpoint['fields'])) {
             foreach ($endpoint['fields'] as $field) {
                 $query[$field['name']] = (string)ApiSpecBuilder::exampleValue($field['schema']);
@@ -234,7 +241,7 @@ class PostmanRenderer
         }
         $item = [
             'name' => $endpoint['name'] . ' (' . $endpoint['method'] . ')',
-            'request' => $this->request($endpoint, $body, $query, $unquotedVariables),
+            'request' => $this->request($endpoint, $body, $query, $unquotedVariables, $format),
         ];
         if ($operation == 'create' && $endpoint['method'] == 'POST') {
             $variable = json_encode($basename, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -254,6 +261,27 @@ class PostmanRenderer
             ]];
         }
         return $item;
+    }
+
+    /**
+     * The body of a request in the plain json format: the fields as straight key value pairs, a to-one relationship
+     * as "<relation>_id" (the same as the rules name it)
+     *
+     * @param array<string, array> $fields
+     */
+    private function plainPayload(array $fields, ?string $variablePrefix = null, bool $relationshipVariables = false): array
+    {
+        $payload = [];
+        foreach ($fields as $field) {
+            if ($field['kind'] == 'to-one') {
+                $payload[$field['relation'] . '_id'] = $relationshipVariables ? '{{' . $field['relation'] . '}}' : '';
+            } else {
+                $payload[$field['name']] = $variablePrefix === null
+                    ? ApiSpecBuilder::exampleValue($field['schema'])
+                    : '{{' . $variablePrefix . '_' . $field['name'] . '}}';
+            }
+        }
+        return $payload;
     }
 
     /** @param array<string, array> $fields */

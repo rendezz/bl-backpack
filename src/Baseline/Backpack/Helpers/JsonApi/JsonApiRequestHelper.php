@@ -16,8 +16,9 @@ class JsonApiRequestHelper
     }
 
     /**
-     * Flattens a JSON:API resource object into normal request input and merges it into the request.
-     * Relationships to-one are mapped to "<name>_id", to-many to "<name>" (array of ids).
+     * Merges the request body into the request input, according to the inputFormatType() of the request:
+     * 'jsonapi' flattens a JSON:API resource object into normal input (relationships to-one are mapped to "<name>_id",
+     * to-many to "<name>" as an array of ids). Any other format ('json', the default) takes the body as straight key value pairs.
      *
      * @return array|null error details when the payload is invalid (status, detail, pointer)
      */
@@ -29,7 +30,17 @@ class JsonApiRequestHelper
         array $serverManagedFields = []
     ): ?array
     {
-        $data = request()->json('data');
+        $request = request();
+        if (!$request instanceof ApiRequest || $request->inputFormatType() !== 'jsonapi') {
+            $input = $request->all();
+            if ($error = self::checkInput($input, $input, [], $rules, $serverManagedFields, '')) {
+                return $error;
+            }
+            self::replaceInput(self::filterInputByRules($input, $rules));
+            return null;
+        }
+
+        $data = $request->json('data');
         if (!is_array($data)) {
             return ['status' => 400, 'detail' => 'The request must contain a primary "data" object', 'pointer' => '/data'];
         }
@@ -52,33 +63,8 @@ class JsonApiRequestHelper
                 $pointers[$name . '_id'] = '/data/relationships/' . $name;
             }
         }
-        $tenantForeignKey = config('tenant.foreign_key');
-        if ($tenantForeignKey !== null && array_key_exists($tenantForeignKey, $input)) {
-            return [
-                'status' => 403,
-                'detail' => "The tenant foreign key cannot be written through the API",
-                'pointer' => $pointers[$tenantForeignKey] ?? '/data/attributes/' . $tenantForeignKey,
-            ];
-        }
-        foreach ($serverManagedFields as $field) {
-            if (array_key_exists($field, $input)) {
-                return [
-                    'status' => 403,
-                    'detail' => "The '$field' field is set by the server and cannot be written through the API",
-                    'pointer' => $pointers[$field] ?? '/data/attributes/' . $field,
-                ];
-            }
-        }
-        if ($unknown = self::unknownAttributePath($attributes, $rules)) {
-            $pointer = '/data/attributes/' . implode('/', array_map(
-                fn($part) => str_replace(['~', '/'], ['~0', '~1'], (string)$part),
-                $unknown
-            ));
-            return [
-                'status' => 400,
-                'detail' => "The attribute '" . implode('.', $unknown) . "' is not allowed",
-                'pointer' => $pointer,
-            ];
+        if ($error = self::checkInput($attributes, $input, $pointers, $rules, $serverManagedFields, '/data/attributes')) {
+            return $error;
         }
         $input = self::filterInputByRules($input, $rules);
         if ($updating) {
@@ -96,9 +82,87 @@ class JsonApiRequestHelper
                 return ['status' => 403, 'detail' => 'Client generated ids are not supported', 'pointer' => '/data/id'];
             }
         }
+        self::replaceInput($input);
+        self::setInputPointers($pointers);
+        return null;
+    }
+
+    /**
+     * Input field => json pointer of the JSON:API member it came from, for validation errors.
+     * Relationships map to '/data/relationships/<name>', attributes are resolved by the caller.
+     */
+    public static function setInputPointers(array $pointers): void
+    {
+        request()->attributes->set('jsonapi.input_pointers', $pointers);
+    }
+
+    public static function inputPointers(): array
+    {
+        return (array)request()->attributes->get('jsonapi.input_pointers', []);
+    }
+
+    /**
+     * The inputFormatType() of a request when it has one, 'json' otherwise.
+     */
+    public static function inputFormatOf(object $request): string
+    {
+        if (!method_exists($request, 'inputFormatType')) {
+            return 'json';
+        }
+        return (string)$request->inputFormatType();
+    }
+
+    /**
+     * Refuses the tenant foreign key, server managed fields and attributes the rules don't know.
+     *
+     * @param array $attributes the input as sent, checked for unknown attributes
+     * @param array $input the input to check for the tenant and server managed fields
+     * @param string $pointerPrefix the json pointer of the input ('/data/attributes' for JSON:API, '' for plain json)
+     */
+    private static function checkInput(
+        array $attributes,
+        array $input,
+        array $pointers,
+        array $rules,
+        array $serverManagedFields,
+        string $pointerPrefix
+    ): ?array
+    {
+        $tenantForeignKey = config('tenant.foreign_key');
+        if ($tenantForeignKey !== null && array_key_exists($tenantForeignKey, $input)) {
+            return [
+                'status' => 403,
+                'detail' => "The tenant foreign key cannot be written through the API",
+                'pointer' => $pointers[$tenantForeignKey] ?? $pointerPrefix . '/' . $tenantForeignKey,
+            ];
+        }
+        foreach ($serverManagedFields as $field) {
+            if (array_key_exists($field, $input)) {
+                return [
+                    'status' => 403,
+                    'detail' => "The '$field' field is set by the server and cannot be written through the API",
+                    'pointer' => $pointers[$field] ?? $pointerPrefix . '/' . $field,
+                ];
+            }
+        }
+        if ($unknown = self::unknownAttributePath($attributes, $rules)) {
+            $pointer = $pointerPrefix . '/' . implode('/', array_map(
+                fn($part) => str_replace(['~', '/'], ['~0', '~1'], (string)$part),
+                $unknown
+            ));
+            return [
+                'status' => 400,
+                'detail' => "The attribute '" . implode('.', $unknown) . "' is not allowed",
+                'pointer' => $pointer,
+            ];
+        }
+        return null;
+    }
+
+    private static function replaceInput(array $input): void
+    {
         request()->json()->replace($input);
         request()->merge($input);
-        return null;
     }
 
     public static function filterInputByRules(array $input, array $rules, bool $includeConfirmed = true): array

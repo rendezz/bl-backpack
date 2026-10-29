@@ -10,7 +10,6 @@ namespace Baseline\Backpack\Operations;
 
 use Baseline\Backpack\Controller\BaselineCoreController;
 use Baseline\Backpack\Controller\CrudSecurity;
-use Baseline\Backpack\Controller\JsonApi\JsonApiShowSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\LogHelper;
@@ -20,10 +19,10 @@ trait ShowOperation
 {
     use CrudSecurity;
     use BaselineCoreController;
-    use JsonApiShowSupport;
 
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation {
         show as backpackShow;
+        setupShowDefaults as backpackSetupShowDefaults;
     }
 
     /**
@@ -37,11 +36,10 @@ trait ShowOperation
     protected function setupShowRoutes($segment, $routeName, $controller)
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
-        $entity = $this->jsonApiEntityName($routeName);
-        $this->registerApiDocumentation('show', "Returns a single {$entity} resource identified by its route parameter.");
-        Route::get($config['route'].'/{'.$routeName.'}/show', [
-            'as'        => $routeName.'.show',
-            'uses'      => $controller.'@show',
+        // we disable web show by default (because its annoying)
+        Route::get($config['route'] . '/{' . $routeName . '}/show', [
+            'as' => $routeName . '.show',
+            'uses' => $controller . '@show',
             'operation' => 'show',
         ]);
     }
@@ -49,9 +47,6 @@ trait ShowOperation
     public function show($id) {
         // Check access
         $this->checkAccessOrFail();
-        if ($this->isJsonApi()) {
-            return $this->jsonApiEntryResponse($this->crud->getCurrentEntry());
-        }
         // Stop the ui from printing "Back to list"
         $this->crud->denyAccess('list');
         // Set the heading

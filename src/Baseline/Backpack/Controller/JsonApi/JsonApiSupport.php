@@ -12,9 +12,6 @@ use Baseline\Backpack\Resources\ApiAttributesResource;
 use Baseline\Backpack\Responses\JsonApi\JsonApiResponse;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -31,9 +28,25 @@ trait JsonApiSupport
 {
     protected array $apiDocumentationRegistry = [];
 
-    protected function registerApiDocumentation(string $operation, string $documentation): void
+    /** @param string|string[] $operation one operation or a list of operations which share the documentation */
+    protected function registerApiDocumentation(string|array $operation, string $documentation): void
     {
+        if (is_array($operation)) {
+            foreach ($this->jsonApiOperationList($operation, 'registerApiDocumentation') as $name) {
+                $this->registerApiDocumentation($name, $documentation);
+            }
+            return;
+        }
         $this->apiDocumentationRegistry[$operation] = $documentation;
+    }
+
+    /** The operations of a register method given as a list, which must not be empty and only hold operation names */
+    private function jsonApiOperationList(array $operations, string $method): array
+    {
+        if (!$operations || array_filter($operations, fn($name) => !is_string($name) || $name === '')) {
+            throw new \InvalidArgumentException(static::class . "::$method() needs an operation name or a non-empty list of operation names");
+        }
+        return $operations;
     }
 
     public function apiDocumentation(?string $operation = null): string
@@ -111,8 +124,14 @@ trait JsonApiSupport
      * $many says whether the operation returns a list of entries (true) or a single one (false), it defaults to true
      * for 'list' and false for any other operation. It is only used to document the response in the api spec.
      */
-    protected function registerApiAttributes(string $operation, array|ApiAttributesResource $attributes, array $types = [], ?bool $many = null): void
+    protected function registerApiAttributes(string|array $operation, array|ApiAttributesResource $attributes, array $types = [], ?bool $many = null): void
     {
+        if (is_array($operation)) {
+            foreach ($this->jsonApiOperationList($operation, 'registerApiAttributes') as $name) {
+                $this->registerApiAttributes($name, $attributes, $types, $many);
+            }
+            return;
+        }
         $resource = null;
         if ($attributes instanceof ApiAttributesResource) {
             $names = $attributes->exposedAttributes();
@@ -147,8 +166,14 @@ trait JsonApiSupport
      *
      * registerApiRelationships('show', ['author' => 'user', 'tags' => 'tag'])
      */
-    protected function registerApiRelationships(string $operation, array $relationships): void
+    protected function registerApiRelationships(string|array $operation, array $relationships): void
     {
+        if (is_array($operation)) {
+            foreach ($this->jsonApiOperationList($operation, 'registerApiRelationships') as $name) {
+                $this->registerApiRelationships($name, $relationships);
+            }
+            return;
+        }
         $normalized = [];
         $methods = [];
         foreach ($relationships as $name => $basename) {
@@ -186,10 +211,11 @@ trait JsonApiSupport
     }
 
     /**
-     * What the response needs to know of each registered relationship: type (related exposed type), many (to-many) and
-     * foreign_key (the column holding the related id of a plain belongs to relation, null when it isn't one).
+     * What the response needs to know of each registered relationship: type (related exposed type), many (to-many),
+     * foreign_key (the column holding the related id of a plain belongs to relation, null when it isn't one) and
+     * kind ('relation' loaded by the query, or 'method' for a model method which isn't a relation, see JsonApiResourceHelper::describeRelation()).
      *
-     * @return array<string, array{type: string, many: bool, foreign_key: ?string, method: string}>
+     * @return array<string, array{type: string, many: bool, foreign_key: ?string, kind: string, method: string}>
      */
     protected function jsonApiRelationshipDescriptors(?string $operation = null): array
     {
@@ -202,19 +228,12 @@ trait JsonApiSupport
         $descriptors = [];
         foreach ($registered as $name => $basename) {
             $method = $methods[$name] ?? $name;
-            $relation = method_exists($model, $method) ? $model->$method() : null;
-            if (!$relation instanceof Relation || $relation instanceof MorphTo) {
-                throw new \LogicException(static::class . " registers the api relationship '$method' (as '$name') which is not a supported relation of " . get_class($model));
-            }
             $relatedController = $this->jsonApiRelatedController($basename);
             $relatedType = method_exists($relatedController, 'jsonApiExposedType')
                 ? (string)$relatedController->jsonApiExposedType('show')
                 : $basename;
-            $descriptors[$name] = [
+            $descriptors[$name] = JsonApiResourceHelper::describeRelation($model, $method) + [
                 'type' => $relatedType !== '' ? $relatedType : $basename,
-                'many' => JsonApiResourceHelper::relationIsMany($relation),
-                'foreign_key' => $relation instanceof BelongsTo && $relation->getOwnerKeyName() === $relation->getRelated()->getKeyName()
-                    ? $relation->getForeignKeyName() : null,
                 'method' => $method,
             ];
         }
@@ -306,6 +325,48 @@ trait JsonApiSupport
     }
 
     /**
+     * Splits the requested includes (relation methods) into the relations the query eager loads and the methods which
+     * aren't relations, which are called per entry (see jsonApiLoadMethodIncludes()).
+     *
+     * @param string[] $includes
+     * @return array{0: string[], 1: string[]} [relations, methods]
+     */
+    protected function jsonApiSplitIncludes(array $includes): array
+    {
+        $descriptors = $this->jsonApiRelationshipDescriptors();
+        $relations = [];
+        $methods = [];
+        foreach ($includes as $name) {
+            $descriptor = $descriptors[$name] ?? null;
+            $method = $descriptor['method'] ?? $name;
+            if (($descriptor['kind'] ?? null) === 'method') {
+                $methods[] = $method;
+            } else {
+                $relations[] = $method;
+            }
+        }
+        return [$relations, $methods];
+    }
+
+    /**
+     * Calls the requested model methods which aren't relations, once per entry, so they are loaded like a relation.
+     *
+     * @param iterable<Model|array> $entries
+     * @param string[] $methods
+     */
+    protected function jsonApiLoadMethodIncludes(iterable $entries, array $methods): void
+    {
+        foreach ($entries as $entry) {
+            if (!$entry instanceof Model) {
+                continue;
+            }
+            foreach ($methods as $method) {
+                JsonApiResourceHelper::loadMethodRelation($entry, $method);
+            }
+        }
+    }
+
+    /**
      * The included resources of the requested relationships of the entries (loaded already), each once.
      *
      * @param iterable<Model|array> $entries
@@ -348,8 +409,14 @@ trait JsonApiSupport
      *
      * @param class-string<FormRequest> $requestClass
      */
-    protected function registerApiRequest(string $operation, string $requestClass, ?string $type = null): void
+    protected function registerApiRequest(string|array $operation, string $requestClass, ?string $type = null): void
     {
+        if (is_array($operation)) {
+            foreach ($this->jsonApiOperationList($operation, 'registerApiRequest') as $name) {
+                $this->registerApiRequest($name, $requestClass, $type);
+            }
+            return;
+        }
         if (in_array($operation, OperationRequestHelper::CRUD_OPERATIONS)) {
             throw new \LogicException("The $operation operation validates with \$this->crud->setValidation(), not registerApiRequest()");
         }
@@ -555,8 +622,10 @@ trait JsonApiSupport
         $id = $entry instanceof Model ? $entry->getKey() : ($entry['id'] ?? 1);
         $headers = $status == 201 ? ['Location' => $this->jsonApiBaseUrl() . '/' . $id] : [];
         $includes = $this->jsonApiRequestedIncludes();
-        if ($includes && $entry instanceof Model) {
-            $entry->loadMissing($includes);
+        [$relations, $methods] = $this->jsonApiSplitIncludes($includes);
+        if ($entry instanceof Model) {
+            $entry->loadMissing($relations);
+            $this->jsonApiLoadMethodIncludes([$entry], $methods);
         }
         $document = ['data' => $this->jsonApiResource($entry)];
         if ($includes) {
@@ -578,9 +647,9 @@ trait JsonApiSupport
         }
         $entries = is_array($entries) ? $entries : iterator_to_array($entries, false);
         $includes = $this->jsonApiRequestedIncludes();
-        if ($includes) {
-            (new EloquentCollection(array_filter($entries, fn($entry) => $entry instanceof Model)))->loadMissing($includes);
-        }
+        [$relations, $methods] = $this->jsonApiSplitIncludes($includes);
+        (new EloquentCollection(array_filter($entries, fn($entry) => $entry instanceof Model)))->loadMissing($relations);
+        $this->jsonApiLoadMethodIncludes($entries, $methods);
         $data = [];
         $position = 1;
         foreach ($entries as $entry) {

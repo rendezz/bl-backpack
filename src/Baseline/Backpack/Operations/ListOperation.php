@@ -44,7 +44,6 @@ trait ListOperation
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
         $entity = $this->jsonApiEntityName($routeName);
         $this->registerApiDocumentation('list', "Returns a paginated collection of {$entity} resources. Use the page, sort, filter, and fields query parameters to shape the response.");
-        $this->registerApiDocumentation('show', "Returns a single {$entity} resource identified by its route parameter.");
         Route::get($config['route'] . '/', [
             'as' => $routeName . '.index',
             'uses' => $controller . '@index',
@@ -68,20 +67,6 @@ trait ListOperation
         // so it returns the whole list, but in a post context it has search parameters, so it returns a filtered list
         ControllerHelper::setupApiRoute('get', $routeName, $controller, 'index', '', 'search', 'list', [], null, $this->apiDocumentation('list'), $this->apiDocumentation());
         ControllerHelper::setupApiRoute('post', $routeName, $controller, 'search', '/search', 'search', 'list', [], null, $this->apiDocumentation('list'), $this->apiDocumentation());
-        // Fetch a single resource through the list operation so controllers without ShowOperation still expose it.
-        ControllerHelper::setupApiRoute(
-            'get',
-            $routeName,
-            $controller,
-            'show',
-            '/{' . $routeName . '}',
-            'showJsonApiEntry',
-            'list',
-            [$routeName => '^\d+$'], // only integers
-            'show',
-            $this->apiDocumentation('show'),
-            $this->apiDocumentation()
-        );
     }
 
     public function setupListDefaults()
@@ -180,16 +165,5 @@ trait ListOperation
         }
         return ClassHelper::callIfExists($this, 'after_search', $value, $this->isSuccessful($value), null)
             ?? $value;
-    }
-
-    /** Return one API resource using the list operation's scoped query. */
-    public function showJsonApiEntry()
-    {
-        $this->checkAccessOrFail();
-        $key = $this->crud->model->getQualifiedKeyName();
-        $entry = (clone $this->crud->query)
-            ->where($key, Route::current()->parameter($this->basename))
-            ->firstOrFail();
-        return $this->jsonApiEntryResponse($entry);
     }
 }

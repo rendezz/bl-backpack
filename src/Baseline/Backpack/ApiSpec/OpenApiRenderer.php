@@ -108,7 +108,7 @@ class OpenApiRenderer
             'Forbidden' => $error('Not allowed, or the resource is not available through the API'),
             'NotFound' => $error('The resource does not exist'),
             'Conflict' => $error('The resource type or id does not match, or a veto refused the change'),
-            'Unprocessable' => $error('Validation failed, `source.pointer` points at the field'),
+            'Unprocessable' => $error('Validation failed, `source.pointer` points at the field, or `source.parameter` names a query parameter'),
         ];
     }
 
@@ -130,7 +130,7 @@ class OpenApiRenderer
         }
         foreach (['create' => 'Create', 'update' => 'Update'] as $operation => $suffix) {
             if ($resource[$operation] !== null || $this->hasOperation($resource, $operation)) {
-                $schemas["{$name}{$suffix}Request"] = $this->requestSchema($this->operationType($resource, $operation, $types[0]), $resource[$operation], $operation == 'update');
+                $schemas["{$name}{$suffix}Request"] = $this->requestSchema($this->operationType($resource, $operation, $types[0]), $resource[$operation], $operation == 'update', $resource['request_formats'][$operation] ?? 'json');
             }
         }
         return $schemas;
@@ -196,8 +196,41 @@ class OpenApiRenderer
         return (bool)array_filter($resource['endpoints'], fn($e) => $e['operation'] == $operation);
     }
 
-    private function requestSchema(string $resourceType, ?array $fields, bool $updating): array
+    /** The media type of a request body, by the request format of its operation */
+    private function bodyMediaType(string $format): string
     {
+        return $format === 'jsonapi' ? self::JSON_API : 'application/json';
+    }
+
+    /** The body schema of a request in the plain json format: straight key value pairs, a to-one as "<relation>_id" */
+    private function plainRequestSchema(?array $fields, bool $updating): array
+    {
+        $properties = [];
+        $required = [];
+        foreach ($fields ?? [] as $field) {
+            if ($field['kind'] == 'to-one') {
+                $name = $field['relation'] . '_id';
+                $properties[$name] = ['type' => 'string', 'nullable' => true];
+            } else {
+                $name = $field['name'];
+                $properties[$name] = $field['schema'];
+            }
+            if ($field['required'] && !$updating) {
+                $required[] = $name;
+            }
+        }
+        $schema = ['type' => 'object', 'properties' => $properties ?: (object)[]];
+        if ($required) {
+            $schema['required'] = $required;
+        }
+        return $schema;
+    }
+
+    private function requestSchema(string $resourceType, ?array $fields, bool $updating, string $format = 'jsonapi'): array
+    {
+        if ($format !== 'jsonapi') {
+            return $this->plainRequestSchema($fields, $updating);
+        }
         $attributes = [];
         $relationships = [];
         $required = [];
@@ -374,7 +407,7 @@ class OpenApiRenderer
             case 'create':
             case 'update':
                 $suffix = $operationName == 'create' ? 'Create' : 'Update';
-                $operation['requestBody'] = ['required' => true, 'content' => [self::JSON_API => ['schema' => [
+                $operation['requestBody'] = ['required' => true, 'content' => [$this->bodyMediaType($endpoint['request_format'] ?? 'json') => ['schema' => [
                     '$ref' => "#/components/schemas/{$type}{$suffix}Request",
                 ]]]];
                 $operation['responses'][$operationName == 'create' ? '201' : '200'] = ['description' => $operationName == 'create' ? 'The created resource' : 'The updated resource'] + $single;
@@ -396,7 +429,8 @@ class OpenApiRenderer
                     : ['description' => 'OK'];
                 if (isset($endpoint['fields'])) {
                     if (in_array($endpoint['method'], ApiSpecBuilder::BODY_METHODS)) {
-                        $operation['requestBody'] = ['required' => true, 'content' => [self::JSON_API => ['schema' => $this->requestSchema($endpoint['request_type'] ?? $basename, $endpoint['fields'], false)]]];
+                        $format = $endpoint['request_format'] ?? 'json';
+                        $operation['requestBody'] = ['required' => true, 'content' => [$this->bodyMediaType($format) => ['schema' => $this->requestSchema($endpoint['request_type'] ?? $basename, $endpoint['fields'], false, $format)]]];
                     } else {
                         $operation['parameters'] = array_merge($operation['parameters'], $this->fieldParameters($endpoint['fields']));
                     }

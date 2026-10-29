@@ -55,6 +55,10 @@ documents each operation's response with the attributes that operation registere
 $this->registerApiAttributes('export', ['name', 'email'], [], true); // a custom operation returning a list
 ```
 
+The first argument can also be a list of operations, which all get the same registration, e.g.
+`registerApiAttributes(['show', 'update'], ['name', 'email'])`. `registerApiRelationships()`, `registerApiRequest()` and
+`registerApiDocumentation()` accept a list in the same way.
+
 An operation without a registration exposes only its id, so an unregistered operation is never a data leak.
 `[]` exposes only the id. The primary key and tenant foreign key are never part of `attributes`.
 The API spec and `bl-backpack:api_audit` use the same per-operation lists.

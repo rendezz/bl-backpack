@@ -90,6 +90,7 @@ class ApiSpecBuilder
                 'relationships' => [],
                 'update' => null,
                 'create' => null,
+                'request_formats' => [],
                 'docs' => $this->docsUrl($route, $basename, null, null),
                 'documentation' => $route->getAction('api_collection_documentation')
                     ?: $this->controllerDocumentation($route),
@@ -100,6 +101,7 @@ class ApiSpecBuilder
                 $endpoint['attributes'] = $this->attributes($route, $basename);
                 $endpoint['relationships'] = $this->relationships($route, $basename);
                 $endpoint['many'] = $this->isList($route, $endpoint['operation']);
+                $endpoint['request_format'] = $this->requestFormat($route, $endpoint['operation']);
                 if ($this->registeredRequest($route, $endpoint['operation'])) {
                     $endpoint['request_type'] = $this->requestType($route, $basename, $endpoint['operation']);
                     $endpoint['fields'] = $this->operationFields($route, $endpoint['operation']);
@@ -120,6 +122,9 @@ class ApiSpecBuilder
             }
             if ($endpoint['operation'] == 'update' && $resource['update'] === null) {
                 $resource['update'] = $endpoint['fields'] ?? $this->operationFields($route, 'update');
+            }
+            if (in_array($endpoint['operation'], ['create', 'update'], true)) {
+                $resource['request_formats'][$endpoint['operation']] ??= $endpoint['request_format'];
             }
             $resource['attributes'] += $endpoint['attributes'] ?? [];
             $resource['relationships'] = array_replace($resource['relationships'], $endpoint['relationships'] ?? []);
@@ -344,9 +349,9 @@ class ApiSpecBuilder
             $many = false;
             $method = $methods[$name] ?? $name;
             try {
-                $many = JsonApiResourceHelper::relationIsMany($model->$method());
+                $many = JsonApiResourceHelper::describeRelation($model, $method)['many'];
             } catch (\Throwable $e) {
-                $this->warnings[] = "Cardinality of relationship '$name' of {$route->getControllerClass()} is unknown";
+                $this->warnings[] = "Cardinality of relationship '$name' of {$route->getControllerClass()} is unknown ({$e->getMessage()})";
             }
             $result[$name] = ['type' => $this->relatedResourceType($related), 'many' => $many];
         }
@@ -417,6 +422,27 @@ class ApiSpecBuilder
             return $this->fieldCache[$key];
         }
         return $this->fieldCache[$key] = $this->readFields($route, $class, $operation);
+    }
+
+    /**
+     * The format of the request body of an operation, the inputFormatType() of its form request when that uses the
+     * InputFormatType trait (the registered one, else the one the crud panel sets up), 'json' otherwise. Same rule as JsonApiRequestHelper::mergeInput().
+     */
+    private function requestFormat(Route $route, string $operation): string
+    {
+        if (!$route->getControllerClass()) {
+            return 'json';
+        }
+        try {
+            $class = $this->registeredRequest($route, $operation)
+                ?? $this->formRequestClass($route, $route->getControllerClass());
+        } catch (\Throwable $e) {
+            return 'json';
+        }
+        if (!is_string($class)) {
+            return 'json';
+        }
+        return JsonApiRequestHelper::inputFormatOf(new $class);
     }
 
     /** The form request the operation registered with registerApiRequest(), null if it didn't */

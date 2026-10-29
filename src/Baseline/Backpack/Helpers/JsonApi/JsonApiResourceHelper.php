@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class JsonApiResourceHelper
 {
@@ -51,6 +53,63 @@ class JsonApiResourceHelper
     public static function relationIsMany(Relation $relation): bool
     {
         return !($relation instanceof BelongsTo || $relation instanceof HasOne || $relation instanceof MorphOne || $relation instanceof HasOneThrough);
+    }
+
+    /**
+     * How a registered relationship method is exposed.
+     *
+     * - kind 'relation': an Eloquent relation, loaded by the query (with()). Its return type is a Relation, or it is
+     *   undeclared and returns one.
+     * - kind 'method': a method returning a model (to-one) or a collection (to-many), which isn't a relation. It is
+     *   called per entry only when it is included. Its return type must be declared.
+     *
+     * @return array{kind: string, many: bool, foreign_key: ?string}
+     * @throws \LogicException when the method is missing, returns an unsupported type, or is a MorphTo
+     */
+    public static function describeRelation(Model $model, string $method): array
+    {
+        if (!method_exists($model, $method)) {
+            throw new \LogicException(get_class($model) . " has no relationship method '$method'");
+        }
+        $returnType = (new \ReflectionMethod($model, $method))->getReturnType();
+        if ($returnType !== null && !$returnType instanceof \ReflectionNamedType) {
+            throw new \LogicException(get_class($model) . "::$method() must declare a single class or collection return type for the api relationship");
+        }
+        $declared = $returnType?->getName();
+
+        if ($declared === null || is_a($declared, Relation::class, true)) {
+            $relation = $model->$method();
+            if ($relation instanceof Relation) {
+                if ($relation instanceof MorphTo) {
+                    throw new \LogicException(get_class($model) . "::$method() is a MorphTo relation, which can't be exposed in the api");
+                }
+                return [
+                    'kind' => 'relation',
+                    'many' => self::relationIsMany($relation),
+                    'foreign_key' => $relation instanceof BelongsTo && $relation->getOwnerKeyName() === $relation->getRelated()->getKeyName()
+                        ? $relation->getForeignKeyName() : null,
+                ];
+            }
+            if ($declared === null) {
+                throw new \LogicException(get_class($model) . "::$method() is not an Eloquent relation, declare its return type (a Model, or a Collection) to expose it in the api");
+            }
+        }
+
+        if ($declared === 'iterable' || $declared === 'array' || is_a($declared, Collection::class, true)) {
+            return ['kind' => 'method', 'many' => true, 'foreign_key' => null];
+        }
+        if (is_a($declared, Model::class, true)) {
+            return ['kind' => 'method', 'many' => false, 'foreign_key' => null];
+        }
+        throw new \LogicException(get_class($model) . "::$method() returns $declared, which can't be exposed as an api relationship; return a Model, a Collection or a Relation");
+    }
+
+    /** Loads the result of a method which isn't a relation onto the entry, so its resource linkage and includes can use it */
+    public static function loadMethodRelation(Model $entry, string $method): void
+    {
+        if (!$entry->relationLoaded($method)) {
+            $entry->setRelation($method, $entry->$method());
+        }
     }
 
     /**

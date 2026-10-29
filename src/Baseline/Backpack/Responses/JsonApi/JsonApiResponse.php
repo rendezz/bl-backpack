@@ -32,19 +32,43 @@ class JsonApiResponse
         return self::document(['errors' => [$error]], $status);
     }
 
+    /**
+     * 422 errors for failed validation. Query parameters (GET/HEAD) use source.parameter, body fields use source.pointer,
+     * mapped to /data/relationships/<name> for relationship input.
+     */
     public static function validationError(Validator $validator): JsonResponse
     {
+        $request = request();
+        $isQuery = in_array($request->getMethod(), ['GET', 'HEAD'], true);
+        $pointers = JsonApiRequestHelper::inputPointers();
         $errors = [];
         foreach ($validator->errors()->toArray() as $field => $messages) {
+            $source = $isQuery
+                ? ['parameter' => $field]
+                : ['pointer' => self::validationPointer((string)$field, $pointers)];
             foreach ($messages as $message) {
                 $errors[] = [
                     'status' => '422',
                     'title' => 'Validation Error',
                     'detail' => $message,
-                    'source' => ['pointer' => '/data/attributes/' . str_replace('.', '/', $field)],
+                    'source' => $source,
                 ];
             }
         }
         return self::document(['errors' => $errors], 422);
+    }
+
+    private static function validationPointer(string $field, array $pointers): string
+    {
+        $path = str_replace('.', '/', $field);
+        if (isset($pointers[$field])) {
+            return $pointers[$field];
+        }
+        $root = explode('.', $field, 2)[0];
+        if (isset($pointers[$root])) {
+            $rest = substr($field, strlen($root));
+            return $pointers[$root] . str_replace('.', '/', $rest);
+        }
+        return '/data/attributes/' . $path;
     }
 }

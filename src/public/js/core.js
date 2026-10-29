@@ -1,4 +1,3 @@
-
 function bs4() {
     return bootstrap.Tooltip.VERSION.startsWith("4");
 }
@@ -53,7 +52,7 @@ function moveModalsToHolder(modal_type) {
         $('#' + holder_id).empty();
     }
     // move them all into the holder
-    $('div[id^="modal-' + modal_type +'"]').each(function () {
+    $('div[id^="modal-' + modal_type + '"]').each(function () {
         $(this).appendTo($('#' + holder_id));
     });
 }
@@ -73,7 +72,7 @@ function bl_simple_template(string, data) {
 }
 
 function onCrudTablesDraw(callback) {
-    if(window.crud?.tables) {
+    if (window.crud?.tables) {
         $.each(window.crud?.tables ?? [], function (key, table) {
             table.on('draw.dt', function () {
                 callback(table);
@@ -91,10 +90,11 @@ $(function () {
     initTooltips();
     // Init Copiable fields
     initDataCopiableFields();
-    // Now trigger them on the list draw
-    // done now in ListOperation
-    // onCrudTablesDraw(function (table) {
-        // initDataCopiableFields();
-        // initTooltips();
-    // });
+    // this is a workaround for select2 not opening when the select2-selection is focused (which happens when tabbing through the form)
+    setTimeout(function () {
+        // in a timeout because select2's must be initialized.
+        $('.select2-selection').on('focus', function (e) {
+            $(this).closest('.select2')?.prev()?.select2('open');
+        });
+    }, 500);
 });

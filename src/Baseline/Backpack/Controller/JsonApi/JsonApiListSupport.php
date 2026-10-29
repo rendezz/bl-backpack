@@ -191,7 +191,9 @@ trait JsonApiListSupport
         $number = max((int)request()->input('page.number', 1), 1);
         $total = (clone $query)->toBase()->getCountForPagination();
         $last = max((int)ceil($total / $size), 1);
-        $entries = $query->with($includes)->forPage($number, $size)->get();
+        [$relations, $methods] = $this->jsonApiSplitIncludes($includes);
+        $entries = $query->with($relations)->forPage($number, $size)->get();
+        $this->jsonApiLoadMethodIncludes($entries, $methods);
 
         $link = fn(int $page) => $this->jsonApiBaseUrl() . '?' . http_build_query(
             array_replace_recursive(request()->query(), ['page' => ['number' => $page, 'size' => $size]]));

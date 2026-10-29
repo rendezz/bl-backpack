@@ -39,7 +39,7 @@ MARKDOWN;
 The method is called while the controller is inspected for the spec and should return static documentation only; it
 should not depend on an HTTP request or authenticated user. Returning an empty string omits embedded documentation.
 
-The built-in `ListOperation`, `ShowOperation`, `CreateOperation`, `UpdateOperation`, `DeleteOperation`, and
+The built-in `ListOperation`, `ShowOperation`, `ShowApiOperation`, `CreateOperation`, `UpdateOperation`, `DeleteOperation`, and
 `SecretOperation` traits register default operation documentation during route setup. Controllers using those traits can
 replace or extend the registry with `registerApiDocumentation('operation', $markdown)` and
 `registerApiCollectionDocumentation($markdown)`. `apiDocumentation('operation')` retrieves an operation entry and

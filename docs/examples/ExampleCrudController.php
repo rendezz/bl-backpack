@@ -9,6 +9,7 @@ use Baseline\Backpack\Operations\CreateOperation;
 use Baseline\Backpack\Operations\DeleteOperation;
 use Baseline\Backpack\Operations\ListOperation;
 use Baseline\Backpack\Operations\ShowOperation;
+use Baseline\Backpack\Operations\ShowApiOperation;
 use Baseline\Backpack\Operations\UpdateOperation;
 use Baseline\Backpack\Requests\CreateUpdateRequest;
 
@@ -55,8 +56,10 @@ class ExampleCrudController extends CrudController
 
     // For list/index
     use ListOperation;
-    // For show (the JSON:API show route and the browser detail views)
+    // For show (the browser detail view)
     use ShowOperation;
+    // For show (the JSON:API show route)
+    use ShowApiOperation;
     // For edit/update
     use UpdateOperation;
     // For create/store

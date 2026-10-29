@@ -7,6 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 abstract class CreateUpdateRequest extends FormRequest
 {
+    use JsonApiInputFormat;
 
     public function rules(){
         if(RouteHelper::is_create()) {
