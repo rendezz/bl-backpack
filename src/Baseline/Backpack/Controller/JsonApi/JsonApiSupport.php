@@ -511,7 +511,8 @@ trait JsonApiSupport
             return $attributes;
         }
 
-        $modelKey = $this->crud->model->getKeyName();
+        $modelKey = self::$crud_config['model']::getModel()->getKeyName();
+//        $modelKey = $this->crud->model->getKeyName();
         $tenantKey = config('tenant.foreign_key');
         $attributeNames = ApiAttributesHelper::names($attributes);
         foreach (array_keys($this->parentInput()) as $field) {

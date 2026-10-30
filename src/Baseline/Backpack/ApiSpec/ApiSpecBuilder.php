@@ -209,7 +209,18 @@ class ApiSpecBuilder
         if (!$class || !method_exists($class, 'jsonApiGate')) {
             return null;
         }
-        return $this->controllers[$class] ??= $this->withDefaults((new \ReflectionClass($class))->newInstanceWithoutConstructor());
+        $basename = explode('.', Str::after((string)$route->getName(), self::PREFIX))[0];
+        return $this->controllers[$class] ??= $this->newController($class, $basename);
+    }
+
+    /** A controller without its constructor, which is what normally sets the basename the default resource type comes from */
+    private function newController(string $class, string $basename): object
+    {
+        $controller = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+        if (property_exists($controller, 'basename')) {
+            $controller->basename = $basename;
+        }
+        return $this->withDefaults($controller);
     }
 
     /**
@@ -232,9 +243,11 @@ class ApiSpecBuilder
         return $controller;
     }
 
-    private function call(object $controller, string $method, array $arguments = []): mixed
+    /** With a route the call runs as a request to it (see withRequest()), for methods which read the current request or route */
+    private function call(object $controller, string $method, array $arguments = [], ?Route $route = null): mixed
     {
-        return (new \ReflectionMethod($controller, $method))->invokeArgs($controller, $arguments);
+        $invoke = fn() => (new \ReflectionMethod($controller, $method))->invokeArgs($controller, $arguments);
+        return $route ? $this->withRequest($route, $this->getMethod($arguments[0], $route), $invoke) : $invoke();
     }
 
     /**
@@ -297,11 +310,11 @@ class ApiSpecBuilder
     {
         $controller = $this->controller($route);
         $operation = $route->getAction('api_operation') ?? $route->getAction('operation');
-        $attributes = $controller ? $this->call($controller, 'jsonApiAttributes', [$operation]) : [];
+        $attributes = $controller ? $this->call($controller, 'jsonApiAttributes', [$operation], $route) : [];
         if (!$attributes) {
             return [];
         }
-        $types = $controller ? $this->call($controller, 'jsonApiAttributeTypes', [$operation]) : [];
+        $types = $controller ? $this->call($controller, 'jsonApiAttributeTypes', [$operation], $route) : [];
         $columns = [];
         try {
             $model = new (ControllerHelper::getControllerConfigByBasename($basename)['model']);
@@ -331,9 +344,9 @@ class ApiSpecBuilder
     {
         $controller = $this->controller($route);
         $operation = $route->getAction('api_operation') ?? $route->getAction('operation');
-        $registered = $controller ? $this->call($controller, 'jsonApiRelationships', [$operation]) : [];
+        $registered = $controller ? $this->call($controller, 'jsonApiRelationships', [$operation], $route) : [];
         $methods = $controller && method_exists($controller, 'jsonApiRelationshipMethods')
-            ? $this->call($controller, 'jsonApiRelationshipMethods', [$operation])
+            ? $this->call($controller, 'jsonApiRelationshipMethods', [$operation], $route)
             : [];
         if (!$registered) {
             return [];
@@ -368,7 +381,7 @@ class ApiSpecBuilder
             if (!is_string($class) || $class === '') {
                 return $basename;
             }
-            $controller = $this->controllers[$class] ??= $this->withDefaults((new \ReflectionClass($class))->newInstanceWithoutConstructor());
+            $controller = $this->controllers[$class] ??= $this->newController($class, $basename);
             if (!method_exists($controller, 'jsonApiExposedType')) {
                 return $basename;
             }
@@ -466,11 +479,7 @@ class ApiSpecBuilder
                     . ($requestClass ? " (it sets $requestClass)" : '');
                 return null;
             }
-            $method = match ($operation) {
-                'create' => 'POST',
-                'update' => 'PUT',
-                default => array_values(array_diff($route->methods(), ['HEAD']))[0] ?? 'POST',
-            };
+            $method = $this->getMethod($operation, $route);
             $rules = $this->withRequest($route, $method, fn() => OperationRequestHelper::rules(new $requestClass(), $operation));
             return RuleSchema::fields($rules, config('tenant.foreign_key'));
         } catch (\Throwable $e) {
@@ -547,5 +556,20 @@ class ApiSpecBuilder
             'integer', 'number' => 0,
             default => '',
         };
+    }
+
+    /**
+     * @param string $operation
+     * @param Route $route
+     * @return mixed|string
+     */
+    public function getMethod(string $operation, Route $route): mixed
+    {
+        $method = match ($operation) {
+            'create' => 'POST',
+            'update' => 'PUT',
+            default => array_values(array_diff($route->methods(), ['HEAD']))[0] ?? 'POST',
+        };
+        return $method;
     }
 }
