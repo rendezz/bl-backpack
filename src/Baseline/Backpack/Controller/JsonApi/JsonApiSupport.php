@@ -459,7 +459,14 @@ trait JsonApiSupport
         $formRequest = $class::createFrom(request());
         $formRequest->setContainer(app())->setRedirector(app('redirect'));
         if (in_array(request()->method(), ApiSpecBuilder::BODY_METHODS) && $this->isJsonApi()) {
-            $error = JsonApiRequestHelper::mergeInput($this->jsonApiRequestType($operation), false, null, OperationRequestHelper::rules($formRequest, $operation));
+            $error = JsonApiRequestHelper::mergeInput(
+                $this->jsonApiRequestType($operation),
+                false,
+                null,
+                OperationRequestHelper::rules($formRequest, $operation),
+                [],
+                JsonApiRequestHelper::inputFormatOf($formRequest)
+            );
             if ($error) {
                 abort(JsonApiResponse::error($error['status'], 'Invalid Request', $error['detail'], $error['pointer']));
             }

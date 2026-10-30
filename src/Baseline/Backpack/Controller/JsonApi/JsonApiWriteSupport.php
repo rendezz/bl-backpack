@@ -27,12 +27,22 @@ trait JsonApiWriteSupport
             $updating,
             $updating ? $this->getId() : null,
             $rules,
-            $serverManagedFields
+            $serverManagedFields,
+            $this->jsonApiInputFormat()
         );
         if ($error) {
             return JsonApiResponse::error($error['status'], 'Invalid Request', $error['detail'], $error['pointer']);
         }
         return null;
+    }
+
+    /** The input format of the form request the operation validates with, 'json' when it has none */
+    protected function jsonApiInputFormat(): string
+    {
+        $formRequestClass = $this->crud->getFormRequest();
+        return $formRequestClass
+            ? JsonApiRequestHelper::inputFormatOf(new $formRequestClass)
+            : 'json';
     }
 
     protected function jsonApiWriteRules(bool $updating): array

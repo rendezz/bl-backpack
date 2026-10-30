@@ -20,6 +20,7 @@ class JsonApiRequestHelper
      * 'jsonapi' flattens a JSON:API resource object into normal input (relationships to-one are mapped to "<name>_id",
      * to-many to "<name>" as an array of ids). Any other format ('json', the default) takes the body as straight key value pairs.
      *
+     * @param string $inputFormat the inputFormatType() of the form request validating the body, see inputFormatOf()
      * @return array|null error details when the payload is invalid (status, detail, pointer)
      */
     public static function mergeInput(
@@ -27,11 +28,12 @@ class JsonApiRequestHelper
         bool $updating,
         $routeId = null,
         array $rules = [],
-        array $serverManagedFields = []
+        array $serverManagedFields = [],
+        string $inputFormat = 'json'
     ): ?array
     {
         $request = request();
-        if (!$request instanceof ApiRequest || $request->inputFormatType() !== 'jsonapi') {
+        if ($inputFormat !== 'jsonapi') {
             $input = $request->all();
             if ($error = self::checkInput($input, $input, [], $rules, $serverManagedFields, '')) {
                 return $error;

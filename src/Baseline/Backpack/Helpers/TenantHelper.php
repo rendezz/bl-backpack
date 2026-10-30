@@ -71,7 +71,8 @@ class TenantHelper
 
     public static function amISuperTenant() {
         // we changed this because you have to be hard bound to the super tenant
-        return backpack_user()->{config('tenant.foreign_key')} == config('tenant.super_tenant');
+        $user = backpack_user();
+        return $user !== null && $user->{config('tenant.foreign_key')} == config('tenant.super_tenant');
     }
 
     public static function ownedObjectsQuery($model,$tenant_id = null)
