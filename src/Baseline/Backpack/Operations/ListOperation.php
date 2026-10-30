@@ -101,7 +101,7 @@ trait ListOperation
 
         $this->backpackSetupListDefaults();
         // replacing the macro call with the underlying method
-//        $this->crud->setOperationSetting('children.buttons.show', true);
+        $this->crud->setOperationSetting('children.buttons.show', true);
         Widget::add('filters_scripts')
             ->type('script')
             ->content('bl-backpack/js/filters.js');
