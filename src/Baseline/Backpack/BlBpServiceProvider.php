@@ -36,6 +36,7 @@ class BlBpServiceProvider extends ServiceProvider
         \Baseline\Backpack\Commands\CreateMvc::class,
         \Baseline\Backpack\Commands\BuildApiSpec::class,
         \Baseline\Backpack\Commands\AuditApi::class,
+        \Baseline\Backpack\Commands\CreateOAuthClient::class,
     ];
 
     protected $admin_middleware = [
@@ -60,6 +61,9 @@ class BlBpServiceProvider extends ServiceProvider
         $this->publish();
         if (ControllerHelper::apiEnabled()) {
             $this->loadRoutesFrom(__DIR__ . '/../../routes/api.php');
+            if (\Baseline\Backpack\Controller\OAuthController::enabled()) {
+                $this->loadMigrationsFrom(__DIR__ . '/../../migrations_oauth');
+            }
         }
         
         // setup the crud panel

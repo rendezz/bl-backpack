@@ -24,6 +24,13 @@ class OpenApiRenderer
         foreach ($spec['auth'] as $endpoint) {
             $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->authOperation($endpoint, $spec['auth_example'] ?? [], $spec['token_key'] ?? 'token') + $this->externalDocs($endpoint['docs'] ?? null);
         }
+        if (!empty($spec['oauth'])) {
+            $tags[] = ['name' => 'OAuth', 'description' => 'OAuth 2.1 authorization server (authorization code with PKCE S256, refresh tokens, client credentials) and the MCP endpoint. Tokens issued here are used as bearer tokens on every other endpoint.'];
+            foreach ($this->oauthOperations($spec['oauth']) as $endpoint => $operation) {
+                $paths['/' . $spec['oauth']['endpoints'][$endpoint]['uri']][strtolower($spec['oauth']['endpoints'][$endpoint]['method'])] = $operation;
+            }
+            $schemas += $this->oauthSchemas();
+        }
         foreach ($spec['resources'] as $basename => $resource) {
             $label = Str::headline($basename);
             $tag = ['name' => $label] + $this->externalDocs($resource['docs'] ?? null);
@@ -53,12 +60,27 @@ class OpenApiRenderer
             'tags' => $tags,
             'paths' => $paths ?: (object)[],
             'components' => [
-                'securitySchemes' => ['bearerAuth' => ['type' => 'http', 'scheme' => 'bearer']],
+                'securitySchemes' => $this->securitySchemes(),
                 'schemas' => $schemas,
                 'responses' => $this->commonResponses(),
             ],
-            'security' => [['bearerAuth' => []]],
+            'security' => array_map(fn($name) => [$name => []], array_keys($this->securitySchemes())),
         ];
+    }
+
+    private function securitySchemes(): array
+    {
+        $schemes = ['bearerAuth' => ['type' => 'http', 'scheme' => 'bearer']];
+        if (config('bl-backpack.api.oauth.enabled')) {
+            $path = trim(config('bl-backpack.api.oauth.path', 'oauth'), '/');
+            $schemes['oauth2'] = ['type' => 'oauth2', 'flows' => ['authorizationCode' => [
+                'authorizationUrl' => url($path . '/authorize'),
+                'tokenUrl' => url($path . '/token'),
+                'scopes' => (object)config('bl-backpack.api.oauth.scopes', []),
+            ]]];
+        }
+
+        return $schemes;
     }
 
     private function externalDocs(?string $url): array
@@ -317,6 +339,124 @@ class OpenApiRenderer
                 '422' => $this->ref('Unprocessable'),
             ];
         return $operation;
+    }
+
+    /** @return array<string, array> the operation of each oauth endpoint by its key in $oauth['endpoints'] */
+    private function oauthOperations(array $oauth): array
+    {
+        $json = fn(array $schema, $example = null) => ['application/json' => ['schema' => $schema] + ($example !== null ? ['example' => $example] : [])];
+        $oauthError = ['description' => 'An OAuth error', 'content' => $json(['$ref' => '#/components/schemas/OAuthError'])];
+        $operations = [];
+        foreach ($oauth['endpoints'] as $key => $endpoint) {
+            $operation = ['tags' => ['OAuth'], 'operationId' => $endpoint['route'], 'security' => []];
+            switch ($key) {
+                case 'resource_metadata':
+                    $operation += ['summary' => 'Protected resource metadata (RFC 9728)', 'responses' => ['200' => ['description' => 'Metadata', 'content' => $json(['type' => 'object', 'properties' => [
+                        'resource' => ['type' => 'string'],
+                        'authorization_servers' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'scopes_supported' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'bearer_methods_supported' => ['type' => 'array', 'items' => ['type' => 'string']],
+                    ]])]]];
+                    break;
+                case 'server_metadata':
+                    $operation += ['summary' => 'Authorization server metadata (RFC 8414)', 'responses' => ['200' => ['description' => 'Metadata', 'content' => $json(['type' => 'object', 'properties' => [
+                        'issuer' => ['type' => 'string'],
+                        'authorization_endpoint' => ['type' => 'string'],
+                        'token_endpoint' => ['type' => 'string'],
+                        'registration_endpoint' => ['type' => 'string'],
+                        'response_types_supported' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'grant_types_supported' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'code_challenge_methods_supported' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'scopes_supported' => ['type' => 'array', 'items' => ['type' => 'string']],
+                    ]])]]];
+                    break;
+                case 'register':
+                    $operation += [
+                        'summary' => 'Dynamic client registration (RFC 7591)',
+                        'description' => 'Registers a public PKCE client. Redirect URIs must be in `bl-backpack.api.oauth.allowed_redirect_uris`.',
+                        'requestBody' => ['required' => true, 'content' => $json(['type' => 'object', 'required' => ['redirect_uris'], 'properties' => [
+                            'client_name' => ['type' => 'string'],
+                            'redirect_uris' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        ]])],
+                        'responses' => ['201' => ['description' => 'The registered client', 'content' => $json(['type' => 'object', 'properties' => [
+                            'client_id' => ['type' => 'string'],
+                            'client_name' => ['type' => 'string'],
+                            'redirect_uris' => ['type' => 'array', 'items' => ['type' => 'string']],
+                            'grant_types' => ['type' => 'array', 'items' => ['type' => 'string']],
+                            'response_types' => ['type' => 'array', 'items' => ['type' => 'string']],
+                            'token_endpoint_auth_method' => ['type' => 'string', 'example' => 'none'],
+                        ]])], '400' => $oauthError],
+                    ];
+                    break;
+                case 'authorize':
+                    $query = fn(string $name, string $description, bool $required = true) => ['name' => $name, 'in' => 'query', 'required' => $required, 'description' => $description, 'schema' => ['type' => 'string']];
+                    $operation += [
+                        'summary' => 'Authorization request (open in a browser)',
+                        'description' => 'Shows the login and consent page, then redirects to `redirect_uri` with `code` and `state` (or `error`). PKCE with `S256` is required.',
+                        'parameters' => [
+                            $query('response_type', 'Must be `code`'),
+                            $query('client_id', 'The registered client id'),
+                            $query('redirect_uri', 'A registered redirect URI'),
+                            $query('code_challenge', 'base64url(SHA-256(code_verifier))'),
+                            $query('code_challenge_method', 'Must be `S256`'),
+                            $query('scope', 'Space separated scopes: ' . implode(', ', array_keys($oauth['scopes'])), false),
+                            $query('state', 'Returned unchanged', false),
+                        ],
+                        'responses' => ['302' => ['description' => 'Redirect to the client with `code` or `error`'], '400' => ['description' => 'Invalid client or redirect URI']],
+                    ];
+                    break;
+                case 'token':
+                    $operation += [
+                        'summary' => 'Token endpoint',
+                        'description' => 'Grants: `authorization_code` (code, redirect_uri, code_verifier), `refresh_token` (rotated on use) and `client_credentials` (confidential clients only). Public clients send `client_id`; confidential clients also `client_secret` (body or HTTP Basic).',
+                        'requestBody' => ['required' => true, 'content' => ['application/x-www-form-urlencoded' => ['schema' => ['type' => 'object', 'required' => ['grant_type'], 'properties' => [
+                            'grant_type' => ['type' => 'string', 'enum' => ['authorization_code', 'refresh_token', 'client_credentials']],
+                            'client_id' => ['type' => 'string'],
+                            'client_secret' => ['type' => 'string', 'format' => 'password'],
+                            'code' => ['type' => 'string'],
+                            'redirect_uri' => ['type' => 'string'],
+                            'code_verifier' => ['type' => 'string'],
+                            'refresh_token' => ['type' => 'string'],
+                            'scope' => ['type' => 'string'],
+                        ]]]]],
+                        'responses' => ['200' => ['description' => 'An access token', 'content' => $json(['$ref' => '#/components/schemas/OAuthToken'], [
+                            'access_token' => '1|aBcDeFgHiJkLmNoPqRsTuVwXyZ', 'token_type' => 'Bearer', 'expires_in' => 3600, 'scope' => 'jsonapi', 'refresh_token' => 'aBcDeFgHiJkLmNoPqRsTuVwXyZ',
+                        ])], '400' => $oauthError, '401' => $oauthError],
+                    ];
+                    break;
+                case 'mcp':
+                    unset($operation['security']);
+                    $operation += [
+                        'summary' => 'MCP endpoint (JSON-RPC over HTTP)',
+                        'description' => 'Methods: `initialize`, `ping`, `tools/list`, `tools/call`. Every JSON:API route is a tool. Without a token the response is a 401 with a `WWW-Authenticate` header pointing at the protected resource metadata.',
+                        'requestBody' => ['required' => true, 'content' => $json(['type' => 'object', 'required' => ['jsonrpc', 'method'], 'properties' => [
+                            'jsonrpc' => ['type' => 'string', 'example' => '2.0'],
+                            'id' => ['type' => 'integer'],
+                            'method' => ['type' => 'string', 'example' => 'tools/list'],
+                            'params' => ['type' => 'object'],
+                        ]])],
+                        'responses' => ['200' => ['description' => 'A JSON-RPC response', 'content' => $json(['type' => 'object'])], '401' => ['description' => 'Missing or invalid token']],
+                    ];
+                    break;
+            }
+            $operations[$key] = $operation;
+        }
+
+        return $operations;
+    }
+
+    private function oauthSchemas(): array
+    {
+        return [
+            'OAuthError' => ['type' => 'object', 'properties' => ['error' => ['type' => 'string', 'example' => 'invalid_grant'], 'error_description' => ['type' => 'string']]],
+            'OAuthToken' => ['type' => 'object', 'properties' => [
+                'access_token' => ['type' => 'string'],
+                'token_type' => ['type' => 'string', 'example' => 'Bearer'],
+                'expires_in' => ['type' => 'integer'],
+                'scope' => ['type' => 'string'],
+                'refresh_token' => ['type' => 'string'],
+            ]],
+        ];
     }
 
     private function tokenSchema(array $authExample, string $tokenKey): array

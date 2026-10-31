@@ -6,7 +6,7 @@
 
 - `openapi.json`: an OpenAPI 3.0.3 document. One tag per controller, the paths and methods of the routes, the exposed attributes
   as `<Name>Attributes` / `<Name>Resource` schemas (types come from the database columns, computed attributes are untyped),
-  `<Name>CreateRequest` / `<Name>UpdateRequest` request bodies, bearer auth, and the JSON:API error responses. The title is
+  `<Name>CreateRequest` / `<Name>UpdateRequest` request bodies, bearer auth, and the JSON:API error responses. When [OAuth](OAuth.md) is enabled it also has an `OAuth` tag (discovery metadata, register, authorize, token, `/mcp`) and an `oauth2` security scheme. The title is
   `bl-backpack.api.name`, the version `bl-backpack.api.version`.
 - `bl-backpack.postman_collection.json` and `bl-backpack.postman_environment.json`: a Postman v2.1 collection plus environment.
 
@@ -32,6 +32,7 @@ relationships. The rules give the schema: `required` (not with `nullable`/`somet
 ## Postman
 Postman requests are grouped into `Auth` and one folder per controller basename. All variables are prefixed `bl_backpack_` by default (the `variable_prefix` of ApiSpecBuilder replaces it): `bl_backpack_base_url`, `bl_backpack_username`, `bl_backpack_password` (the Login body placeholders, fill them in the environment) and `bl_backpack_token`. The Login and Refresh requests store the returned
 token in the environment (`bl_backpack_token`), which every other request sends as its bearer token; Logout clears it.
+When [OAuth](OAuth.md) is enabled (`bl-backpack.api.oauth.enabled`) the collection also has an `OAuth` folder: the two discovery documents, Register client, Authorize (a PKCE verifier and challenge are generated in its pre-request script; open its URL in a browser, then put the returned `code` in the environment), Token requests for the authorization code, refresh and client credentials grants, and MCP `initialize` / `tools/list`. The token requests store the access token in `bl_backpack_token`, so every other request uses it. The environment gets `bl_backpack_oauth_client_id`, `_client_secret`, `_redirect_uri` (default `https://oauth.pstmn.io/v1/callback`, which must be in `bl-backpack.api.oauth.allowed_redirect_uris` for Register client to work), `_code_verifier`, `_code_challenge`, `_code` and `_refresh_token`.
 Requires `bl-backpack.api.enabled`.
 
 For the links and embedded Markdown documentation of these outputs, see [API spec documentation](ApiSpecDocumentation.md).

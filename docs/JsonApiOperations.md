@@ -14,5 +14,6 @@ Send `Accept: application/vnd.api+json` (and the same `Content-Type` for bodies)
 7. [Authentication (Sanctum)](JsonApiOperations/Authentication.md): bearer tokens, abilities and custom login/refresh values.
 8. [API spec (OpenAPI, Postman)](JsonApiOperations/ApiSpec.md): generating the spec, request bodies and Postman.
 9. [API spec documentation](JsonApiOperations/ApiSpecDocumentation.md): documentation links and embedded Markdown.
+10. [OAuth and MCP](JsonApiOperations/OAuth.md): OAuth 2.1 server and MCP endpoint for claude.ai connectors.
 
 The example custom operation is in [`docs/examples/ExampleJsonApiOperation.php`](examples/ExampleJsonApiOperation.php). A CRUD controller with JSON:API enabled is in [`docs/examples/ExampleCrudController.php`](examples/ExampleCrudController.php).

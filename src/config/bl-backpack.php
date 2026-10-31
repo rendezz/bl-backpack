@@ -33,6 +33,32 @@ return [
             // e.g. 'invoice' => ['*' => 'https://docs.example.com/invoices', 'create' => 'https://docs.example.com/invoices/new']
             'links' => [],
         ],
+        // OAuth 2.1 authorization server and MCP endpoint (e.g. for claude.ai custom connectors), see docs/JsonApiOperations/OAuth.md
+        // Issues Sanctum personal access tokens, so tenant scoping, abilities and enabled checks are unchanged.
+        'oauth' => [
+            'enabled' => env('BL_BACKPACK_OAUTH_ENABLED', false),
+            // endpoints: {path}/authorize, {path}/token, {path}/register
+            'path' => 'oauth',
+            // the MCP (streamable HTTP) endpoint
+            'mcp_path' => 'mcp',
+            // scopes become the token abilities: 'jsonapi' (everything), 'crud:<basename>:<operation>' or 'global'
+            'scopes' => [
+                'jsonapi' => 'Access the API as you',
+            ],
+            'default_scopes' => ['jsonapi'],
+            'access_token_minutes' => 60,
+            'refresh_token_days' => 30,
+            'auth_code_minutes' => 5,
+            // allows dynamic client registration (POST {path}/register)
+            'registration_enabled' => true,
+            // redirect URIs a dynamically registered client may use (exact match, loopback hosts may use any port)
+            'allowed_redirect_uris' => [
+                'https://claude.ai/api/mcp/auth_callback',
+                'https://claude.com/api/mcp/auth_callback',
+                'http://localhost/callback',
+                'http://127.0.0.1/callback',
+            ],
+        ],
         'json_api' => [
             // clients send Accept: application/vnd.api+json to the normal crud routes
             'page_size' => 25,

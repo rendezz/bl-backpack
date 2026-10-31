@@ -19,7 +19,11 @@ class JsonApiAuthenticate
         }
         $guard = backpack_auth();
         if (!$guard->check()) {
-            return JsonApiResponse::error(401, 'Unauthenticated');
+            $response = JsonApiResponse::error(401, 'Unauthenticated');
+            if (\Baseline\Backpack\Controller\OAuthController::enabled()) {
+                $response->headers->set('WWW-Authenticate', \Baseline\Backpack\Controller\OAuthController::challenge());
+            }
+            return $response;
         }
         $user = $guard->user();
         $tenant_id = \Baseline\Backpack\Helpers\TenantHelper::currentTenantId();

@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
  * Result:
  *  - auth:      endpoints of the token routes (login, logout, refresh)
  *  - auth_example: the example custom attributes registered with ApiAuthController::registerAuthAttributes (added to the login and refresh responses)
+ *  - oauth:     null unless bl-backpack.api.oauth.enabled, otherwise scopes (name => description), registration (bool) and endpoints (name => name, method, uri, route; names: resource_metadata, server_metadata, register, authorize, token, mcp)
  *  - token_key: the key holding the bearer token in the login and refresh responses (bl-backpack.api.token_key)
  *  - resources: by basename: endpoints, types (the JSON:API types its operations expose), attributes (name => json schema, the union of what its operations expose), relationships (name => type, many; the union of what its operations expose), create/update (name => field, null if unknown)
  *  - variable_prefix: the prefix of the variables the renderers generate (the constructor argument)
@@ -68,7 +69,7 @@ class ApiSpecBuilder
         $routes = collect(RouteFacade::getRoutes()->getRoutes())
             ->filter(fn(Route $route) => Str::startsWith((string)$route->getName(), self::PREFIX))
             ->sortBy(fn(Route $route) => $route->uri());
-        $spec = ['variable_prefix' => $this->variablePrefix, 'auth' => [], 'auth_documentation' => null, 'auth_example' => ApiAuthController::authAttributesExample(), 'token_key' => ApiAuthController::tokenKey(), 'resources' => [], 'blocked' => [], 'warnings' => []];
+        $spec = ['variable_prefix' => $this->variablePrefix, 'auth' => [], 'auth_documentation' => null, 'auth_example' => ApiAuthController::authAttributesExample(), 'token_key' => ApiAuthController::tokenKey(), 'oauth' => $this->oauth(), 'resources' => [], 'blocked' => [], 'warnings' => []];
         foreach ($routes as $route) {
             if ($this->isBlocked($route)) {
                 $spec['blocked'][] = $route->getName();
@@ -133,6 +134,41 @@ class ApiSpecBuilder
         ksort($spec['resources']);
         $spec['warnings'] = array_values(array_unique($this->warnings));
         return $spec;
+    }
+
+    /** The OAuth and MCP endpoints, null when OAuth is disabled */
+    private function oauth(): ?array
+    {
+        if (!config('bl-backpack.api.oauth.enabled')) {
+            return null;
+        }
+        $names = [
+            'resource_metadata' => 'bl-backpack.oauth.metadata.resource',
+            'server_metadata' => 'bl-backpack.oauth.metadata.server',
+            'register' => 'bl-backpack.oauth.register',
+            'authorize' => 'bl-backpack.oauth.authorize',
+            'token' => 'bl-backpack.oauth.token',
+            'mcp' => 'bl-backpack.mcp',
+        ];
+        $endpoints = [];
+        foreach ($names as $key => $routeName) {
+            $route = RouteFacade::getRoutes()->getByName($routeName);
+            if (!$route) {
+                continue;
+            }
+            $endpoints[$key] = [
+                'name' => $key,
+                'route' => $routeName,
+                'method' => $key === 'mcp' ? 'POST' : array_values(array_diff($route->methods(), ['HEAD']))[0],
+                'uri' => $route->uri(),
+            ];
+        }
+
+        return [
+            'scopes' => config('bl-backpack.api.oauth.scopes', []),
+            'registration' => isset($endpoints['register']),
+            'endpoints' => $endpoints,
+        ];
     }
 
     private function endpoint(Route $route, string $name, ?string $basename): array

@@ -28,6 +28,9 @@ class PostmanRenderer
             $authFolder['description'] = $spec['auth_documentation'];
         }
         $items = [$authFolder];
+        if (!empty($spec['oauth'])) {
+            $items[] = $this->oauthFolder($spec['oauth']);
+        }
         $variables = [];
         $variableNames = [];
         foreach ($spec['resources'] as $basename => $resource) {
@@ -103,18 +106,140 @@ class PostmanRenderer
         return $item;
     }
 
-    public function environment(string $name, string $baseUrl): array
+    public function environment(string $name, string $baseUrl, bool $oauth = false): array
     {
+        $values = [
+            ['key' => $this->variable('base_url'), 'value' => $baseUrl, 'type' => 'default', 'enabled' => true],
+            ['key' => $this->variable('username'), 'value' => '', 'type' => 'default', 'enabled' => true],
+            ['key' => $this->variable('password'), 'value' => '', 'type' => 'secret', 'enabled' => true],
+            ['key' => $this->variable('token'), 'value' => '', 'type' => 'secret', 'enabled' => true],
+        ];
+        if ($oauth) {
+            foreach ([
+                         'oauth_client_id' => ['', 'default'],
+                         'oauth_client_secret' => ['', 'secret'],
+                         'oauth_redirect_uri' => [self::OAUTH_REDIRECT_URI, 'default'],
+                         'oauth_code_verifier' => ['', 'secret'],
+                         'oauth_code_challenge' => ['', 'default'],
+                         'oauth_code' => ['', 'secret'],
+                         'oauth_refresh_token' => ['', 'secret'],
+                     ] as $key => [$value, $type]) {
+                $values[] = ['key' => $this->variable($key), 'value' => $value, 'type' => $type, 'enabled' => true];
+            }
+        }
+
         return [
             'name' => $name,
-            'values' => [
-                ['key' => $this->variable('base_url'), 'value' => $baseUrl, 'type' => 'default', 'enabled' => true],
-                ['key' => $this->variable('username'), 'value' => '', 'type' => 'default', 'enabled' => true],
-                ['key' => $this->variable('password'), 'value' => '', 'type' => 'secret', 'enabled' => true],
-                ['key' => $this->variable('token'), 'value' => '', 'type' => 'secret', 'enabled' => true],
-            ],
+            'values' => $values,
             '_postman_variable_scope' => 'environment',
         ];
+    }
+
+    /** The redirect URI of Postman's browser based OAuth callback, add it to bl-backpack.api.oauth.allowed_redirect_uris */
+    private const OAUTH_REDIRECT_URI = 'https://oauth.pstmn.io/v1/callback';
+
+    private function oauthFolder(array $oauth): array
+    {
+        $v = fn(string $name) => '{{' . $this->variable($name) . '}}';
+        $token = $this->variable('token');
+        $refresh = $this->variable('oauth_refresh_token');
+        $storeTokens = "if (pm.response.code === 200) {\n    const json = pm.response.json();\n    pm.environment.set('$token', json.access_token);\n"
+            . "    if (json.refresh_token) {\n        pm.environment.set('$refresh', json.refresh_token);\n    }\n}";
+        $scope = implode(' ', array_keys($oauth['scopes']));
+        $endpoints = $oauth['endpoints'];
+        $items = [];
+        $add = function (string $key, string $name, array $options = []) use (&$items, $endpoints) {
+            if (isset($endpoints[$key])) {
+                $items[] = $this->oauthItem($name, $endpoints[$key], $options);
+            }
+        };
+
+        $add('resource_metadata', 'Protected resource metadata', ['noauth' => true]);
+        $add('server_metadata', 'Authorization server metadata', ['noauth' => true]);
+        $add('register', 'Register client', [
+            'noauth' => true,
+            'json' => ['client_name' => 'Postman', 'redirect_uris' => [$v('oauth_redirect_uri')]],
+            'script' => "if (pm.response.code === 201) {\n    pm.environment.set('" . $this->variable('oauth_client_id') . "', pm.response.json().client_id);\n}",
+            'description' => 'Dynamic client registration. The redirect URI must be in `bl-backpack.api.oauth.allowed_redirect_uris`. Stores the client id in the environment.',
+        ]);
+        $add('authorize', 'Authorize (open in a browser)', [
+            'noauth' => true,
+            'query' => [
+                'response_type' => 'code',
+                'client_id' => $v('oauth_client_id'),
+                'redirect_uri' => $v('oauth_redirect_uri'),
+                'code_challenge' => $v('oauth_code_challenge'),
+                'code_challenge_method' => 'S256',
+                'scope' => $scope,
+                'state' => 'postman',
+            ],
+            'prerequest' => "const verifier = CryptoJS.lib.WordArray.random(32).toString(CryptoJS.enc.Hex);\n"
+                . "const challenge = CryptoJS.SHA256(verifier).toString(CryptoJS.enc.Base64).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');\n"
+                . "pm.environment.set('" . $this->variable('oauth_code_verifier') . "', verifier);\n"
+                . "pm.environment.set('" . $this->variable('oauth_code_challenge') . "', challenge);",
+            'description' => "Generates a PKCE verifier and challenge. Copy the URL of this request into a browser, log in and authorize, then copy the `code` query parameter of the redirect into `" . $this->variable('oauth_code') . "` and send the next request. The code is single use and short lived.",
+        ]);
+        $add('token', 'Token: authorization code', [
+            'noauth' => true,
+            'form' => ['grant_type' => 'authorization_code', 'client_id' => $v('oauth_client_id'), 'code' => $v('oauth_code'), 'redirect_uri' => $v('oauth_redirect_uri'), 'code_verifier' => $v('oauth_code_verifier')],
+            'script' => $storeTokens,
+            'description' => 'Exchanges the code for tokens and stores them in the environment; every other request then uses the access token.',
+        ]);
+        $add('token', 'Token: refresh', [
+            'noauth' => true,
+            'form' => ['grant_type' => 'refresh_token', 'client_id' => $v('oauth_client_id'), 'refresh_token' => $v('oauth_refresh_token')],
+            'script' => $storeTokens,
+            'description' => 'A refresh token works once; the response contains the replacement.',
+        ]);
+        $add('token', 'Token: client credentials', [
+            'noauth' => true,
+            'form' => ['grant_type' => 'client_credentials', 'client_id' => $v('oauth_client_id'), 'client_secret' => $v('oauth_client_secret'), 'scope' => $scope],
+            'script' => $storeTokens,
+            'description' => 'Only for confidential clients created with `php artisan bl-backpack:oauth_client --user=<id>`.',
+        ]);
+        $add('mcp', 'MCP: initialize', ['json' => ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'postman', 'version' => '1']]]]);
+        $add('mcp', 'MCP: list tools', ['json' => ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list']]);
+
+        return ['name' => 'OAuth', 'description' => 'OAuth 2.1 flow and the MCP endpoint. Tokens are stored in `' . $token . '`.', 'item' => $items];
+    }
+
+    /** @param array{noauth?: bool, json?: array, form?: array, query?: array, script?: string, prerequest?: string, description?: string} $options */
+    private function oauthItem(string $name, array $endpoint, array $options): array
+    {
+        $base = '{{' . $this->variable('base_url') . '}}';
+        $path = explode('/', $endpoint['uri']);
+        $query = $options['query'] ?? [];
+        $url = ['raw' => $base . '/' . $endpoint['uri'], 'host' => [$base], 'path' => $path];
+        if ($query) {
+            $url['query'] = array_map(fn($k, $v) => ['key' => $k, 'value' => $v], array_keys($query), $query);
+            $url['raw'] .= '?' . urldecode(http_build_query($query));
+        }
+        $request = ['method' => $endpoint['method'], 'header' => [['key' => 'Accept', 'value' => 'application/json']], 'url' => $url];
+        if (isset($options['json'])) {
+            $request['header'][] = ['key' => 'Content-Type', 'value' => 'application/json'];
+            $request['body'] = ['mode' => 'raw', 'raw' => json_encode($options['json'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), 'options' => ['raw' => ['language' => 'json']]];
+        }
+        if (isset($options['form'])) {
+            $request['body'] = ['mode' => 'urlencoded', 'urlencoded' => array_map(fn($k, $v) => ['key' => $k, 'value' => $v, 'type' => 'text'], array_keys($options['form']), $options['form'])];
+        }
+        if (!empty($options['noauth'])) {
+            $request['auth'] = ['type' => 'noauth'];
+        }
+        if (!empty($options['description'])) {
+            $request['description'] = $options['description'];
+        }
+        $item = ['name' => $name, 'request' => $request];
+        $events = [];
+        foreach (['prerequest' => 'prerequest', 'script' => 'test'] as $option => $listen) {
+            if (!empty($options[$option])) {
+                $events[] = ['listen' => $listen, 'script' => ['type' => 'text/javascript', 'exec' => explode("\n", $options[$option])]];
+            }
+        }
+        if ($events) {
+            $item['event'] = $events;
+        }
+
+        return $item;
     }
 
     private function request(array $endpoint, ?array $body = null, array $query = [], array $unquotedVariables = [], string $format = 'jsonapi'): array

@@ -66,7 +66,7 @@ class BuildApiSpec extends Command
         if (in_array('postman', $formats)) {
             $postman = new PostmanRenderer($spec['variable_prefix']);
             $write('bl-backpack.postman_collection.json', $postman->collection($spec, $name));
-            $write('bl-backpack.postman_environment.json', $postman->environment($name, $baseUrl));
+            $write('bl-backpack.postman_environment.json', $postman->environment($name, $baseUrl, !empty($spec['oauth'])));
         }
         $this->line('<info>Auth</info>: ' . implode(', ', array_column($spec['auth'], 'name')));
         foreach ($spec['resources'] as $basename => $resource) {
