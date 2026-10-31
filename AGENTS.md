@@ -33,7 +33,7 @@ Guidance for AI coding agents working in `baseline/bl-backpack`, a Composer libr
 
 ## Workflow
 
-- There is no test suite, PHPUnit config, or linter config in this repository. Verify changes by reading the affected code paths and, where possible, running the relevant `php artisan` command in a Laravel app that requires this package.
+- Unit tests live in `tests/` (PHPUnit + Orchestra Testbench). Run them in Docker with `tools/dev_run_tests.sh [--rebuild] [phpunit args]` (builds `tools/Dockerfile.tests` on first run), or locally with `composer install && composer test` (needs the `mbstring`, `dom`/`xml` and `pdo_sqlite` PHP extensions). They cover the JSON:API request helper and rule schema only; the HTTP/CRUD/OAuth feature tests are not written yet, so verify other changes by reading the affected code paths and, where possible, running the relevant `php artisan` command in a Laravel app that requires this package. There is no linter config.
 - Install dependencies with `composer install`. If Composer is not installed locally, use `tools/dev_run_composer.sh install` (Docker).
 - To test changes in a consuming application, edit this repository, then run `tools/sync_to_deployment.sh <app_path> [dry-run]` to copy into the app's `vendor/baseline/bl-backpack`. Use `tools/sync_from_deployment.sh` to pull back edits made in the deployment. Both exclude `vendor`, `.git`, and `composer.lock`.
 - Releases are tagged with `tools/create_and_push_next_tag.sh`, which bumps the minor version of the latest git tag and pushes it.

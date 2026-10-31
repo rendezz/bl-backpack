@@ -57,6 +57,7 @@ return [
                 'https://claude.com/api/mcp/auth_callback',
                 'http://localhost/callback',
                 'http://127.0.0.1/callback',
+                'https://oauth.pstmn.io/v1/callback',
             ],
         ],
         'json_api' => [
