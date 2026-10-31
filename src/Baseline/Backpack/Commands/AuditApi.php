@@ -42,7 +42,12 @@ class AuditApi extends Command
             }
             $call = fn(string $method, ...$args) => (new \ReflectionMethod($controller, $method))->invoke($controller, ...$args);
             $allowed = $controller::jsonApiSensitiveAllowlist();
+            $readonly = ControllerHelper::isJsonApiReadonly($class);
             foreach ($call('jsonApiOperations') as $operation) {
+                // a readonly controller publishes no write routes, so its write operations are not exposed
+                if ($readonly && in_array($operation, ControllerHelper::JSON_API_WRITE_OPERATIONS, true)) {
+                    continue;
+                }
                 $attributes = $call('jsonApiAttributes', $operation);
                 $bad = ApiAttributesHelper::unsafe($attributes, new ($config['model']), $allowed);
                 $unsafe = $unsafe || $bad;

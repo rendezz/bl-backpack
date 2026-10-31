@@ -5,6 +5,9 @@ A controller gets JSON:API routes only when it opts in with `'json_api_routes' =
 so no routes are added for a controller that does not set it. Use `$excludeApiRoutes` to trim the routes of an opted-in
 controller.
 
+### Read-only routes
+Set `'json_api_routes' => 'readonly',` to publish every api route except the writable ones: the write routes `create`, `update` and `destroy` are not registered for that controller, so the API cannot change its data. `$excludeApiRoutes` still applies on top of this.
+
 ## API routes
 When `bl-backpack.api.enabled` is true, each operation's `setup*Routes` method also registers the api equivalent of its
 data routes under `bl-backpack.api.prefix` (default `api`) via `ControllerHelper::setupApiRoute()`, e.g. `GET api/{route}`,

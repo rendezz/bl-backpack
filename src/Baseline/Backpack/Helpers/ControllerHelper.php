@@ -115,8 +115,15 @@ class ControllerHelper
         return (bool)config('bl-backpack.api.enabled', false);
     }
 
+    /** The api route names that 'json_api_routes' => 'readonly' does not publish. Every other api route is published. */
+    public const JSON_API_WRITE_ROUTES = ['create', 'update', 'destroy'];
+
+    /** The operations, as registered with registerApiAttributes(), that write. 'json_api_routes' => 'readonly' does not publish them */
+    public const JSON_API_WRITE_OPERATIONS = ['create', 'update', 'delete'];
+
     /**
      * Controllers opt in to api routes with 'json_api_routes' => true in $crud_config. The default is false.
+     * 'json_api_routes' => 'readonly' opts in too, but does not publish the JSON_API_WRITE_ROUTES.
      */
     public static function hasJsonApiRoutes($controller): bool
     {
@@ -125,6 +132,16 @@ class ControllerHelper
             return false;
         }
         return (bool)($class::$crud_config['json_api_routes'] ?? false);
+    }
+
+    /** True when 'json_api_routes' => 'readonly' limits the api routes of the controller to reads. */
+    public static function isJsonApiReadonly($controller): bool
+    {
+        $class = ltrim(explode('@', (string)$controller)[0], '\\');
+        if (!class_exists($class) || !isset($class::$crud_config)) {
+            return false;
+        }
+        return ($class::$crud_config['json_api_routes'] ?? null) === 'readonly';
     }
 
     /**
@@ -163,6 +180,9 @@ class ControllerHelper
             return;
         }
         if (self::isApiRouteExcluded($controller, $name)) {
+            return;
+        }
+        if (self::isJsonApiReadonly($controller) && in_array($name, self::JSON_API_WRITE_ROUTES, true)) {
             return;
         }
         $config = self::getControllerConfigByBasename($routeName);
