@@ -404,6 +404,9 @@ trait BaselineCoreController
     {
         foreach ($this->crud->fields() as $name => $field) {
             if (isset($field['encrypt']) && $field['encrypt']) {
+                if (JsonApiRequestHelper::isPartialUpdate() && !request()->has($field['name'])) {
+                    continue;
+                }
                 // check if they are equal (if they are, we need to equalise the hash as well)
                 $original_value = request()->input($field['name']);
                 request()->merge([$field['name'] => Hash::make($original_value)]);
@@ -471,6 +474,9 @@ trait BaselineCoreController
     protected function processTransforms()
     {
         foreach ($this->transforms as $field => $callbacks) {
+            if (JsonApiRequestHelper::isPartialUpdate() && !request()->has($field)) {
+                continue;
+            }
             foreach ($callbacks as $callback) {
                 request()->merge([$field => $callback(request()->input($field))]);
             }
@@ -508,6 +514,21 @@ trait BaselineCoreController
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** A partial update must not drop the other keys stored in a fake (json) column, so resend their current values */
+    protected function preserveAbsentFakeFields()
+    {
+        if (!JsonApiRequestHelper::isPartialUpdate()) {
+            return;
+        }
+        $entry = null;
+        foreach ($this->crud->fields() as $name => $field) {
+            if (!empty($field['fake']) && !request()->has($name)) {
+                $entry ??= $this->crud->getCurrentEntry()->withFakes();
+                request()->merge([$name => $entry->$name]);
             }
         }
     }

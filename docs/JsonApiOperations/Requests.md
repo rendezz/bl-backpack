@@ -9,11 +9,22 @@ vetos and the `before_*`/`after_*` hooks all run exactly as they do for the brow
 | `GET {route}` | List | 200, `data[]`, `meta.total`, `links` |
 | `GET {route}/{id}` | Show | 200 |
 | `POST {route}` | Create | 201 + `Location` |
-| `PATCH {route}/{id}` | Update (`PUT` still works) | 200 |
+| `PATCH {route}/{id}` | Partial update, see below (`PUT` = full update) | 200 |
 | `DELETE {route}/{id}` | Delete | 204 |
 
 Resource `type` is the controller basename. Relationships in the payload are mapped to input:
 to-one `author` -> `author_id`, to-many `tags` -> `tags` (array of ids).
+
+## Partial updates
+`PATCH` only changes what it sends. Send one or several attributes and/or relationships; anything omitted is left untouched and its
+`required` rules are not applied (sent fields are still fully validated). Relationships: omitted = unchanged, to-one `{"data": null}` clears it,
+to-many `data: [...]` replaces the set and `data: []` detaches all.
+
+```json
+{"data": {"type": "post", "id": "5", "attributes": {"title": "New title"}, "relationships": {"tags": {"data": [{"type": "tag", "id": "2"}]}}}}
+```
+
+`PUT` remains a full update with the complete validation rules.
 
 ## List parameters
 `page[number]`, `page[size]` (max `bl-backpack.api.json_api.max_page_size`), `sort=-name,id`, `filter[col]=a,b`,

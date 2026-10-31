@@ -15,6 +15,23 @@ class JsonApiRequestHelper
             || str_contains((string)$request->header('Content-Type'), self::MEDIA_TYPE);
     }
 
+    /** A JSON:API PATCH only changes what it sends; PUT stays a full update */
+    public static function isPartialUpdate(?Request $request = null): bool
+    {
+        $request ??= request();
+        return self::isJsonApi($request) && $request->isMethod('PATCH');
+    }
+
+    /** Keeps only the rules of fields present in the input, so omitted fields are neither required nor validated */
+    public static function narrowRulesToInput(array $rules, array $input): array
+    {
+        return array_filter(
+            $rules,
+            fn($attributeRules, $attribute) => array_key_exists(explode('.', (string)$attribute)[0], $input),
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
     /**
      * Merges the request body into the request input, according to the inputFormatType() of the request:
      * 'jsonapi' flattens a JSON:API resource object into normal input (relationships to-one are mapped to "<name>_id",

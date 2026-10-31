@@ -134,6 +134,8 @@ trait UpdateOperation
         $this->prepareImpliedFieldsForDB();
         // Fix the confimed passwords which are stored in fake fields
         $this->fixConfirmedPasswordsInFakeFields();
+        // keep fake field values a partial update didn't send
+        $this->preserveAbsentFakeFields();
         // fix encryptable for fake fields
         $this->applyEncryptableOnFakeFields();
         // Run the backpack update
