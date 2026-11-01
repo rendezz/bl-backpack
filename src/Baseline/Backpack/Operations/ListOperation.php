@@ -43,7 +43,14 @@ trait ListOperation
     {
         $config = ControllerHelper::getControllerConfigByBasename($routeName);
         $entity = $this->jsonApiEntityName($routeName);
-        $this->registerApiDocumentation('list', "Returns a paginated collection of {$entity} resources. Use the page, sort, filter, and fields query parameters to shape the response.");
+        $this->registerApiDocumentation('list', "Returns a paginated collection of {$entity} resources. "
+            . "Shape the response with these parameters, which are identical for GET (query string) and POST /search (query string or JSON body): "
+            . "`page[number]` and `page[size]` for paging (size is capped by `max_page_size`), "
+            . "`sort` as a comma separated list of columns with `-` for descending (e.g. `-created_at,name`), "
+            . "`filter[field]=a,b` for membership or `filter[field][operator]=value` with operators eq, ne, in, contains, starts, ends, gt, gte, lt, lte and null (true/false), "
+            . "`include` with comma separated relationships to return in `included`, "
+            . "and `fields[type]` with comma separated attributes to return. "
+            . "Only exposed columns can be filtered or sorted, and dotted relationship filters must be listed in `\$json_api_filterable`.");
         Route::get($config['route'] . '/', [
             'as' => $routeName . '.index',
             'uses' => $controller . '@index',
