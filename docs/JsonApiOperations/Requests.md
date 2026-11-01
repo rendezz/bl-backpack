@@ -36,6 +36,7 @@ The list is identical on `GET {route}` and `POST {route}/search`. On `POST /sear
 | `sort` | Comma separated columns, prefix with `-` for descending, e.g. `sort=-created_at,name`. |
 | `filter[col]=a,b` | Membership filter (`IN`). |
 | `filter[col][operator]=value` | Operator filter: `eq`, `ne`, `in`, `contains`, `starts`, `ends`, `gt`, `gte`, `lt`, `lte`, `null` (`true`/`false`). |
+| `filter[search]=term` | The web list's text search: every crud column that is an exposed attribute, plus columns with their own `searchLogic`, matched the same way as the web (ORed together, then ANDed with the other filters). |
 | `include` | Comma separated registered relationships returned in `included`, see [Relationships](Relationships.md). |
 | `fields[type]` | Comma separated attributes and relationships to return for that type. |
 

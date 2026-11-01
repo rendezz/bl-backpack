@@ -359,7 +359,7 @@ class PostmanRenderer
             $body = [];
         }
         if ($operation == 'list' && in_array($endpoint['method'], ['GET', 'POST'])) {
-            $query = ['page[number]' => '1', 'page[size]' => '25', 'sort' => '-id', 'filter[column][contains]' => ''];
+            $query = ['page[number]' => '1', 'page[size]' => '25', 'sort' => '-id', 'filter[column][contains]' => '', 'filter[search]' => ''];
         }
         if (!empty($endpoint['relationships']) && $endpoint['method'] == 'GET') {
             $query['include'] = implode(',', array_keys($endpoint['relationships']));

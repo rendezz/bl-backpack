@@ -630,7 +630,7 @@ class OpenApiRenderer
                 'default' => (int)config('bl-backpack.api.json_api.page_size', 25)]],
             ['name' => 'sort', 'in' => 'query', 'description' => 'Comma separated columns, prefix with `-` for descending', 'schema' => ['type' => 'string']],
             ['name' => 'filter', 'in' => 'query',
-                'description' => 'Use filter[field]=a,b for membership or filter[field][operator]=value with eq, ne, in, contains, starts, ends, gt, gte, lt, lte, or null (true/false). Dotted relationship paths must be listed in json_api_filterable in $crud_config.',
+                'description' => 'Use filter[field]=a,b for membership or filter[field][operator]=value with eq, ne, in, contains, starts, ends, gt, gte, lt, lte, or null (true/false). filter[search]=term runs the web list text search. Dotted relationship paths must be listed in json_api_filterable in $crud_config.',
                 'style' => 'deepObject', 'explode' => true, 'schema' => ['type' => 'object', 'additionalProperties' => [
                     'oneOf' => [
                         ['type' => 'string'],

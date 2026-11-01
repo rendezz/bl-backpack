@@ -111,13 +111,13 @@ trait JsonApiListSupport
                     $builder->whereIn($column, $values);
                     break;
                 case 'contains':
-                    $builder->where($column, 'like', '%' . (string)$value . '%');
+                    $builder->whereRaw("$column LIKE ? ESCAPE '!'", ['%' . self::escapeLike((string)$value, '!') . '%']);
                     break;
                 case 'starts':
-                    $builder->where($column, 'like', (string)$value . '%');
+                    $builder->whereRaw("$column LIKE ? ESCAPE '!'", [self::escapeLike((string)$value, '!') . '%']);
                     break;
                 case 'ends':
-                    $builder->where($column, 'like', '%' . (string)$value);
+                    $builder->whereRaw("$column LIKE ? ESCAPE '!'", ['%' . self::escapeLike((string)$value, '!')]);
                     break;
                 case 'gt':
                     $builder->where($column, '>', $value);
@@ -145,6 +145,42 @@ trait JsonApiListSupport
         return true;
     }
 
+    /**
+     * The web list's search over the crud columns, limited to exposed attributes plus columns with their own searchLogic.
+     */
+    private function jsonApiApplySearch(Builder $query, string $term): void
+    {
+        $attributes = $this->jsonApiAttributes();
+        $exposed = $attributes === null
+            ? [$this->crud->model->getKeyName()]
+            : array_merge([$this->crud->model->getKeyName()], ApiAttributesHelper::columns($attributes));
+        $columns = array_filter($this->crud->columns(), function ($column) use ($exposed) {
+            if (!isset($column['type'])) {
+                return false;
+            }
+            $logic = $column['searchLogic'] ?? null;
+            if ($logic === false) {
+                return false;
+            }
+            return $logic !== null || in_array($column['name'] ?? null, $exposed, true);
+        });
+        // Backpack's default search logic wraps the term in % and uses LIKE without an ESCAPE clause, so the
+        // default escape character (backslash) is used. Closure searchLogic receives the raw term.
+        $likeTerm = self::escapeLike($term, '\\');
+        $query->where(function ($q) use ($columns, $term, $likeTerm) {
+            foreach ($columns as $column) {
+                $raw = ($column['searchLogic'] ?? null) instanceof \Closure;
+                $this->crud->applySearchLogicForColumn($q, $column, $raw ? $term : $likeTerm);
+            }
+        });
+    }
+
+    /** Escape LIKE wildcards (% and _) and the escape character itself so they match literally */
+    private static function escapeLike(string $value, string $escape): string
+    {
+        return str_replace([$escape, '%', '_'], [$escape . $escape, $escape . '%', $escape . '_'], $value);
+    }
+
     protected function jsonApiCollectionResponse()
     {
         if ($error = $this->jsonApiGate()) {
@@ -158,6 +194,15 @@ trait JsonApiListSupport
         $query = (clone $this->crud->query)->reorder();
 
         foreach ((array)request()->input('filter', []) as $column => $value) {
+            if ($column === 'search') {
+                if (!is_string($value)) {
+                    return JsonApiResponse::error(400, 'Invalid Filter', "Invalid value for 'search'", null);
+                }
+                if ($value !== '') {
+                    $this->jsonApiApplySearch($query, $value);
+                }
+                continue;
+            }
             if (!in_array($column, $filterable)) {
                 return JsonApiResponse::error(400, 'Invalid Filter', "Cannot filter on '$column'", null);
             }

@@ -48,6 +48,7 @@ trait ListOperation
             . "`page[number]` and `page[size]` for paging (size is capped by `max_page_size`), "
             . "`sort` as a comma separated list of columns with `-` for descending (e.g. `-created_at,name`), "
             . "`filter[field]=a,b` for membership or `filter[field][operator]=value` with operators eq, ne, in, contains, starts, ends, gt, gte, lt, lte and null (true/false), "
+            . "`filter[search]=term` for the same text search as the web list (crud columns which are exposed attributes, plus columns with their own `searchLogic`), "
             . "`include` with comma separated relationships to return in `included`, "
             . "and `fields[type]` with comma separated attributes to return. "
             . "Only exposed columns can be filtered or sorted, and dotted relationship filters must be listed in `'json_api_filterable'` in `\$crud_config`.");
