@@ -42,10 +42,21 @@ class ApiAttributesHelper
         return $names;
     }
 
-    /** @return string[] only the plain model attributes (so the ones which are real columns, not computed values) */
+    /**
+     * @return string[] the attributes which can be filtered/sorted on: the plain names, and the computed ones whose name
+     * is a column (the caller intersects them with the table columns, so other computed values are never queryable)
+     */
     public static function columns(array $attributes): array
     {
-        return array_values(array_filter($attributes, fn($value, $key) => is_int($key), ARRAY_FILTER_USE_BOTH));
+        $columns = [];
+        foreach ($attributes as $key => $value) {
+            if (is_int($key)) {
+                $columns[] = $value;
+            } elseif ($value instanceof \Closure) {
+                $columns[] = $key;
+            }
+        }
+        return array_values(array_unique($columns));
     }
 
     /**

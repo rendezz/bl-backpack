@@ -358,7 +358,7 @@ class PostmanRenderer
         } elseif ($endpoint['method'] == 'POST') {
             $body = [];
         }
-        if ($operation == 'list' && $endpoint['method'] == 'GET') {
+        if ($operation == 'list' && in_array($endpoint['method'], ['GET', 'POST'])) {
             $query = ['page[number]' => '1', 'page[size]' => '25', 'sort' => '-id', 'filter[column][contains]' => ''];
         }
         if (!empty($endpoint['relationships']) && $endpoint['method'] == 'GET') {

@@ -28,7 +28,7 @@ trait JsonApiListSupport
             return is_array($declared) ? $declared : [$key];
         }
         $exposed = array_merge([$key], ApiAttributesHelper::columns($attributes));
-        $columns = Schema::getColumnListing($this->crud->model->getTable());
+        $columns = Schema::connection($this->crud->model->getConnectionName())->getColumnListing($this->crud->model->getTable());
         $allowed = is_array($declared) ? $declared : $exposed;
         $queryColumns = array_intersect($allowed, $exposed, $columns);
         if ($property === 'json_api_filterable' && is_array($declared)) {
@@ -60,7 +60,7 @@ trait JsonApiListSupport
             $model = $relation->getRelated();
         }
 
-        if (!in_array($column, Schema::getColumnListing($model->getTable()), true)) {
+        if (!in_array($column, Schema::connection($model->getConnectionName())->getColumnListing($model->getTable()), true)) {
             return null;
         }
         return [

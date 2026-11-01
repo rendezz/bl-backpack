@@ -70,6 +70,9 @@ The API spec and `bl-backpack:api_audit` use the same per-operation lists.
 - **Writes are not restricted to exposed attributes.** Clients may send any model input, including write-only values
   such as a password and relationship inputs mapped to `author_id` / `tags`. Normal request validation and the model's
   mass-assignment rules still apply. The tenant foreign key is always rejected.
+- **Filter and sort.** A plain name is filterable and sortable. A computed value (`'name' => fn($entry) => ...`) is too, when its
+  name is a real table column, and it sorts/filters on that column (not on the computed value). Other computed names and fixed
+  literals are not queryable.
 - **Transformer alternative.** `'json_api_transformer' => MyTransformer::class,` in `$crud_config` (class with `transform($entry): array`)
   also satisfies the requirement, but then you own what it returns. It is not audited, and filter/sort is limited to the
   key unless you set `'json_api_filterable'` / `'json_api_sortable'` in `$crud_config`.

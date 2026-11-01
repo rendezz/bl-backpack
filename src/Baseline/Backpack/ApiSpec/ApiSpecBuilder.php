@@ -356,7 +356,7 @@ class ApiSpecBuilder
         $columns = [];
         try {
             $model = new (ControllerHelper::getControllerConfigByBasename($basename)['model']);
-            foreach (Schema::getColumns($model->getTable()) as $column) {
+            foreach (Schema::connection($model->getConnectionName())->getColumns($model->getTable()) as $column) {
                 $columns[$column['name']] = $column;
             }
         } catch (\Throwable $e) {
