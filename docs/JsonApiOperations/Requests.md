@@ -40,8 +40,8 @@ The list is identical on `GET {route}` and `POST {route}/search`. On `POST /sear
 | `fields[type]` | Comma separated attributes and relationships to return for that type. |
 
 Filter and sort columns default to the plain attributes registered for the list operation (plus the key), so a client can
-never probe a column it cannot see. Narrow them with the controller properties `$json_api_filterable` / `$json_api_sortable`
-(anything not exposed is ignored). Dotted relationship filters, such as `filter[author.name]`, must be listed in `$json_api_filterable`.
+never probe a column it cannot see. Narrow them with `'json_api_filterable'` / `'json_api_sortable'` in `$crud_config`
+(anything not exposed is ignored). Dotted relationship filters, such as `filter[author.name]`, must be listed in `'json_api_filterable'`.
 Invalid filters, operators or sort columns return `400`.
 
 ## Notes

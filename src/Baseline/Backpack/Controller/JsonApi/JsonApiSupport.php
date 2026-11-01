@@ -539,9 +539,12 @@ trait JsonApiSupport
         return is_string($type) && $type !== '' ? $type : ($this->basename ?? 'resource');
     }
 
-    /** The value of one of the optional $json_api_* controller properties */
+    /** The value of one of the optional json_api_* settings, read from $crud_config first, then from a controller property */
     protected function jsonApiProperty(string $name, mixed $default = null): mixed
     {
+        if (isset(static::$crud_config) && array_key_exists($name, static::$crud_config) && static::$crud_config[$name] !== null) {
+            return static::$crud_config[$name];
+        }
         return property_exists($this, $name) ? ($this->$name ?? $default) : $default;
     }
 

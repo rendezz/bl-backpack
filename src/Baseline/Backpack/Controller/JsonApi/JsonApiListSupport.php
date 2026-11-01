@@ -154,7 +154,8 @@ trait JsonApiListSupport
         $filterable = $this->jsonApiQueryColumns('json_api_filterable');
         $sortable = $this->jsonApiQueryColumns('json_api_sortable');
         $table = $this->crud->model->getTable();
-        $query = clone $this->crud->query;
+        // Drop the web datatable's default ordering (e.g. orderBy('name') in setup), the client's sort must decide the order
+        $query = (clone $this->crud->query)->reorder();
 
         foreach ((array)request()->input('filter', []) as $column => $value) {
             if (!in_array($column, $filterable)) {
@@ -185,6 +186,9 @@ trait JsonApiListSupport
                 }
                 $query->orderBy("$table.$column", str_starts_with($part, '-') ? 'desc' : 'asc');
             }
+        } else {
+            // Stable order for paging when the client does not sort
+            $query->orderBy("$table." . $this->crud->model->getKeyName());
         }
         $max = (int)config('bl-backpack.api.json_api.max_page_size', 100);
         $size = min(max((int)request()->input('page.size', config('bl-backpack.api.json_api.page_size', 25)), 1), $max);

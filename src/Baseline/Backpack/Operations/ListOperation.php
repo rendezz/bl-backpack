@@ -50,7 +50,7 @@ trait ListOperation
             . "`filter[field]=a,b` for membership or `filter[field][operator]=value` with operators eq, ne, in, contains, starts, ends, gt, gte, lt, lte and null (true/false), "
             . "`include` with comma separated relationships to return in `included`, "
             . "and `fields[type]` with comma separated attributes to return. "
-            . "Only exposed columns can be filtered or sorted, and dotted relationship filters must be listed in `\$json_api_filterable`.");
+            . "Only exposed columns can be filtered or sorted, and dotted relationship filters must be listed in `'json_api_filterable'` in `\$crud_config`.");
         Route::get($config['route'] . '/', [
             'as' => $routeName . '.index',
             'uses' => $controller . '@index',

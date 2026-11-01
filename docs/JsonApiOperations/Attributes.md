@@ -70,9 +70,9 @@ The API spec and `bl-backpack:api_audit` use the same per-operation lists.
 - **Writes are not restricted to exposed attributes.** Clients may send any model input, including write-only values
   such as a password and relationship inputs mapped to `author_id` / `tags`. Normal request validation and the model's
   mass-assignment rules still apply. The tenant foreign key is always rejected.
-- **Transformer alternative.** `protected $json_api_transformer = MyTransformer::class;` (class with `transform($entry): array`)
+- **Transformer alternative.** `'json_api_transformer' => MyTransformer::class,` in `$crud_config` (class with `transform($entry): array`)
   also satisfies the requirement, but then you own what it returns. It is not audited, and filter/sort is limited to the
-  key unless you set `$json_api_filterable` / `$json_api_sortable`.
+  key unless you set `'json_api_filterable'` / `'json_api_sortable'` in `$crud_config`.
 - **Secrets.** `GET .../{id}/secret` (SecretOperation) is refused for api requests unless the secret attribute is listed in
   `$crud_config['json_api_allow_sensitive']`.
 
