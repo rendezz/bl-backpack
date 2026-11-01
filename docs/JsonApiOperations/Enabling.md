@@ -8,6 +8,9 @@ controller.
 ### Read-only routes
 Set `'json_api_routes' => 'readonly',` to publish every api route except the writable ones: the write routes `create`, `update` and `destroy` are not registered for that controller, so the API cannot change its data. `$excludeApiRoutes` still applies on top of this.
 
+### MCP tools
+Set `'mcp_tools' => true,` in `$crud_config` to also publish the controller's api routes as MCP tools (default `false`). `'mcp_tools' => 'readonly'` publishes only the reads. MCP tools are a subset of the published api routes, so `'json_api_routes' => 'readonly'` always limits them to reads. See [OAuth and MCP](OAuth.md#mcp-tools).
+
 ## API routes
 When `bl-backpack.api.enabled` is true, each operation's `setup*Routes` method also registers the api equivalent of its
 data routes under `bl-backpack.api.prefix` (default `api`) via `ControllerHelper::setupApiRoute()`, e.g. `GET api/{route}`,

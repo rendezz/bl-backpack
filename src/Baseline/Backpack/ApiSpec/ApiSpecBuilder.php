@@ -4,6 +4,7 @@ namespace Baseline\Backpack\ApiSpec;
 
 use Backpack\CRUD\CrudManager;
 use Baseline\Backpack\Controller\ApiAuthController;
+use Baseline\Backpack\Controller\McpController;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Baseline\Backpack\Helpers\JsonApi\JsonApiRequestHelper;
 use Baseline\Backpack\Helpers\JsonApi\JsonApiResourceHelper;
@@ -189,6 +190,7 @@ class ApiSpecBuilder
             'method' => array_values(array_diff($route->methods(), ['HEAD', 'PUT']) ?: ['PUT'])[0],
             'uri' => implode('/', $path),
             'parameters' => $parameters,
+            'mcp' => McpController::publishesTool($route),
             'docs' => $this->docsUrl($route, $basename ?? 'auth', $route->getAction('api_operation') ?? $route->getAction('operation'), $name),
             'documentation' => $route->getAction('api_documentation')
                 ?: $this->controllerDocumentation($route, $route->getAction('api_operation') ?? $route->getAction('operation')),

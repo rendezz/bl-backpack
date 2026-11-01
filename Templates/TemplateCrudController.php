@@ -47,6 +47,7 @@ class TemplateCrudController extends CrudController
         'basename' => '**basename**',
         'parent' => '**parent_basename**', // optional
         'json_api_routes' => false, // true adds the JSON:API routes for this controller (default false)
+        'mcp_tools' => false, // true publishes the JSON:API routes as MCP tools, 'readonly' only the reads (default false)
         //'baseroute' => 'global', // only for global baseroutes
     ];
 

@@ -2,6 +2,7 @@
 
 namespace Baseline\Backpack\Controller;
 
+use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -119,16 +120,34 @@ class McpController extends Controller
         }
     }
 
+    /**
+     * Whether an api route is published as an MCP tool: its controller opts in with 'mcp_tools',
+     * and 'readonly' drops the write routes.
+     */
+    public static function publishesTool(Route $route): bool
+    {
+        $name = $route->getName();
+        if (!$name || !str_starts_with($name, 'bl-backpack.api.') || !$route->getAction('api_operation')
+            || str_starts_with($route->getActionName(), ApiAuthController::class)) {
+            return false;
+        }
+        $controller = $route->getAction('api_controller');
+        if (!$controller || !ControllerHelper::hasMcpTools($controller)) {
+            return false;
+        }
+        return !(ControllerHelper::isMcpToolsReadonly($controller)
+            && in_array($route->getAction('api_name'), ControllerHelper::JSON_API_WRITE_ROUTES, true));
+    }
+
     /** @return array<string, array{definition: array, route: Route, method: string, parameters: array}> */
     private function tools(): array
     {
         $tools = [];
         foreach (RouteFacade::getRoutes() as $route) {
-            $name = $route->getName();
-            if (!$name || !str_starts_with($name, 'bl-backpack.api.') || !$route->getAction('api_operation')
-                || str_starts_with($route->getActionName(), ApiAuthController::class)) {
+            if (!self::publishesTool($route)) {
                 continue;
             }
+            $name = $route->getName();
             $toolName = preg_replace('/[^A-Za-z0-9_-]/', '_', substr($name, strlen('bl-backpack.api.')));
             $method = array_values(array_diff($route->methods(), ['HEAD', 'PUT']) ?: ['PUT'])[0];
             $parameters = $route->parameterNames();

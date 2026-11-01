@@ -70,7 +70,11 @@ class BuildApiSpec extends Command
         }
         $this->line('<info>Auth</info>: ' . implode(', ', array_column($spec['auth'], 'name')));
         foreach ($spec['resources'] as $basename => $resource) {
-            $this->line("<info>$basename</info>: " . implode(', ', array_column($resource['endpoints'], 'name')));
+            $endpoints = array_map(
+                fn($endpoint) => $endpoint['name'] . ($endpoint['mcp'] ? ' (jsonapi/mcp)' : ' (jsonapi)'),
+                $resource['endpoints']
+            );
+            $this->line("<info>$basename</info>: " . implode(', ', $endpoints));
         }
         return self::SUCCESS;
     }

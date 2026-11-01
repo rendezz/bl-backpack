@@ -64,6 +64,7 @@ class {{ $model }}Controller extends CrudController
         'basename' => '{{ $basename }}',
         'icon' => 'la-cog',
         'json_api_routes' => false, // true adds the JSON:API routes for this controller (default false)
+        'mcp_tools' => false, // true publishes the JSON:API routes as MCP tools, 'readonly' only the reads (default false)
         @if($route_parent ?? false)'parent' => '{{ $route_parent }}', // optional
 
         // The button menu items on parents

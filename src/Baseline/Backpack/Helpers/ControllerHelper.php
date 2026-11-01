@@ -145,6 +145,29 @@ class ControllerHelper
     }
 
     /**
+     * Controllers publish their api routes as MCP tools with 'mcp_tools' => true in $crud_config. The default is false.
+     * MCP tools are only ever a subset of the published api routes, see McpController.
+     */
+    public static function hasMcpTools($controller): bool
+    {
+        $class = ltrim(explode('@', (string)$controller)[0], '\\');
+        if (!class_exists($class) || !isset($class::$crud_config)) {
+            return false;
+        }
+        return (bool)($class::$crud_config['mcp_tools'] ?? false);
+    }
+
+    /** True when 'mcp_tools' => 'readonly' limits the MCP tools of the controller to reads. */
+    public static function isMcpToolsReadonly($controller): bool
+    {
+        $class = ltrim(explode('@', (string)$controller)[0], '\\');
+        if (!class_exists($class) || !isset($class::$crud_config)) {
+            return false;
+        }
+        return ($class::$crud_config['mcp_tools'] ?? null) === 'readonly';
+    }
+
+    /**
      * Controllers can opt out of api routes by declaring a property listing the route names to skip, e.g.
      * protected $excludeApiRoutes = ['destroy', 'search'];
      * Names are the route name suffixes: index, search, show, create, update, destroy, secret.
@@ -214,6 +237,8 @@ class ControllerHelper
                     'api_operation' => $apiOperation ?? $operation,
                     'api_documentation' => $apiDocumentation,
                     'api_collection_documentation' => $apiCollectionDocumentation,
+                    'api_controller' => $controller,
+                    'api_name' => $name,
                 ]);
                 foreach ($where as $parameter => $regex) {
                     $route->where($parameter, $regex);

@@ -42,6 +42,7 @@ Troubleshooting:
 - *Cannot connect / "couldn't reach server"*: the URL is not public or not HTTPS, or `/mcp` returns a non-JSON error. Check `POST https://your-app/mcp` without a token returns 401 with a `WWW-Authenticate: Bearer resource_metadata=...` header.
 - *Invalid client or redirect URI on the consent page*: the callback is missing from `allowed_redirect_uris`.
 - *Authorization works but tools fail with 403*: the user is disabled or the token scope lacks the needed ability (see `bl-backpack.api.oauth.scopes`), or the controller has no `'json_api_routes' => true`.
+- *Tools list is empty or missing a controller*: the controller has no `'mcp_tools' => true` (or `'readonly'`) in its `$crud_config`.
 - *Tool list is empty*: no controller opted in to the API (`docs/JsonApiOperations/Enabling.md`), or `BL_BACKPACK_API_ENABLED` is off.
 - To disconnect, remove the connector in claude.ai and delete the user's `oauth:` tokens (the Sanctum `personal_access_tokens` rows named `oauth:<client name>`).
 
@@ -69,9 +70,11 @@ Checks worth running: `POST /mcp` without a token returns 401 with a `WWW-Authen
 returns `invalid_grant`; an authorize request without `code_challenge` redirects with `error=invalid_request`.
 
 ## MCP tools
-Every JSON:API route becomes a tool named after its route (e.g. `invoice.index` becomes `invoice_index`) with
+Every JSON:API route of a controller that sets `'mcp_tools' => true` becomes a tool named after its route (e.g. `invoice.index` becomes `invoice_index`) with
 `params` (path parameters), `query` (JSON:API query parameters) and `body` (JSON:API document) arguments. Calls are
 dispatched as internal JSON:API requests with the caller's token, so errors and permissions match the HTTP API.
+
+`'mcp_tools' => 'readonly'` publishes only the read tools (no `create`, `update` or `destroy`). MCP tools are a subset of the published API routes: a controller with `'json_api_routes' => 'readonly'` gets read-only tools whatever `mcp_tools` is set to, and a controller without `'json_api_routes'` gets no tools.
 `php artisan bl-backpack:api_spec` documents the OAuth endpoints in the OpenAPI spec (`OAuth` tag, `oauth2` scheme) and the Postman collection (`OAuth` folder), see [API spec](ApiSpec.md#postman). To use the Postman requests, add `https://oauth.pstmn.io/v1/callback` to `allowed_redirect_uris`.
 
 [Back to the table of contents](../JsonApiOperations.md)

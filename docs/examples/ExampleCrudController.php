@@ -42,7 +42,8 @@ class ExampleCrudRequest extends CreateUpdateRequest
  * Example: a CRUD controller with JSON:API support.
  *
  * The JSON:API routes are enabled with 'json_api_routes' => true. The same routes answer browser and JSON:API requests
- * (send Accept: application/vnd.api+json for JSON:API). Only the attributes registered in the setup*Defaults() methods
+ * (send Accept: application/vnd.api+json for JSON:API). Set 'mcp_tools' => true to also publish them as MCP tools
+ * (only the reads with 'readonly'). Only the attributes registered in the setup*Defaults() methods
  * are returned, and only those can be filtered or sorted on. The API is default deny: an operation without a
  * registration exposes only its id.
  *
@@ -73,6 +74,8 @@ class ExampleCrudController extends CrudController
         'basename' => 'example',
         // true adds the JSON:API routes for this controller (default false)
         'json_api_routes' => true,
+        // true publishes the JSON:API routes as MCP tools, 'readonly' only the reads (default false)
+        'mcp_tools' => false,
     ];
 
     public function setup()

@@ -42,6 +42,8 @@ class UserController extends CrudController
         'basename' => 'user',
         // true adds the JSON:API routes for this controller (default false)
         'json_api_routes' => true,
+        // true publishes the JSON:API routes as MCP tools, 'readonly' only the reads (default false)
+        'mcp_tools' => true,
         'menu' => [
             'group' => [
                 'label' => 'Users',
