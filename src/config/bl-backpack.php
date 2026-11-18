@@ -23,6 +23,10 @@ return [
         'auth_route_group' => 'auth',
         // the name of the key holding the bearer token in the login and refresh responses
         'token_key' => 'token',
+        // global documentation of the whole api, shown in the OpenAPI and Postman descriptions and as the MCP server instructions.
+        // Either a markdown string, the name of a view (rendered with Blade, e.g. 'api.global-docs'), or the path to a markdown file.
+        // A view name is tried first, then a file path, otherwise the value is used as is.
+        'global_documentation' => env('BL_BACKPACK_API_GLOBAL_DOCS'),
         // links to the documentation of the api, added to the generated OpenAPI (externalDocs of the tags and operations)
         // and Postman (descriptions) specs. A controller can also define apiDocs(): array, same format as 'links[basename]'
         'docs' => [

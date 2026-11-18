@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 
 /**
@@ -21,7 +22,8 @@ use Illuminate\Support\Str;
  * which the OpenApiRenderer and PostmanRenderer turn into documents.
  *
  * Result:
- *  - auth:      endpoints of the token routes (login, logout, refresh)
+ *  - auth_documentation: markdown documenting the auth endpoints, or null
+ *  - global_documentation: markdown documenting the whole api (bl-backpack.api.global_documentation), or null
  *  - auth_example: the example custom attributes registered with ApiAuthController::registerAuthAttributes (added to the login and refresh responses)
  *  - oauth:     null unless bl-backpack.api.oauth.enabled, otherwise scopes (name => description), registration (bool) and endpoints (name => name, method, uri, route; names: resource_metadata, server_metadata, register, authorize, token, mcp)
  *  - token_key: the key holding the bearer token in the login and refresh responses (bl-backpack.api.token_key)
@@ -70,7 +72,7 @@ class ApiSpecBuilder
         $routes = collect(RouteFacade::getRoutes()->getRoutes())
             ->filter(fn(Route $route) => Str::startsWith((string)$route->getName(), self::PREFIX))
             ->sortBy(fn(Route $route) => $route->uri());
-        $spec = ['variable_prefix' => $this->variablePrefix, 'auth' => [], 'auth_documentation' => null, 'auth_example' => ApiAuthController::authAttributesExample(), 'token_key' => ApiAuthController::tokenKey(), 'oauth' => $this->oauth(), 'resources' => [], 'blocked' => [], 'warnings' => []];
+        $spec = ['variable_prefix' => $this->variablePrefix, 'auth' => [], 'auth_documentation' => null, 'global_documentation' => self::globalDocumentation(), 'auth_example' => ApiAuthController::authAttributesExample(), 'token_key' => ApiAuthController::tokenKey(), 'oauth' => $this->oauth(), 'resources' => [], 'blocked' => [], 'warnings' => []];
         foreach ($routes as $route) {
             if ($this->isBlocked($route)) {
                 $spec['blocked'][] = $route->getName();
@@ -135,6 +137,25 @@ class ApiSpecBuilder
         ksort($spec['resources']);
         $spec['warnings'] = array_values(array_unique($this->warnings));
         return $spec;
+    }
+
+    /**
+     * The global api documentation from bl-backpack.api.global_documentation: a view name, a markdown file path or markdown text.
+     * Used by the OpenAPI and Postman descriptions and the MCP server instructions.
+     */
+    public static function globalDocumentation(): ?string
+    {
+        $value = config('bl-backpack.api.global_documentation');
+        if (!is_string($value) || trim($value) === '') {
+            return null;
+        }
+        if (View::exists($value)) {
+            return trim(View::make($value)->render()) ?: null;
+        }
+        if (is_file($value) && is_readable($value)) {
+            return trim((string)file_get_contents($value)) ?: null;
+        }
+        return trim($value);
     }
 
     /** The OAuth and MCP endpoints, null when OAuth is disabled */

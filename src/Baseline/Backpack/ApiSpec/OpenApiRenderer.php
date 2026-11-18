@@ -25,7 +25,10 @@ class OpenApiRenderer
             $paths['/' . $endpoint['uri']][strtolower($endpoint['method'])] = $this->authOperation($endpoint, $spec['auth_example'] ?? [], $spec['token_key'] ?? 'token') + $this->externalDocs($endpoint['docs'] ?? null);
         }
         if (!empty($spec['oauth'])) {
-            $tags[] = ['name' => 'OAuth', 'description' => 'OAuth 2.1 authorization server (authorization code with PKCE S256, refresh tokens, client credentials) and the MCP endpoint. Tokens issued here are used as bearer tokens on every other endpoint.'];
+            $tags[] = ['name' => 'OAuth', 'description' => 'OAuth 2.1 authorization server (authorization code with PKCE S256, refresh tokens, client credentials). Tokens issued here are used as bearer tokens on every other endpoint.'];
+            if (isset($spec['oauth']['endpoints']['mcp'])) {
+                $tags[] = ['name' => 'AI Integration', 'description' => 'The MCP endpoint (JSON-RPC over HTTP) for AI clients such as claude.ai. Every JSON:API route is exposed as a tool. Authenticate with an OAuth access token.'];
+            }
             foreach ($this->oauthOperations($spec['oauth']) as $endpoint => $operation) {
                 $paths['/' . $spec['oauth']['endpoints'][$endpoint]['uri']][strtolower($spec['oauth']['endpoints'][$endpoint]['method'])] = $operation;
             }
@@ -53,8 +56,11 @@ class OpenApiRenderer
             'info' => [
                 'title' => $title,
                 'version' => $version,
-                'description' => 'JSON:API over the bl-backpack CRUD routes. Send `Accept: ' . self::JSON_API . '` (and the same `Content-Type` for bodies). '
+                'description' => implode("\n\n", array_filter([
+                    $spec['global_documentation'] ?? null,
+                    'JSON:API over the bl-backpack CRUD routes. Send `Accept: ' . self::JSON_API . '` (and the same `Content-Type` for bodies). '
                     . 'Authenticate with a bearer token from `POST /' . ($spec['auth'][0]['uri'] ?? 'auth/login') . '`.',
+                ])),
             ],
             'servers' => [['url' => $baseUrl]],
             'tags' => $tags,
@@ -348,7 +354,7 @@ class OpenApiRenderer
         $oauthError = ['description' => 'An OAuth error', 'content' => $json(['$ref' => '#/components/schemas/OAuthError'])];
         $operations = [];
         foreach ($oauth['endpoints'] as $key => $endpoint) {
-            $operation = ['tags' => ['OAuth'], 'operationId' => $endpoint['route'], 'security' => []];
+            $operation = ['tags' => [$key === 'mcp' ? 'AI Integration' : 'OAuth'], 'operationId' => $endpoint['route'], 'security' => []];
             switch ($key) {
                 case 'resource_metadata':
                     $operation += ['summary' => 'Protected resource metadata (RFC 9728)', 'responses' => ['200' => ['description' => 'Metadata', 'content' => $json(['type' => 'object', 'properties' => [
@@ -630,7 +636,7 @@ class OpenApiRenderer
                 'default' => (int)config('bl-backpack.api.json_api.page_size', 25)]],
             ['name' => 'sort', 'in' => 'query', 'description' => 'Comma separated columns, prefix with `-` for descending', 'schema' => ['type' => 'string']],
             ['name' => 'filter', 'in' => 'query',
-                'description' => 'Use filter[field]=a,b for membership or filter[field][operator]=value with eq, ne, in, contains, starts, ends, gt, gte, lt, lte, or null (true/false). filter[search]=term runs the web list text search. Dotted relationship paths must be listed in json_api_filterable in $crud_config.',
+                'description' => 'Use filter[field]=a,b for membership or filter[field][operator]=value with eq, ne, in, contains, starts, ends, gt, gte, lt, lte, or null (true/false). filter[relation_id]=5 filters on the foreign key of a relationship. filter[search]=term runs the text search of the web list. Dotted relationship paths such as filter[author.name] are only accepted where this API lists them.',
                 'style' => 'deepObject', 'explode' => true, 'schema' => ['type' => 'object', 'additionalProperties' => [
                     'oneOf' => [
                         ['type' => 'string'],

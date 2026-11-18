@@ -30,6 +30,7 @@ class PostmanRenderer
         $items = [$authFolder];
         if (!empty($spec['oauth'])) {
             $items[] = $this->oauthFolder($spec['oauth']);
+            $items[] = $this->mcpFolder($spec['oauth']);
         }
         $variables = [];
         $variableNames = [];
@@ -76,11 +77,15 @@ class PostmanRenderer
             ];
             $items[] = $this->withDocs($folder, $resource);
         }
+        $info = [
+            'name' => $name,
+            'schema' => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+        ];
+        if (!empty($spec['global_documentation'])) {
+            $info['description'] = $spec['global_documentation'];
+        }
         return [
-            'info' => [
-                'name' => $name,
-                'schema' => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
-            ],
+            'info' => $info,
             'variable' => $variables,
             'auth' => ['type' => 'bearer', 'bearer' => [['key' => 'token', 'value' => '{{' . $this->variable('token') . '}}', 'type' => 'string']]],
             'item' => $items,
@@ -197,10 +202,19 @@ class PostmanRenderer
             'script' => $storeTokens,
             'description' => 'Only for confidential clients created with `php artisan bl-backpack:oauth_client --user=<id>`.',
         ]);
-        $add('mcp', 'MCP: initialize', ['json' => ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'postman', 'version' => '1']]]]);
-        $add('mcp', 'MCP: list tools', ['json' => ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list']]);
 
-        return ['name' => 'OAuth', 'description' => 'OAuth 2.1 flow and the MCP endpoint. Tokens are stored in `' . $token . '`.', 'item' => $items];
+        return ['name' => 'OAuth', 'description' => 'OAuth 2.1 flow. Tokens are stored in `' . $token . '`.', 'item' => $items];
+    }
+
+    private function mcpFolder(array $oauth): array
+    {
+        $items = [];
+        if (isset($oauth['endpoints']['mcp'])) {
+            $items[] = $this->oauthItem('MCP: initialize', $oauth['endpoints']['mcp'], ['json' => ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'postman', 'version' => '1']]]]);
+            $items[] = $this->oauthItem('MCP: list tools', $oauth['endpoints']['mcp'], ['json' => ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list']]);
+        }
+
+        return ['name' => 'AI Integration', 'description' => 'The MCP endpoint for AI clients such as claude.ai. Uses the access token from the OAuth folder.', 'item' => $items];
     }
 
     /** @param array{noauth?: bool, json?: array, form?: array, query?: array, script?: string, prerequest?: string, description?: string} $options */

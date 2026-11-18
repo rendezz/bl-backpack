@@ -2,7 +2,9 @@
 
 namespace Baseline\Backpack\Operations;
 
+use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Controller\JsonApi\JsonApiShowSupport;
+use Baseline\Backpack\Controller\JsonApi\JsonApiSupport;
 use Baseline\Backpack\Helpers\ControllerHelper;
 
 /**
@@ -11,6 +13,9 @@ use Baseline\Backpack\Helpers\ControllerHelper;
  */
 trait ShowApiOperation
 {
+    // We need this for our automatic limits
+    use CrudSecurity;
+    use JsonApiSupport;
 
     /**
      * @param $segment
@@ -29,7 +34,7 @@ trait ShowApiOperation
             '/{' . $routeName . '}',
             'showJsonApiEntry',
             'show',
-            [$routeName => '^\d+$'], // only integers
+            [$routeName => '^(\d+|[a-zA-Z0-9-]+-[a-zA-Z0-9-]+)$'], // only integers, or hyphenated strings (e.g. UUIDs)
             'show',
             $this->apiDocumentation('show'),
             $this->apiDocumentation()

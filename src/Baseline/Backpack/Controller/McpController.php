@@ -2,6 +2,7 @@
 
 namespace Baseline\Backpack\Controller;
 
+use Baseline\Backpack\ApiSpec\ApiSpecBuilder;
 use Baseline\Backpack\Helpers\ControllerHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,12 +61,13 @@ class McpController extends Controller
         $params = (array)($message['params'] ?? []);
 
         return match ($method) {
-            'initialize' => $this->result($id, [
+            'initialize' => $this->result($id, array_filter([
                 'protocolVersion' => in_array($params['protocolVersion'] ?? null, self::PROTOCOL_VERSIONS, true)
                     ? $params['protocolVersion'] : self::PROTOCOL_VERSIONS[0],
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => (string)config('bl-backpack.api.name'), 'version' => (string)config('bl-backpack.api.version')],
-            ]),
+                'instructions' => ApiSpecBuilder::globalDocumentation(),
+            ], fn($value) => $value !== null)),
             'ping' => $this->result($id, new \stdClass()),
             'tools/list' => $this->result($id, ['tools' => array_values(array_map(fn($t) => $t['definition'], $this->tools()))]),
             'tools/call' => $this->callTool($request, $id, $params),

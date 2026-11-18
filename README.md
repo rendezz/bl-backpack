@@ -71,6 +71,10 @@ See [JSON:API and API operations](docs/JsonApiOperations.md) for request formats
 php artisan bl-backpack:api_spec
 ```
 
+## Validation rules
+
+bl-backpack adds custom rules such as `in_tenant`, `unique_in_tenant`, `unique_in_parent`, `in_parent`, `value_if`, `valid_basename`, `valid_long`, and `valid_lat`. See the [validation rules reference](docs/ValidationRules.md).
+
 ## Dashboards
 
 `DashboardOperation` provides composable tabs, rows, columns, components, dashboxes, shortcuts, and badges for Backpack dashboards. See the [dashboard components guide](docs/DashboardOperation.md) for the API and an example.

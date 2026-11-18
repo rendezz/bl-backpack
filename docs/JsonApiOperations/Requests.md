@@ -32,17 +32,17 @@ The list is identical on `GET {route}` and `POST {route}/search`. On `POST /sear
 
 | Parameter | Purpose |
 |---|---|
-| `page[number]`, `page[size]` | Paging. `size` defaults to `bl-backpack.api.json_api.page_size` and is capped by `bl-backpack.api.json_api.max_page_size`. |
+| `page[number]`, `page[size]` | Paging. `size` defaults to the server's page size and is capped at the server's maximum. |
 | `sort` | Comma separated columns, prefix with `-` for descending, e.g. `sort=-created_at,name`. |
 | `filter[col]=a,b` | Membership filter (`IN`). |
 | `filter[col][operator]=value` | Operator filter: `eq`, `ne`, `in`, `contains`, `starts`, `ends`, `gt`, `gte`, `lt`, `lte`, `null` (`true`/`false`). |
-| `filter[search]=term` | The web list's text search: every crud column that is an exposed attribute, plus columns with their own `searchLogic`, matched the same way as the web (ORed together, then ANDed with the other filters). |
-| `include` | Comma separated registered relationships returned in `included`, see [Relationships](Relationships.md). |
+| `filter[relation_id]=5` | Filter on the foreign key of a relationship, e.g. `filter[team_id]=5` for the `team` relationship. Membership and operators work the same way. |
+| `filter[search]=term` | The text search of the web list: the searchable attributes, matched the same way as the web (ORed together, then ANDed with the other filters). |
+| `include` | Comma separated relationships returned in `included`, see [Relationships](Relationships.md). |
 | `fields[type]` | Comma separated attributes and relationships to return for that type. |
 
-Filter and sort columns default to the plain attributes registered for the list operation (plus the key), so a client can
-never probe a column it cannot see. Narrow them with `'json_api_filterable'` / `'json_api_sortable'` in `$crud_config`
-(anything not exposed is ignored). Dotted relationship filters, such as `filter[author.name]`, must be listed in `'json_api_filterable'`.
+Only attributes and relationship foreign keys listed for the operation can be filtered or sorted, so a column that is not
+returned to you cannot be probed. Dotted relationship filters, such as `filter[author.name]`, are only accepted where the API lists them.
 Invalid filters, operators or sort columns return `400`.
 
 ## Notes

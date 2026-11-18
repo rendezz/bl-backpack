@@ -18,19 +18,20 @@ trait JsonApiListSupport
 {
     use JsonApiSupport;
 
-    /** Columns which can be filtered/sorted, never more than what is exposed */
+    /** Columns which can be filtered/sorted, never more than what is exposed (plus relationship foreign keys for filters) */
     private function jsonApiQueryColumns(string $property): array
     {
         $key = $this->crud->model->getKeyName();
         $declared = $this->jsonApiProperty($property);
         $attributes = $this->jsonApiAttributes();
+        $foreignKeys = $property === 'json_api_filterable' ? $this->jsonApiRelationshipForeignKeys() : [];
         if ($attributes === null) {
-            return is_array($declared) ? $declared : [$key];
+            return is_array($declared) ? $declared : array_merge([$key], $foreignKeys);
         }
         $exposed = array_merge([$key], ApiAttributesHelper::columns($attributes));
         $columns = Schema::connection($this->crud->model->getConnectionName())->getColumnListing($this->crud->model->getTable());
-        $allowed = is_array($declared) ? $declared : $exposed;
-        $queryColumns = array_intersect($allowed, $exposed, $columns);
+        $allowed = is_array($declared) ? $declared : array_merge($exposed, $foreignKeys);
+        $queryColumns = array_intersect($allowed, array_merge($exposed, $foreignKeys), $columns);
         if ($property === 'json_api_filterable' && is_array($declared)) {
             $queryColumns = array_merge(
                 $queryColumns,
@@ -38,6 +39,12 @@ trait JsonApiListSupport
             );
         }
         return array_values(array_unique($queryColumns));
+    }
+
+    /** Foreign keys of the belongsTo relationships registered for the current operation, which can be filtered on */
+    private function jsonApiRelationshipForeignKeys(): array
+    {
+        return array_values(array_filter(array_column($this->jsonApiRelationshipDescriptors(), 'foreign_key')));
     }
 
     /** Resolve an allowlisted field path to its model, optional relationship path and column */

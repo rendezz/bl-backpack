@@ -45,13 +45,15 @@ trait ListOperation
         $entity = $this->jsonApiEntityName($routeName);
         $this->registerApiDocumentation('list', "Returns a paginated collection of {$entity} resources. "
             . "Shape the response with these parameters, which are identical for GET (query string) and POST /search (query string or JSON body): "
-            . "`page[number]` and `page[size]` for paging (size is capped by `max_page_size`), "
+            . "`page[number]` and `page[size]` for paging (size is capped at the server maximum), "
             . "`sort` as a comma separated list of columns with `-` for descending (e.g. `-created_at,name`), "
             . "`filter[field]=a,b` for membership or `filter[field][operator]=value` with operators eq, ne, in, contains, starts, ends, gt, gte, lt, lte and null (true/false), "
-            . "`filter[search]=term` for the same text search as the web list (crud columns which are exposed attributes, plus columns with their own `searchLogic`), "
+            . "`filter[relation_id]=5` to filter on the foreign key of a relationship (e.g. `filter[team_id]=5`), "
+            . "`filter[search]=term` for the text search of the web list, "
             . "`include` with comma separated relationships to return in `included`, "
             . "and `fields[type]` with comma separated attributes to return. "
-            . "Only exposed columns can be filtered or sorted, and dotted relationship filters must be listed in `'json_api_filterable'` in `\$crud_config`.");
+            . "Only the attributes and relationship foreign keys returned by this API can be filtered or sorted. "
+            . "Dotted relationship filters such as `filter[author.name]` are only accepted where this API lists them.");
         Route::get($config['route'] . '/', [
             'as' => $routeName . '.index',
             'uses' => $controller . '@index',

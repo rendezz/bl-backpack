@@ -10,6 +10,7 @@ namespace Baseline\Backpack\Controller;
 
 
 use Baseline\Backpack\Helpers\ControllerHelper;
+use Baseline\Backpack\Helpers\DebugHelper;
 use Baseline\Backpack\Helpers\TenantHelper;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -78,9 +79,10 @@ trait CrudSecurity
         try {
             // If there are parameters to check
             if (count($parameters) > 0) {
+//                DebugHelper::logSqlQueries();
                 $securityWheres = [];
                 foreach ($parameters as $parameter => $value) {
-                    //Log::debug("Checking user " . $user->email . ", tenant " . TenantHelper::currentTenantId() . " has access to $parameter -> " . $value);
+//                    Log::debug("Checking user " . $user->email . ", tenant " . TenantHelper::currentTenantId() . " has access to $parameter -> " . $value);
                     // Get the model of the parameter
                     $modelType = ControllerHelper::getControllerConfigByBasename($parameter)['model'];
                     //Log::debug("Trying to access $modelType");
@@ -110,6 +112,7 @@ trait CrudSecurity
                             }
                         }
 
+
                         // check it exists
                         $model = new $modelType();
                         foreach ($securityWheres as $parent_name => $parent_value) {
@@ -122,12 +125,18 @@ trait CrudSecurity
                         }
 
                         // otherwise, we check our session's partner id matches the parameter we are trying to access.
-                        if (!TenantHelper::checkCurrentTenantOwns($value, $modelType)) {
+                        if (in_array('IsTenant', class_uses($modelType)) && !TenantHelper::checkCurrentTenantOwns($value, $modelType)) {
                             Log::error("Access is denied, user " . $user->email . " is not allowed to access $parameter $value, the tenant doesn't own that $parameter");
                             abort(403, "Access is denied, the requested resource is not available");
                         }
                     }
-                    $securityWheres[$parameter . "_id"] = $value;
+                    // check map and ignore
+                    if (isset($this->map_parents[$this->basename][$parameter])) {
+                        $mapped_name = $this->map_parents[$this->basename][$parameter];
+                        $securityWheres[$mapped_name . "_id"] = $value;
+                    } elseif (!isset($this->ignore_parents[$this->basename][$parameter])) {
+                        $securityWheres[$parameter . "_id"] = $value;
+                    }
                 }
             }
         } catch (\Exception $e) {
@@ -136,7 +145,7 @@ trait CrudSecurity
                 throw $e;
             } else {
                 Log::error("Failed to check permissions for " . $user->email . " on route " . request()->path() . " : " . $e->getMessage(), ['exception' => $e]);
-                abort(403, "Access is denied, the requested resource is not available");
+                abort(500, "Access is denied, an unexpected error occurred during the security check");
             }
         }
     }

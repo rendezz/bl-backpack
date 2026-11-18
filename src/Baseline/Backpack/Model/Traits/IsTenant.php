@@ -42,14 +42,15 @@ trait IsTenant
                 return;
             }
             $table ??= new static();
-            // cater for the case where the model is a non tenant model (no tenant foreign key) but the route is a tenant route. In this case, we don't want to add the scope because it will fail.
+            // cater for the case where the model is a non tenant model (no tenant foreign key) but the route is a tenant route.
+            // In this case, we don't want to add the scope because it will fail.
             if(property_exists($table,'is_non_tenant') && ($table->is_non_tenant ?? false)) {
                 if ($debugOn) {
                     Log::debug('Skipping tenant scope on ' . $table->getTable() . ' because it is a non-tenant model');
                 }
                 return;
             }
-            // adds the global scope if this route contains the tenant middleware
+            // only process the scope if this route contains the tenant middleware
             if (!in_array('tenant', Route::current()?->middleware() ?? [])) {
                 if ($debugOn) {
                     Log::debug('Skipping tenant scope on ' . $table->getTable() . ' because route [' . Route::current()?->uri() . '] does not have tenant middleware, [' . implode(',', Route::current()?->middleware() ?? []) . ']');

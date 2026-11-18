@@ -309,6 +309,8 @@ class ControllerHelper
     public static function limitSearchAndEntries($controller)
     {
         $wheres = [];
+        /* moved to isTenant trait, this is now handled by the global scope on the model
+        $partner_where = [];
         // If we are requesting global access and we are the super partner, we don't apply the partner_id limit
         if ($controller->global_access && TenantHelper::amISuperTenant()) {
 //            Log::info("Skipping tenant check for this route " . Route::currentRouteName() . ", global access is enabled and tenant is a super tenant");
@@ -316,14 +318,26 @@ class ControllerHelper
             // in every other circumstance we do (SECURITY!!)
             if ($controller->crud->basename == config('tenant.relation')) {
                 // we can't add the standard here, we need to add the key, not the foreign key
-                $wheres[$controller->crud->model->getTable() . '.id'] = TenantHelper::currentTenantId();
+                $partner_where['column'] = $controller->crud->model->getTable() . '.id';
+                $partner_where['value'] = TenantHelper::currentTenantId();
             } else {
-                // we need to check if this model is not a tenant model (must be explicitely stated)
-                if (!property_exists($controller->crud->model, 'is_non_tenant') || !$controller->crud->model->is_non_tenant) {
-                    $wheres[$controller->crud->model->getTable() . '.' . (config('tenant.foreign_key'))] = TenantHelper::currentTenantId();
+                // skip if the model has the IsTenant trait
+                if (in_array('Baseline\Backpack\Model\Traits\IsTenant', class_uses_recursive($controller->crud->model))) {
+                    // we need to check if this model is not a tenant model (must be explicitely stated)
+                    if (!property_exists($controller->crud->model, 'is_non_tenant') || !$controller->crud->model->is_non_tenant) {
+                        $partner_where['column'] = $controller->crud->model->getTable() . '.' . (config('tenant.foreign_key'));
+                        $partner_where['value'] = TenantHelper::currentTenantId();
+                    }
+                } else {
+                    Log::warning("The model " . get_class($controller->crud->model) . " does not use the IsTenant trait, so the tenant scope is not being applied to this query. This is a potential security risk.");
                 }
             }
         }
+        if($partner_where) {
+            $wheres[$partner_where['column']] = $partner_where['value'];
+        }
+        */
+
         $parameters = Route::current()->parameters();
         // Make sure all parameters are in the where clause
         //Log::debug(print_r($controller->ignore_parents,true));

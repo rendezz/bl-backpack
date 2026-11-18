@@ -75,6 +75,6 @@ Every JSON:API route of a controller that sets `'mcp_tools' => true` becomes a t
 dispatched as internal JSON:API requests with the caller's token, so errors and permissions match the HTTP API.
 
 `'mcp_tools' => 'readonly'` publishes only the read tools (no `create`, `update` or `destroy`). MCP tools are a subset of the published API routes: a controller with `'json_api_routes' => 'readonly'` gets read-only tools whatever `mcp_tools` is set to, and a controller without `'json_api_routes'` gets no tools.
-`php artisan bl-backpack:api_spec` documents the OAuth endpoints in the OpenAPI spec (`OAuth` tag, `oauth2` scheme) and the Postman collection (`OAuth` folder), see [API spec](ApiSpec.md#postman). To use the Postman requests, add `https://oauth.pstmn.io/v1/callback` to `allowed_redirect_uris`.
+`php artisan bl-backpack:api_spec` documents the OAuth endpoints in the OpenAPI spec (`OAuth` tag, `oauth2` scheme) and the Postman collection (`OAuth` folder). The MCP endpoint is listed separately under the `AI Integration` tag in OpenAPI and the `AI Integration` folder in Postman. See [API spec](ApiSpec.md#postman). To use the Postman requests, add `https://oauth.pstmn.io/v1/callback` to `allowed_redirect_uris`.
 
 [Back to the table of contents](../JsonApiOperations.md)

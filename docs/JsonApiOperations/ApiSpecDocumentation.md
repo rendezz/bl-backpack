@@ -1,5 +1,18 @@
 # API spec documentation: links and embedded docs
 
+## Global documentation
+Publish one piece of documentation for the whole api. It is added to the OpenAPI `info.description`, the Postman
+collection description, and the MCP server `instructions` (sent on `initialize`). Set it in config or `.env`:
+
+```env
+BL_BACKPACK_API_GLOBAL_DOCS=api.global-docs
+```
+
+`bl-backpack.api.global_documentation` accepts:
+1. a view name (checked first), rendered with Blade, e.g. `resources/views/api/global-docs.blade.php`
+2. a path to a Markdown file that exists on disk
+3. a literal Markdown string
+
 ## Documentation links
 Link the generated specs to your own documentation (OpenAPI `externalDocs` on tags and operations, Postman descriptions).
 A link is looked up per endpoint by operation (`list`, `show`, `create`, `update`, `delete`, ...), then endpoint name, then `*`
