@@ -146,6 +146,8 @@ If a model uses neither `IsTenant` nor `is_non_tenant`, a warning is logged: "do
 
 ### Writes on nested routes
 
+The JSON:API routes are not nested (`api/{basename}`): there are no URL parents to check or merge, only the tenant is enforced by the global scope and `parentInput()`. The client sends the parent foreign key as an attribute, which must be validated (`in_tenant`, `in_parent`).
+
 - **Create/store:** `storeEntry()` runs `checkAccessOrFail()` and then `mergeParents()`. `parentInput()` merges `tenant_id` and every parent `<basename>_id` from the URL, so the client cannot choose the owner. The exception is `tenant` itself, which skips the check because it is not tenant-owned.
 - **Update/delete:** the record is loaded through the scoped query, so a record outside the chain is treated as not found.
 - **Hidden fields:** `addParentFields()` adds hidden `tenant_id` and parent fields to the form.

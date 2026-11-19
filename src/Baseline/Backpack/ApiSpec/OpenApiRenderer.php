@@ -186,7 +186,7 @@ class OpenApiRenderer
         if ($relationships) {
             $properties['relationships'] = ['type' => 'object', 'properties' => array_map(function ($relationship) {
                 $identifier = ['type' => 'object', 'properties' => [
-                    'type' => ['type' => 'string', 'enum' => [$relationship['type']]],
+                    'type' => ['type' => 'string', 'enum' => $relationship['types'] ?? [$relationship['type']]],
                     'id' => ['type' => 'string'],
                 ]];
                 return ['type' => 'object', 'properties' => ['data' => $relationship['many']
@@ -550,6 +550,20 @@ class OpenApiRenderer
                 $operation['responses']['200'] = ['description' => 'The resource'] + $single;
                 $operation['responses']['404'] = $this->ref('NotFound');
                 break;
+            case 'related':
+                $item = ['type' => 'object', 'required' => ['type', 'id'], 'properties' => [
+                    'type' => ['type' => 'string', 'enum' => $endpoint['types'] ?? [$endpoint['type']]],
+                    'id' => ['type' => 'string'],
+                    'attributes' => ['type' => 'object'],
+                ]];
+                $operation['responses']['200'] = ['description' => $many ? 'The related resources' : 'The related resource, or null'] + ['content' => [self::JSON_API => ['schema' => [
+                    'type' => 'object',
+                    'properties' => $many
+                        ? ['data' => ['type' => 'array', 'items' => $item], 'meta' => ['type' => 'object', 'properties' => ['total' => ['type' => 'integer']]], 'links' => ['$ref' => '#/components/schemas/JsonApiLinks']]
+                        : ['data' => $item + ['nullable' => true]],
+                ]]]];
+                $operation['responses']['404'] = $this->ref('NotFound');
+                break;
             case 'create':
             case 'update':
                 $suffix = $operationName == 'create' ? 'Create' : 'Update';
@@ -595,6 +609,7 @@ class OpenApiRenderer
         return match ($operation) {
             'list' => "List $label",
             'show' => "Show $label",
+            'related' => Str::headline(Str::after($name, 'related.')) . " of $label",
             'create' => "Create $label",
             'update' => "Update $label",
             'delete' => "Delete $label",

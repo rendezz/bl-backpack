@@ -63,8 +63,9 @@ class JsonApiResourceHelper
      * - kind 'method': a method returning a model (to-one) or a collection (to-many), which isn't a relation. It is
      *   called per entry only when it is included. Its return type must be declared.
      *
-     * @return array{kind: string, many: bool, foreign_key: ?string}
-     * @throws \LogicException when the method is missing, returns an unsupported type, or is a MorphTo
+     * @return array{kind: string, many: bool, foreign_key: ?string, morph?: array{foreign_key: string, type_column: string}} 'morph' is set for a MorphTo,
+     *         which has no single related type (see registerApiRelationships())
+     * @throws \LogicException when the method is missing or returns an unsupported type
      */
     public static function describeRelation(Model $model, string $method): array
     {
@@ -81,7 +82,12 @@ class JsonApiResourceHelper
             $relation = $model->$method();
             if ($relation instanceof Relation) {
                 if ($relation instanceof MorphTo) {
-                    throw new \LogicException(get_class($model) . "::$method() is a MorphTo relation, which can't be exposed in the api");
+                    return [
+                        'kind' => 'relation',
+                        'many' => false,
+                        'foreign_key' => null,
+                        'morph' => ['foreign_key' => $relation->getForeignKeyName(), 'type_column' => $relation->getMorphType()],
+                    ];
                 }
                 return [
                     'kind' => 'relation',
@@ -113,26 +119,70 @@ class JsonApiResourceHelper
     }
 
     /**
+     * The key of a polymorphic map ('morph alias or class' => ...) a related model belongs to, null when it isn't mapped.
+     *
+     * @param string[] $candidates the stored morph type, or the morph class and class name of the model
+     */
+    public static function morphMapKey(array $candidates, array $map): ?string
+    {
+        foreach ($candidates as $candidate) {
+            if (!is_string($candidate) || $candidate === '') {
+                continue;
+            }
+            if (isset($map[$candidate])) {
+                return $candidate;
+            }
+            $class = Relation::getMorphedModel($candidate);
+            if ($class !== null && isset($map[$class])) {
+                return $class;
+            }
+            $alias = array_search($candidate, Relation::morphMap(), true);
+            if (is_string($alias) && isset($map[$alias])) {
+                return $alias;
+            }
+        }
+        return null;
+    }
+
+    /** The key of a polymorphic map the model belongs to, null when it isn't mapped */
+    public static function morphMapKeyOf(Model $model, array $map): ?string
+    {
+        return self::morphMapKey([$model->getMorphClass(), get_class($model)], $map);
+    }
+
+    /**
      * The relationships member: resource linkage of a relation which is loaded, or of a plain belongs to relation from its
      * foreign key (no query). Any other relation is left out until it is included, to not query per entry.
+     * A polymorphic relation (descriptor 'morph') gets the type of each related model from the descriptor's 'types' (morph key => type),
+     * a related model which isn't in it is left out.
      *
-     * @param array<string, array{type: string, many: bool, foreign_key: ?string, method?: string}> $descriptors by exposed relation name
+     * @param array<string, array{type: ?string, many: bool, foreign_key: ?string, method?: string, morph?: array, types?: array<string, string>}> $descriptors by exposed relation name
      */
     private static function relationships(Model $entry, array $descriptors): array
     {
         $result = [];
         foreach ($descriptors as $name => $descriptor) {
             $method = $descriptor['method'] ?? $name;
-            $type = $descriptor['type'];
-            $identify = fn($model) => ['type' => $type, 'id' => (string)$model->getKey()];
+            $types = $descriptor['types'] ?? null;
+            $identify = function ($model) use ($descriptor, $types) {
+                $type = $types === null
+                    ? $descriptor['type']
+                    : ($types[self::morphMapKeyOf($model, $types) ?? ''] ?? null);
+                return $type === null ? null : ['type' => $type, 'id' => (string)$model->getKey()];
+            };
             if ($entry->relationLoaded($method)) {
                 $related = $entry->getRelation($method);
                 $result[$name] = ['data' => $descriptor['many']
-                    ? collect($related)->map($identify)->values()->all()
+                    ? collect($related)->map($identify)->filter()->values()->all()
                     : ($related ? $identify($related) : null)];
+            } elseif (isset($descriptor['morph'])) {
+                $id = $entry->getAttribute($descriptor['morph']['foreign_key']);
+                $stored = $entry->getAttribute($descriptor['morph']['type_column']);
+                $key = self::morphMapKey([$stored], $types ?? []);
+                $result[$name] = ['data' => $id === null || $key === null ? null : ['type' => $types[$key], 'id' => (string)$id]];
             } elseif ($descriptor['foreign_key'] !== null) {
                 $id = $entry->getAttribute($descriptor['foreign_key']);
-                $result[$name] = ['data' => $id === null ? null : ['type' => $type, 'id' => (string)$id]];
+                $result[$name] = ['data' => $id === null ? null : ['type' => $descriptor['type'], 'id' => (string)$id]];
             }
         }
         return $result;

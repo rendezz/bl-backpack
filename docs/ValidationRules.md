@@ -45,7 +45,7 @@ Checks the record through `TenantHelper::checkCurrentTenantOwns()`. The record's
 Scopes the uniqueness check to the current tenant's foreign key. Pass the id of the record being edited as the ignore id so updates don't conflict with themselves.
 
 **`unique_in_parent`**
-Resolves the parent from the route parameter named by the first parameter (for example `{company}`). The parent is loaded with `findOrFail()`, so a missing parent returns a 404. The relation method must exist on the parent model.
+Resolves the parent from the route parameter named by the first parameter (for example `{company}`). On the flat API routes there is no such parameter, so the `<parent>_id` request input is used instead (for example `company_id`). The parent is loaded with `findOrFail()`, so a missing parent returns a 404. The relation method must exist on the parent model.
 
 **`in_parent`**
 Uses the same parent resolution as `unique_in_parent`. Requires three parameters.

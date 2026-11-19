@@ -1,7 +1,7 @@
 # Requests and list parameters
 
 The List, Show, Create, Update and Delete operations answer JSON:API requests on the **same routes** as the browser.
-Send `Accept: application/vnd.api+json` (and the same `Content-Type` for bodies). Tenant/parent security,
+Send `Accept: application/vnd.api+json` (and the same `Content-Type` for bodies). Tenant security (the API routes are flat, parents are plain filters and attributes, see [Enabling](Enabling.md#api-routes)),
 vetos and the `before_*`/`after_*` hooks all run exactly as they do for the browser.
 
 | Request | Operation | Success |
@@ -10,6 +10,7 @@ vetos and the `before_*`/`after_*` hooks all run exactly as they do for the brow
 | `POST {route}/search` | List (same as GET, parameters in the query string or JSON body) | 200, `data[]`, `meta.total`, `links` |
 | `GET {route}/{id}` | Show | 200 |
 | `POST {route}` | Create | 201 + `Location` |
+| `GET {route}/{id}/{relation}` | The related resource(s) of a registered relationship, see [Relationships](Relationships.md) | 200 |
 | `PATCH {route}/{id}` | Partial update, see below (`PUT` = full update) | 200 |
 | `DELETE {route}/{id}` | Delete | 204 |
 

@@ -34,7 +34,7 @@ class JsonApiRequestHelper
 
     /**
      * Merges the request body into the request input, according to the inputFormatType() of the request:
-     * 'jsonapi' flattens a JSON:API resource object into normal input (relationships to-one are mapped to "<name>_id",
+     * 'jsonapi' flattens a JSON:API resource object into normal input (relationships to-one are mapped to "<name>_id" and "<name>_type", the latter kept only if the rules list it, as for a polymorphic relation,
      * to-many to "<name>" as an array of ids). Any other format ('json', the default) takes the body as straight key value pairs.
      *
      * @param string $inputFormat the inputFormatType() of the form request validating the body, see inputFormatOf()
@@ -79,6 +79,11 @@ class JsonApiRequestHelper
                 $pointers[$name] = '/data/relationships/' . $name;
             } else {
                 $input[$name . '_id'] = $related['id'] ?? null;
+                if (isset($related['type'])) {
+                    // only kept when the rules know it, as for a polymorphic relation (<name>_type)
+                    $input[$name . '_type'] = $related['type'];
+                    $pointers[$name . '_type'] = '/data/relationships/' . $name;
+                }
                 $pointers[$name . '_id'] = '/data/relationships/' . $name;
             }
         }

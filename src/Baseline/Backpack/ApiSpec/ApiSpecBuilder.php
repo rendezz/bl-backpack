@@ -105,6 +105,15 @@ class ApiSpecBuilder
                 $endpoint['attributes'] = $this->attributes($route, $basename);
                 $endpoint['relationships'] = $this->relationships($route, $basename);
                 $endpoint['many'] = $this->isList($route, $endpoint['operation']);
+                if ($endpoint['operation'] === 'related') {
+                    // the related resources are those of the related controller, not of this one
+                    $relation = $this->relationships($route, $basename, 'show')[$route->getAction('api_relation')] ?? null;
+                    $endpoint['type'] = $relation['type'] ?? $basename;
+                    $endpoint['types'] = $relation['types'] ?? [$endpoint['type']];
+                    $endpoint['many'] = $relation['many'] ?? false;
+                    $endpoint['attributes'] = [];
+                    $endpoint['relationships'] = [];
+                }
                 $endpoint['request_format'] = $this->requestFormat($route, $endpoint['operation']);
                 if ($this->registeredRequest($route, $endpoint['operation'])) {
                     $endpoint['request_type'] = $this->requestType($route, $basename, $endpoint['operation']);
@@ -116,7 +125,7 @@ class ApiSpecBuilder
                     }
                 }
                 // each operation may expose its own type, so the resource lists all of them
-                if (!in_array($endpoint['type'], $resource['types'], true)) {
+                if ($endpoint['operation'] !== 'related' && !in_array($endpoint['type'], $resource['types'], true)) {
                     $resource['types'][] = $endpoint['type'];
                 }
             }
@@ -398,11 +407,11 @@ class ApiSpecBuilder
         return $result;
     }
 
-    /** @return array<string, array{type: string, many: bool}> the relationships the endpoint's operation exposes, by relation name */
-    private function relationships(Route $route, string $basename): array
+    /** @return array<string, array{type: string, many: bool, types?: string[]}> the relationships (a polymorphic one lists all its 'types') the endpoint's operation exposes, by relation name */
+    private function relationships(Route $route, string $basename, ?string $operation = null): array
     {
         $controller = $this->controller($route);
-        $operation = $route->getAction('api_operation') ?? $route->getAction('operation');
+        $operation ??= $route->getAction('api_operation') ?? $route->getAction('operation');
         $registered = $controller ? $this->call($controller, 'jsonApiRelationships', [$operation], $route) : [];
         $methods = $controller && method_exists($controller, 'jsonApiRelationshipMethods')
             ? $this->call($controller, 'jsonApiRelationshipMethods', [$operation], $route)
@@ -424,6 +433,11 @@ class ApiSpecBuilder
                 $many = JsonApiResourceHelper::describeRelation($model, $method)['many'];
             } catch (\Throwable $e) {
                 $this->warnings[] = "Cardinality of relationship '$name' of {$route->getControllerClass()} is unknown ({$e->getMessage()})";
+            }
+            if (is_array($related)) {
+                $types = array_values(array_unique(array_map(fn($basename) => $this->relatedResourceType($basename), $related)));
+                $result[$name] = ['type' => $types[0], 'types' => $types, 'many' => $many];
+                continue;
             }
             $result[$name] = ['type' => $this->relatedResourceType($related), 'many' => $many];
         }

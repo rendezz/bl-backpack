@@ -170,7 +170,8 @@ class ControllerHelper
     /**
      * Controllers can opt out of api routes by declaring a property listing the route names to skip, e.g.
      * protected $excludeApiRoutes = ['destroy', 'search'];
-     * Names are the route name suffixes: index, search, show, create, update, destroy, secret.
+     * Names are the route name suffixes: index, search, show, create, update, destroy, secret, related (all related resource routes)
+     * or related.{relation} (one of them).
      * Use ['*'] to exclude every api route of the controller.
      */
     public static function isApiRouteExcluded($controller, string $name): bool
@@ -181,13 +182,15 @@ class ControllerHelper
         }
         $excluded = (new \ReflectionClass($class))->getDefaultProperties()['excludeApiRoutes'] ?? [];
         $excluded = (array)$excluded;
-        return in_array('*', $excluded, true) || in_array($name, $excluded, true);
+        return in_array('*', $excluded, true) || in_array($name, $excluded, true)
+            || (str_starts_with($name, 'related.') && in_array('related', $excluded, true));
     }
 
     /**
      * Registers the api equivalent of a crud route, used by the operations' setup*Routes methods.
-     * The route lives under the api prefix (instead of the admin prefix of the group it is declared in),
-     * always answers JSON:API and uses the same controller method, route parameters and operation.
+     * The route lives under the api prefix (instead of the admin prefix of the group it is declared in) and is never nested
+     * under the parents of the controller ('api/{basename}/{id}'), clients filter by and set the parent foreign keys themselves.
+     * It always answers JSON:API and uses the same controller method, route parameters and operation.
      *
      * @param string|array $methods http method(s)
      * @param string $name route name suffix, the route is named bl-backpack.api.{basename}.{name}
@@ -196,8 +199,9 @@ class ControllerHelper
      * @param string|null $apiOperation operation name exposed in generated API specs
      * @param string|null $apiDocumentation operation Markdown embedded in generated API specs
      * @param string|null $apiCollectionDocumentation collection Markdown embedded in generated API specs
+     * @param array $actions extra route actions, e.g. ['api_relation' => 'tags']
      */
-    static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [], ?string $apiOperation = null, ?string $apiDocumentation = null, ?string $apiCollectionDocumentation = null)
+    static function setupApiRoute($methods, $routeName, $controller, $name, $path, $uses, $operation, array $where = [], ?string $apiOperation = null, ?string $apiDocumentation = null, ?string $apiCollectionDocumentation = null, array $actions = [])
     {
         if (!self::apiEnabled() || !self::hasJsonApiRoutes($controller)) {
             return;
@@ -229,8 +233,8 @@ class ControllerHelper
             $router->group([
                 'prefix' => trim(config('bl-backpack.api.prefix', 'api') . '/' . $base, '/'),
                 'middleware' => $middleware,
-            ], function () use ($router, $methods, $routeName, $controller, $name, $path, $uses, $operation, $where, $apiOperation, $apiDocumentation, $apiCollectionDocumentation, $config) {
-                $route = $router->match((array)$methods, trim($config['route'] . $path, '/'), [
+            ], function () use ($router, $methods, $routeName, $controller, $name, $path, $uses, $operation, $where, $apiOperation, $apiDocumentation, $apiCollectionDocumentation, $actions, $config) {
+                $route = $router->match((array)$methods, trim($routeName . $path, '/'), [
                     'as' => 'bl-backpack.api.' . $routeName . '.' . $name,
                     'uses' => $controller . '@' . $uses,
                     'operation' => $operation,
@@ -239,7 +243,7 @@ class ControllerHelper
                     'api_collection_documentation' => $apiCollectionDocumentation,
                     'api_controller' => $controller,
                     'api_name' => $name,
-                ]);
+                ] + $actions);
                 foreach ($where as $parameter => $regex) {
                     $route->where($parameter, $regex);
                 }

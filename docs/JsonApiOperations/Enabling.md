@@ -13,10 +13,10 @@ Set `'mcp_tools' => true,` in `$crud_config` to also publish the controller's ap
 
 ## API routes
 When `bl-backpack.api.enabled` is true, each operation's `setup*Routes` method also registers the api equivalent of its
-data routes under `bl-backpack.api.prefix` (default `api`) via `ControllerHelper::setupApiRoute()`, e.g. `GET api/{route}`,
+data routes under `bl-backpack.api.prefix` (default `api`) via `ControllerHelper::setupApiRoute()`. API routes are **never nested**: a controller with a `parent` in its `$crud_config` is still `api/{route}`, not `api/{parent}/{id}/{route}`. The client filters by the parent (`filter[product_id]=3`) and sets or changes it with the `<parent>_id` attribute on create and update, so register that attribute (and validate it, e.g. with `in_tenant`). E.g. `GET api/{route}`,
 `POST api/{route}`, `PATCH api/{route}/{id}`, `DELETE api/{route}/{id}`. Controllers on the global base route are
 excluded unless `bl-backpack.api.include_global` is true, in which case they become `api/global/{route}`. They are named `bl-backpack.api.{basename}.{name}`, use the `api` and `bl_api` middleware groups (JSON:API is
-forced, no `Accept` header needed) and run the same controller methods as the browser routes. HTML-only routes
+forced, no `Accept` header needed) and run the same controller methods as the browser routes. Every relationship registered for `show` adds a read-only `GET api/{route}/{id}/{relation}`, see [Relationships](Relationships.md). HTML-only routes
 (create/edit forms, popup, dashboard, toggle, row details, inline `field_edit`) are not mirrored.
 
 [Back to the table of contents](../JsonApiOperations.md)

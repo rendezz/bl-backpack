@@ -165,6 +165,11 @@ trait JsonApiSupport
      * which must opt in to the api and whose registered 'show' attributes are what ?include= returns.
      *
      * registerApiRelationships('show', ['author' => 'user', 'tags' => 'tag'])
+     *
+     * A polymorphic MorphTo relation has no single related controller: the value is a map of morph alias (or model class) =>
+     * related controller basename, one entry for each type it may point at.
+     *
+     * registerApiRelationships('show', ['commentable' => ['post' => 'post', 'video' => 'video']])
      */
     protected function registerApiRelationships(string|array $operation, array $relationships): void
     {
@@ -180,7 +185,16 @@ trait JsonApiSupport
             if (!is_string($name) || $name === '' || !preg_match('/^[A-Za-z_]\w*$/', $name)) {
                 throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs the relation method name as the key (['author' => 'user']), got " . var_export($name, true));
             }
-            if (!is_string($basename) || $basename === '') {
+            if (is_array($basename)) {
+                foreach ($basename as $morphKey => $morphBasename) {
+                    if (!is_string($morphKey) || $morphKey === '' || !is_string($morphBasename) || $morphBasename === '') {
+                        throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs a map of morph alias => related controller basename as the value for '$name'");
+                    }
+                }
+                if (!$basename) {
+                    throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs at least one related controller for '$name'");
+                }
+            } elseif (!is_string($basename) || $basename === '') {
                 throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs the basename of the related controller as the value for '$name', got " . get_debug_type($basename));
             }
 
@@ -196,7 +210,7 @@ trait JsonApiSupport
         $this->apiRelationshipMethodsRegistry[$operation] = $methods;
     }
 
-    /** The relationships an operation registered (snake_case relationship name => related basename), defaults to the current operation */
+    /** The relationships an operation registered (snake_case relationship name => related basename, or morph key => basename for a MorphTo), defaults to the current operation */
     public function jsonApiRelationships(?string $operation = null): array
     {
         $operation ??= request()->route()?->getAction('operation');
@@ -215,7 +229,9 @@ trait JsonApiSupport
      * foreign_key (the column holding the related id of a plain belongs to relation, null when it isn't one) and
      * kind ('relation' loaded by the query, or 'method' for a model method which isn't a relation, see JsonApiResourceHelper::describeRelation()).
      *
-     * @return array<string, array{type: string, many: bool, foreign_key: ?string, kind: string, method: string}>
+     * A MorphTo relation has no single 'type': 'types' maps each of its morph keys to the exposed type of its related controller.
+     *
+     * @return array<string, array{type: ?string, many: bool, foreign_key: ?string, kind: string, method: string, morph?: array, types?: array<string, string>}>
      */
     protected function jsonApiRelationshipDescriptors(?string $operation = null): array
     {
@@ -228,16 +244,63 @@ trait JsonApiSupport
         $descriptors = [];
         foreach ($registered as $name => $basename) {
             $method = $methods[$name] ?? $name;
-            $relatedController = $this->jsonApiRelatedController($basename);
-            $relatedType = method_exists($relatedController, 'jsonApiExposedType')
-                ? (string)$relatedController->jsonApiExposedType('show')
-                : $basename;
-            $descriptors[$name] = JsonApiResourceHelper::describeRelation($model, $method) + [
-                'type' => $relatedType !== '' ? $relatedType : $basename,
-                'method' => $method,
-            ];
+            $descriptor = JsonApiResourceHelper::describeRelation($model, $method);
+            if (is_array($basename) !== isset($descriptor['morph'])) {
+                throw new \LogicException(get_class($model) . "::$method() is registered for the api "
+                    . (is_array($basename) ? "with a map of types but is not a MorphTo relation" : "with a single related controller but is a MorphTo relation, register a map of morph alias => controller basename"));
+            }
+            if (is_array($basename)) {
+                $types = [];
+                foreach ($basename as $morphKey => $morphBasename) {
+                    $types[$morphKey] = $this->jsonApiRelatedType($morphBasename);
+                }
+                $descriptors[$name] = $descriptor + ['type' => null, 'types' => $types, 'method' => $method];
+                continue;
+            }
+            $descriptors[$name] = $descriptor + ['type' => $this->jsonApiRelatedType($basename), 'method' => $method];
         }
         return $descriptors;
+    }
+
+    /** The JSON:API type exposed by the controller behind a related basename */
+    private function jsonApiRelatedType(string $basename): string
+    {
+        $relatedController = $this->jsonApiRelatedController($basename);
+        $type = method_exists($relatedController, 'jsonApiExposedType')
+            ? (string)$relatedController->jsonApiExposedType('show')
+            : $basename;
+        return $type !== '' ? $type : $basename;
+    }
+
+    /** The distinct related controller basenames of a registered relationship, one for a plain relation, one per type for a MorphTo */
+    protected function jsonApiRelatedBasenames(string|array $related): array
+    {
+        return array_values(array_unique((array)$related));
+    }
+
+    /** The basename of the controller exposing a related model of a registered relationship, null when a MorphTo doesn't map its type */
+    protected function jsonApiRelatedBasenameOf(string|array $related, Model $model): ?string
+    {
+        if (!is_array($related)) {
+            return $related;
+        }
+        $key = JsonApiResourceHelper::morphMapKeyOf($model, $related);
+        return $key === null ? null : $related[$key];
+    }
+
+    /** The first related basename the token of the current user may not read, null when it may read them all (or isn't a token) */
+    protected function jsonApiUnreadableRelated(string|array $related): ?string
+    {
+        $user = backpack_user();
+        if (!$user || !(backpack_auth() instanceof \Baseline\Backpack\Auth\BackpackSanctumGuard) || !backpack_auth()->viaToken() || $user->tokenCan('jsonapi')) {
+            return null;
+        }
+        foreach ($this->jsonApiRelatedBasenames($related) as $basename) {
+            if (!$user->tokenCan("crud:{$basename}:show")) {
+                return $basename;
+            }
+        }
+        return null;
     }
 
     /** The crud config of the related controller, which must exist and have opted in to the api */
@@ -309,12 +372,9 @@ trait JsonApiSupport
                 abort(JsonApiResponse::error(400, 'Invalid Include', "Cannot include '$name'", null));
             }
         }
-        $user = backpack_user();
-        if ($user && backpack_auth() instanceof \Baseline\Backpack\Auth\BackpackSanctumGuard && backpack_auth()->viaToken()) {
-            foreach ($names as $name) {
-                if (!$user->tokenCan('jsonapi') && !$user->tokenCan("crud:{$registered[$name]}:show")) {
-                    abort(JsonApiResponse::error(403, 'Forbidden', "The token cannot read '{$registered[$name]}' resources", null));
-                }
+        foreach ($names as $name) {
+            if ($denied = $this->jsonApiUnreadableRelated($registered[$name])) {
+                abort(JsonApiResponse::error(403, 'Forbidden', "The token cannot read '$denied' resources", null));
             }
         }
         // Convert exposed include names to relation methods so Eloquent can eager load correctly.
@@ -382,13 +442,17 @@ trait JsonApiSupport
             if (!isset($registered[$name])) {
                 continue;
             }
-            $basename = $registered[$name];
+            $related = $registered[$name];
             foreach ($entries as $entry) {
                 if (!$entry instanceof Model || !$entry->relationLoaded($method)) {
                     continue;
                 }
-                $related = $entry->getRelation($method);
-                foreach ($related instanceof Model ? [$related] : ($related ?? []) as $model) {
+                $loaded = $entry->getRelation($method);
+                foreach ($loaded instanceof Model ? [$loaded] : ($loaded ?? []) as $model) {
+                    $basename = $this->jsonApiRelatedBasenameOf($related, $model);
+                    if ($basename === null) {
+                        continue;
+                    }
                     $key = $basename . ':' . $model->getKey();
                     $included[$key] ??= $this->jsonApiRelatedController($basename)->jsonApiIncludedResource($model, $basename);
                 }

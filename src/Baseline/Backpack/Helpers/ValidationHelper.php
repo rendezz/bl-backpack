@@ -57,6 +57,14 @@ class ValidationHelper
     }
 
     /**
+     * The id of a parent: the route parameter on nested routes, the `<parent>_id` input on the flat api routes.
+     */
+    private static function routeParentId(string $parent_name)
+    {
+        return Route::current()?->parameter($parent_name) ?: request()->input($parent_name . '_id');
+    }
+
+    /**
      * Validate that a value exists in a collection belonging to the route's parent.
      *
      * Parameters are the parent basename, child collection relationship, and child attribute.
@@ -77,7 +85,7 @@ class ValidationHelper
         $parent_child_collection_attribute = $parameters[1];
         $parent_child_attribute = $parameters[2];
         $config = ControllerHelper::getControllerConfigByBasename($parent_name);
-        $parent_id = Route::current()->parameter($parent_name);
+        $parent_id = self::routeParentId($parent_name);
         if ($parent_id && $config) {
             $model = $config['model'];
             $parent = $model::findOrFail($parent_id);
@@ -136,7 +144,7 @@ class ValidationHelper
         $parent_collection_attribute = $parameters[1];
         $ignore_id = $parameters[2] ?? null;
         $config = ControllerHelper::getControllerConfigByBasename($parent_name);
-        $parent_id = Route::current()->parameter($parent_name);
+        $parent_id = self::routeParentId($parent_name);
         if ($parent_id && $config) {
             $model = $config['model'];
             $parent = $model::findOrFail($parent_id);
