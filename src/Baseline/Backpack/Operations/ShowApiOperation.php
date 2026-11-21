@@ -135,9 +135,18 @@ trait ShowApiOperation
         $last = max((int)ceil($total / $size), 1);
         $link = fn(int $page) => url()->current() . '?' . http_build_query(
             array_replace_recursive(request()->query(), ['page' => ['number' => $page, 'size' => $size]]));
+        $data = $models->map($resource)->filter()->values()->all();
+        $count = count($data);
         return JsonApiResponse::document([
-            'data' => $models->map($resource)->filter()->values()->all(),
-            'meta' => ['total' => $total],
+            'data' => $data,
+            'meta' => [
+                'total' => $total,
+                'current_page' => $number,
+                'per_page' => $size,
+                'last_page' => $last,
+                'from' => $count ? ($number - 1) * $size + 1 : null,
+                'to' => $count ? ($number - 1) * $size + $count : null,
+            ],
             'links' => [
                 'self' => $link($number),
                 'first' => $link(1),

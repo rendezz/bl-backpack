@@ -253,9 +253,17 @@ trait JsonApiListSupport
 
         $link = fn(int $page) => $this->jsonApiBaseUrl() . '?' . http_build_query(
             array_replace_recursive(request()->query(), ['page' => ['number' => $page, 'size' => $size]]));
+        $count = $entries->count();
         $document = [
             'data' => $entries->map(fn($entry) => $this->jsonApiResource($entry))->all(),
-            'meta' => ['total' => $total],
+            'meta' => [
+                'total' => $total,
+                'current_page' => $number,
+                'per_page' => $size,
+                'last_page' => $last,
+                'from' => $count ? ($number - 1) * $size + 1 : null,
+                'to' => $count ? ($number - 1) * $size + $count : null,
+            ],
             'links' => [
                 'self' => $link($number),
                 'first' => $link(1),

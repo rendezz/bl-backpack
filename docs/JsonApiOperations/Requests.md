@@ -6,8 +6,8 @@ vetos and the `before_*`/`after_*` hooks all run exactly as they do for the brow
 
 | Request | Operation | Success |
 |---|---|---|
-| `GET {route}` | List | 200, `data[]`, `meta.total`, `links` |
-| `POST {route}/search` | List (same as GET, parameters in the query string or JSON body) | 200, `data[]`, `meta.total`, `links` |
+| `GET {route}` | List | 200, `data[]`, `meta` (`total`, `current_page`, `per_page`, `last_page`, `from`, `to`), `links` |
+| `POST {route}/search` | List (same as GET, parameters in the query string or JSON body) | 200, `data[]`, `meta` (`total`, `current_page`, `per_page`, `last_page`, `from`, `to`), `links` |
 | `GET {route}/{id}` | Show | 200 |
 | `POST {route}` | Create | 201 + `Location` |
 | `GET {route}/{id}/{relation}` | The related resource(s) of a registered relationship, see [Relationships](Relationships.md) | 200 |

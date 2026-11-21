@@ -145,6 +145,19 @@ class OpenApiRenderer
         return ['$ref' => '#/components/responses/' . $response];
     }
 
+    private function pageMetaProperties(): array
+    {
+        $integer = ['type' => 'integer'];
+        return [
+            'total' => $integer,
+            'current_page' => $integer,
+            'per_page' => $integer,
+            'last_page' => $integer,
+            'from' => $integer + ['nullable' => true],
+            'to' => $integer + ['nullable' => true],
+        ];
+    }
+
     private function resourceSchemas(string $basename, string $label, array $resource): array
     {
         $name = Str::studly($basename);
@@ -539,7 +552,7 @@ class OpenApiRenderer
                         'type' => 'object',
                         'properties' => [
                             'data' => ['type' => 'array', 'items' => $ref],
-                            'meta' => ['type' => 'object', 'properties' => ['total' => ['type' => 'integer']]],
+                            'meta' => ['type' => 'object', 'properties' => $this->pageMetaProperties()],
                             'links' => ['$ref' => '#/components/schemas/JsonApiLinks'],
                         ] + $included,
                     ]]]]
@@ -559,7 +572,7 @@ class OpenApiRenderer
                 $operation['responses']['200'] = ['description' => $many ? 'The related resources' : 'The related resource, or null'] + ['content' => [self::JSON_API => ['schema' => [
                     'type' => 'object',
                     'properties' => $many
-                        ? ['data' => ['type' => 'array', 'items' => $item], 'meta' => ['type' => 'object', 'properties' => ['total' => ['type' => 'integer']]], 'links' => ['$ref' => '#/components/schemas/JsonApiLinks']]
+                        ? ['data' => ['type' => 'array', 'items' => $item], 'meta' => ['type' => 'object', 'properties' => $this->pageMetaProperties()], 'links' => ['$ref' => '#/components/schemas/JsonApiLinks']]
                         : ['data' => $item + ['nullable' => true]],
                 ]]]];
                 $operation['responses']['404'] = $this->ref('NotFound');

@@ -82,7 +82,7 @@ The closure constrains the related rows only, not the entries which are returned
 - Writing relationships is unchanged: to-one `author` -> `author_id`, to-many `tags` -> array of ids.
 - **Related resource endpoints.** Every relationship registered for `show` also gets a read-only route `GET api/{route}/{id}/{relation}` (named `bl-backpack.api.{basename}.related.{relation}`),
   e.g. `GET api/post/5/tags`. It returns the related resource(s) with the attributes the related controller registered for its `show` operation. A to-one relationship answers a
-  single resource (`"data": null` when empty), a to-many one a page (`page[number]`, `page[size]`, `meta.total`, `links`) ordered by the related key. Sorting and filtering are done on the
+  single resource (`"data": null` when empty), a to-many one a page (`page[number]`, `page[size]`, `meta` with `total`, `current_page`, `per_page`, `last_page`, `from`, `to`, `links`) ordered by the related key. Sorting and filtering are done on the
   related resource's own list endpoint (e.g. `GET api/tag?filter[post_id]=5`). The route follows the tenant scope of the entry, needs the token ability `jsonapi` or `crud:<related basename>:show` besides the one of the
   controller, honours `'json_api_routes' => 'readonly'` (it is a read) and is dropped with `$excludeApiRoutes = ['related']` (all) or `['related.tags']` (one).
 - Not supported: nested includes and the `/relationships/{name}` endpoints.
