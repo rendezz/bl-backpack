@@ -10,20 +10,42 @@ namespace Baseline\Backpack\Helpers;
 
 
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class TenantHelper
 {
+    private const CACHE_TTL = 60;
+
+    private static function cache() {
+        return Cache::store('array');
+    }
+
+    public static function flushTenantCache() {
+        self::cache()->flush();
+    }
+
     public static function currentUserId() {
         return backpack_user()?->id;
     }
 
     public static function currentTenant() {
-        $tenant_class = config('tenant.model');
-        return $tenant_class::find(self::currentTenantId());
+        $tenant_id = self::currentTenantId();
+        return self::cache()->remember("current_tenant:$tenant_id", self::CACHE_TTL, function () use ($tenant_id) {
+            $tenant_class = config('tenant.model');
+            return $tenant_class::find($tenant_id);
+        });
     }
 
     public static function currentTenantId() {
+        $via_token = backpack_auth() instanceof \Baseline\Backpack\Auth\BackpackSanctumGuard && backpack_auth()->viaToken();
+        $key = json_encode([backpack_user()?->id, auth()?->user()?->id, session(config('tenant.foreign_key')), $via_token]);
+        return self::cache()->remember("current_tenant_id:$key", self::CACHE_TTL, function () {
+            return self::resolveCurrentTenantId();
+        });
+    }
+
+    private static function resolveCurrentTenantId() {
         // token authenticated requests have no session, the tenant is always the token owner's
         if (backpack_auth() instanceof \Baseline\Backpack\Auth\BackpackSanctumGuard && backpack_auth()->viaToken()) {
             return backpack_user()->{config('tenant.foreign_key')};
@@ -37,8 +59,11 @@ class TenantHelper
     }
 
     public static function getTenantFromUser($user) {
-        $tenant_class = config('tenant.model');
-        return $tenant_class::find($user->{config('tenant.foreign_key')});
+        $tenant_id = $user->{config('tenant.foreign_key')};
+        return self::cache()->remember("tenant_from_user:$tenant_id", self::CACHE_TTL, function () use ($tenant_id) {
+            $tenant_class = config('tenant.model');
+            return $tenant_class::find($tenant_id);
+        });
     }
 
     public static function userAccessToCurrentTenant($user) {
@@ -46,8 +71,10 @@ class TenantHelper
     }
 
     public static function isValidTenant($id) {
-        $tenant_class = config('tenant.model');
-        return $tenant_class::where('id',$id)->where('enabled',1)->first() != null;
+        return self::cache()->remember("valid_tenant:$id", self::CACHE_TTL, function () use ($id) {
+            $tenant_class = config('tenant.model');
+            return $tenant_class::where('id',$id)->where('enabled',1)->first() != null;
+        });
     }
 
     public static function checkCurrentTenantOwns($id,$class) {

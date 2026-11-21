@@ -155,6 +155,8 @@ trait JsonApiSupport
     protected array $apiRelationshipsRegistry = [];
     /** The relation method for each exposed relationship name, by operation then relationship name */
     protected array $apiRelationshipMethodsRegistry = [];
+    /** The eager load builder (closure receiving the relation query) of each exposed relationship name, by operation */
+    protected array $apiRelationshipBuildersRegistry = [];
     /** @var object[] related controllers (without their constructor) by basename, see jsonApiRelatedController() */
     private array $apiRelatedControllers = [];
 
@@ -170,6 +172,11 @@ trait JsonApiSupport
      * related controller basename, one entry for each type it may point at.
      *
      * registerApiRelationships('show', ['commentable' => ['post' => 'post', 'video' => 'video']])
+     *
+     * A relation can be registered as a hash to constrain its eager load (?include=) with a 'builder' closure, which receives
+     * the relation query. It only constrains the related rows, not the entries. Not for a MorphTo or a model method.
+     *
+     * registerApiRelationships('show', ['posts' => ['controller' => 'post', 'builder' => fn ($query) => $query->withTrashed()]])
      */
     protected function registerApiRelationships(string|array $operation, array $relationships): void
     {
@@ -181,9 +188,21 @@ trait JsonApiSupport
         }
         $normalized = [];
         $methods = [];
+        $builders = [];
         foreach ($relationships as $name => $basename) {
             if (!is_string($name) || $name === '' || !preg_match('/^[A-Za-z_]\w*$/', $name)) {
                 throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs the relation method name as the key (['author' => 'user']), got " . var_export($name, true));
+            }
+            $builder = null;
+            if (is_array($basename) && self::isRelationHash($basename)) {
+                if (!is_string($basename['controller']) || $basename['controller'] === '') {
+                    throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs the basename of the related controller as 'controller' for '$name'");
+                }
+                if (isset($basename['builder']) && !$basename['builder'] instanceof \Closure) {
+                    throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs a closure as 'builder' for '$name', got " . get_debug_type($basename['builder']));
+                }
+                $builder = $basename['builder'] ?? null;
+                $basename = $basename['controller'];
             }
             if (is_array($basename)) {
                 foreach ($basename as $morphKey => $morphBasename) {
@@ -205,9 +224,28 @@ trait JsonApiSupport
 
             $normalized[$relationshipName] = $basename;
             $methods[$relationshipName] = $name;
+            if ($builder !== null) {
+                $builders[$relationshipName] = $builder;
+            }
         }
         $this->apiRelationshipsRegistry[$operation] = $normalized;
         $this->apiRelationshipMethodsRegistry[$operation] = $methods;
+        $this->apiRelationshipBuildersRegistry[$operation] = $builders;
+    }
+
+    /** Whether a registered value is the hash form of a relationship ('controller' and optional 'builder'), not a MorphTo map */
+    private static function isRelationHash(array $value): bool
+    {
+        return array_key_exists('controller', $value) && array_diff(array_keys($value), ['controller', 'builder']) === [];
+    }
+
+    /** Applies the eager load builder of a relationship to its query, returns the query */
+    protected function jsonApiApplyBuilder($relation, ?\Closure $builder)
+    {
+        if ($builder !== null) {
+            $builder($relation);
+        }
+        return $relation;
     }
 
     /** The relationships an operation registered (snake_case relationship name => related basename, or morph key => basename for a MorphTo), defaults to the current operation */
@@ -224,19 +262,28 @@ trait JsonApiSupport
         return $this->apiRelationshipMethodsRegistry[$operation] ?? [];
     }
 
+    /** The eager load builders by exposed relationship name, defaults to current operation */
+    protected function jsonApiRelationshipBuilders(?string $operation = null): array
+    {
+        $operation ??= request()->route()?->getAction('operation');
+        return $this->apiRelationshipBuildersRegistry[$operation] ?? [];
+    }
+
     /**
      * What the response needs to know of each registered relationship: type (related exposed type), many (to-many),
      * foreign_key (the column holding the related id of a plain belongs to relation, null when it isn't one) and
      * kind ('relation' loaded by the query, or 'method' for a model method which isn't a relation, see JsonApiResourceHelper::describeRelation()).
      *
      * A MorphTo relation has no single 'type': 'types' maps each of its morph keys to the exposed type of its related controller.
+     * 'builder' is the eager load closure of an Eloquent relation (null when there is none).
      *
-     * @return array<string, array{type: ?string, many: bool, foreign_key: ?string, kind: string, method: string, morph?: array, types?: array<string, string>}>
+     * @return array<string, array{type: ?string, many: bool, foreign_key: ?string, kind: string, method: string, builder: ?\Closure, morph?: array, types?: array<string, string>}>
      */
     protected function jsonApiRelationshipDescriptors(?string $operation = null): array
     {
         $registered = $this->jsonApiRelationships($operation);
         $methods = $this->jsonApiRelationshipMethods($operation);
+        $builders = $this->jsonApiRelationshipBuilders($operation);
         if (!$registered || !isset($this->crud->model)) {
             return [];
         }
@@ -245,7 +292,12 @@ trait JsonApiSupport
         foreach ($registered as $name => $basename) {
             $method = $methods[$name] ?? $name;
             $descriptor = JsonApiResourceHelper::describeRelation($model, $method);
+            $builder = $builders[$name] ?? null;
+            if ($builder !== null && ($descriptor['kind'] === 'method' || isset($descriptor['morph']))) {
+                throw new \LogicException(get_class($model) . "::$method() can't have an eager load 'builder' registered for the api, it is only supported for an Eloquent relation (not a MorphTo or a model method)");
+            }
             if (is_array($basename) !== isset($descriptor['morph'])) {
+
                 throw new \LogicException(get_class($model) . "::$method() is registered for the api "
                     . (is_array($basename) ? "with a map of types but is not a MorphTo relation" : "with a single related controller but is a MorphTo relation, register a map of morph alias => controller basename"));
             }
@@ -254,10 +306,10 @@ trait JsonApiSupport
                 foreach ($basename as $morphKey => $morphBasename) {
                     $types[$morphKey] = $this->jsonApiRelatedType($morphBasename);
                 }
-                $descriptors[$name] = $descriptor + ['type' => null, 'types' => $types, 'method' => $method];
+                $descriptors[$name] = $descriptor + ['type' => null, 'types' => $types, 'method' => $method, 'builder' => null];
                 continue;
             }
-            $descriptors[$name] = $descriptor + ['type' => $this->jsonApiRelatedType($basename), 'method' => $method];
+            $descriptors[$name] = $descriptor + ['type' => $this->jsonApiRelatedType($basename), 'method' => $method, 'builder' => $builder];
         }
         return $descriptors;
     }
@@ -393,14 +445,18 @@ trait JsonApiSupport
      */
     protected function jsonApiSplitIncludes(array $includes): array
     {
-        $descriptors = $this->jsonApiRelationshipDescriptors();
+        $byMethod = [];
+        foreach ($this->jsonApiRelationshipDescriptors() as $descriptor) {
+            $byMethod[$descriptor['method']] = $descriptor;
+        }
         $relations = [];
         $methods = [];
-        foreach ($includes as $name) {
-            $descriptor = $descriptors[$name] ?? null;
-            $method = $descriptor['method'] ?? $name;
+        foreach ($includes as $method) {
+            $descriptor = $byMethod[$method] ?? null;
             if (($descriptor['kind'] ?? null) === 'method') {
                 $methods[] = $method;
+            } elseif ($descriptor['builder'] ?? null) {
+                $relations[$method] = $descriptor['builder'];
             } else {
                 $relations[] = $method;
             }

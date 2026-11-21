@@ -109,12 +109,13 @@ trait ShowApiOperation
             return $basename === null ? null : $this->jsonApiRelatedController($basename)->jsonApiIncludedResource($model, $basename);
         };
         $method = $descriptor['method'];
+        $builder = $descriptor['builder'];
 
         if (!$descriptor['many']) {
             $model = match (true) {
                 $descriptor['kind'] === 'method' => $entry->$method(),
                 isset($descriptor['morph']) => $entry->getRelationValue($method),
-                default => $entry->$method()->first(),
+                default => $this->jsonApiApplyBuilder($entry->$method(), $builder)->first(),
             };
             return JsonApiResponse::document(['data' => $model ? $resource($model) : null]);
         }
@@ -127,7 +128,7 @@ trait ShowApiOperation
             $total = $all->count();
             $models = $all->forPage($number, $size);
         } else {
-            $relation = $entry->$method();
+            $relation = $this->jsonApiApplyBuilder($entry->$method(), $builder);
             $total = (clone $relation)->count();
             $models = $relation->orderBy($relation->getRelated()->getQualifiedKeyName())->forPage($number, $size)->get();
         }

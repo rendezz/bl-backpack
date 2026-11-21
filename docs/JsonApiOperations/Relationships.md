@@ -57,6 +57,20 @@ $this->registerApiRelationships('show', ['lastPayment' => 'payment', 'activeItem
 
 Such a method is only called when it is included (`?include=last_payment,active_items`), once per entry, and its linkage appears only when it is included (like any non-`belongsTo` relation).
 
+### Constraining an included relation (`builder`)
+
+A relation can be registered as a hash with a `builder` closure. The closure receives the relation query before it is loaded, so it can add
+eager load clauses or change the scope of the related rows (for example soft deleted or inactive rows):
+```php
+$this->registerApiRelationships('show', [
+    'posts' => ['controller' => 'post', 'builder' => fn ($query) => $query->withTrashed()->where('published', true)->latest('id')],
+    'tags' => 'tag',
+]);
+```
+The closure constrains the related rows only, not the entries which are returned. It is applied to `?include=posts`, to the related endpoint
+`GET api/{route}/{id}/posts`, and to every list, show, create and update response which includes the relation. A `builder` isn't allowed on a
+`MorphTo` relation or a model method (a `LogicException` is thrown), and must be a closure (an `InvalidArgumentException` otherwise).
+
 - **Linkage.** A resource gets a `relationships` member with resource identifiers (`{"type": "user", "id": "3"}`). A to-one `belongsTo` is
   read from its foreign key (no query, `null` when it is empty). Any other relationship (to-many, has one) gets its linkage only when it is loaded, i.e. included,
   so a list never queries per entry.
