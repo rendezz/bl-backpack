@@ -29,7 +29,7 @@ class OpenApiRenderer
             if (isset($spec['oauth']['endpoints']['mcp'])) {
                 $tags[] = ['name' => 'AI Integration', 'description' => 'The MCP endpoint (JSON-RPC over HTTP) for AI clients such as claude.ai. Every JSON:API route is exposed as a tool. Authenticate with an OAuth access token.'];
             }
-            foreach ($this->oauthOperations($spec['oauth']) as $endpoint => $operation) {
+            foreach ($this->oauthOperations($spec['oauth'], $spec['auth_example'] ?? []) as $endpoint => $operation) {
                 $paths['/' . $spec['oauth']['endpoints'][$endpoint]['uri']][strtolower($spec['oauth']['endpoints'][$endpoint]['method'])] = $operation;
             }
             $schemas += $this->oauthSchemas();
@@ -347,6 +347,17 @@ class OpenApiRenderer
                 ],
             ]]]];
         }
+        if ($name == 'userinfo') {
+            $operation['responses'] = [
+                '200' => ['description' => 'The user behind the bearer token', 'content' => ['application/json' => [
+                    'schema' => ['type' => 'object', 'properties' => ['sub' => ['type' => 'string']] + array_map(fn($value) => $this->exampleSchema($value), $authExample)],
+                    'example' => ['sub' => '1'] + $authExample,
+                ]]],
+                '401' => $this->ref('Unauthorized'),
+            ];
+
+            return $operation;
+        }
         $operation['responses'] = $name == 'logout'
             ? ['200' => ['description' => 'The token was revoked'], '401' => $this->ref('Unauthorized')]
             : [
@@ -361,7 +372,7 @@ class OpenApiRenderer
     }
 
     /** @return array<string, array> the operation of each oauth endpoint by its key in $oauth['endpoints'] */
-    private function oauthOperations(array $oauth): array
+    private function oauthOperations(array $oauth, array $authExample): array
     {
         $json = fn(array $schema, $example = null) => ['application/json' => ['schema' => $schema] + ($example !== null ? ['example' => $example] : [])];
         $oauthError = ['description' => 'An OAuth error', 'content' => $json(['$ref' => '#/components/schemas/OAuthError'])];
@@ -441,6 +452,20 @@ class OpenApiRenderer
                         'responses' => ['200' => ['description' => 'An access token', 'content' => $json(['$ref' => '#/components/schemas/OAuthToken'], [
                             'access_token' => '1|aBcDeFgHiJkLmNoPqRsTuVwXyZ', 'token_type' => 'Bearer', 'expires_in' => 3600, 'scope' => 'jsonapi', 'refresh_token' => 'aBcDeFgHiJkLmNoPqRsTuVwXyZ',
                         ])], '400' => $oauthError, '401' => $oauthError],
+                    ];
+                    break;
+                case 'userinfo':
+                    unset($operation['security']);
+                    $operation += [
+                        'summary' => 'Userinfo: the user behind the access token',
+                        'description' => 'Returns `sub` (the user id) plus the attributes registered with `ApiAuthController::registerAuthAttributes()`.',
+                        'responses' => [
+                            '200' => ['description' => 'The user behind the access token', 'content' => $json(
+                                ['type' => 'object', 'properties' => ['sub' => ['type' => 'string']] + array_map(fn($value) => $this->exampleSchema($value), $authExample)],
+                                ['sub' => '1'] + $authExample,
+                            )],
+                            '401' => ['description' => 'Missing, invalid or expired token', 'content' => $json(['$ref' => '#/components/schemas/OAuthError'])],
+                        ],
                     ];
                     break;
                 case 'mcp':

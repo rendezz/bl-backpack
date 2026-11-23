@@ -18,6 +18,7 @@ abilities, tenant scoping and enabled checks behave exactly as for normal bearer
 | `POST /oauth/register` | RFC 7591 dynamic client registration (public PKCE clients, allow-listed redirect URIs) |
 | `GET/POST /oauth/authorize` | login + consent page (authorization code, PKCE `S256` required) |
 | `POST /oauth/token` | `authorization_code`, `refresh_token` (rotated on use), `client_credentials` |
+| `GET /oauth/userinfo` | identifies the user behind a bearer access token: `sub` (user id) plus any `registerAuthAttributes()` values; 401 if the token is invalid or expired |
 | `POST /mcp` | MCP (`initialize`, `tools/list`, `tools/call`); 401 with `WWW-Authenticate` carries the metadata URL |
 
 The paths are set in `bl-backpack.api.oauth` together with scopes (`jsonapi` by default, or `crud:<basename>:<operation>`,

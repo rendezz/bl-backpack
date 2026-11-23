@@ -203,6 +203,10 @@ class PostmanRenderer
             'description' => 'Only for confidential clients created with `php artisan bl-backpack:oauth_client --user=<id>`.',
         ]);
 
+        $add('userinfo', 'Userinfo', [
+            'description' => 'Returns the user behind the access token (`sub` plus the registered auth attributes). Uses the access token from this folder.',
+        ]);
+
         return ['name' => 'OAuth', 'description' => 'OAuth 2.1 flow. Tokens are stored in `' . $token . '`.', 'item' => $items];
     }
 
@@ -308,20 +312,26 @@ class PostmanRenderer
             $request['auth'] = ['type' => 'noauth'];
         }
         $token = $this->variable('token');
-        $script = $name == 'logout'
-            ? "pm.environment.unset('$token');"
-            : "if (pm.response.code === 200) {\n    pm.environment.set('$token', pm.response.json()[" . json_encode($tokenKey) . "]);\n}";
+        $script = match ($name) {
+            'logout' => "pm.environment.unset('$token');",
+            'userinfo' => null,
+            default => "if (pm.response.code === 200) {\n    pm.environment.set('$token', pm.response.json()[" . json_encode($tokenKey) . "]);\n}",
+        };
         $item = [
             'name' => ucfirst($name),
-            'event' => [['listen' => 'test', 'script' => ['type' => 'text/javascript', 'exec' => explode("\n", $script)]]],
             'request' => $request,
         ];
+        if ($script !== null) {
+            $item['event'] = [['listen' => 'test', 'script' => ['type' => 'text/javascript', 'exec' => explode("\n", $script)]]];
+        }
         if ($name != 'logout') {
-            $body = ($authExample + [
-                $tokenKey => '1|aBcDeFgHiJkLmNoPqRsTuVwXyZ',
-                'token_type' => 'Bearer',
-                'expires_at' => '2030-01-01T00:00:00+00:00',
-            ]);
+            $body = $name == 'userinfo'
+                ? ['sub' => '1'] + $authExample
+                : ($authExample + [
+                    $tokenKey => '1|aBcDeFgHiJkLmNoPqRsTuVwXyZ',
+                    'token_type' => 'Bearer',
+                    'expires_at' => '2030-01-01T00:00:00+00:00',
+                ]);
             $item['response'] = [[
                 'name' => 'Success',
                 'originalRequest' => $request,

@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
  *  - auth_documentation: markdown documenting the auth endpoints, or null
  *  - global_documentation: markdown documenting the whole api (bl-backpack.api.global_documentation), or null
  *  - auth_example: the example custom attributes registered with ApiAuthController::registerAuthAttributes (added to the login and refresh responses)
- *  - oauth:     null unless bl-backpack.api.oauth.enabled, otherwise scopes (name => description), registration (bool) and endpoints (name => name, method, uri, route; names: resource_metadata, server_metadata, register, authorize, token, mcp)
+ *  - oauth:     null unless bl-backpack.api.oauth.enabled, otherwise scopes (name => description), registration (bool) and endpoints (name => name, method, uri, route; names: resource_metadata, server_metadata, register, authorize, token, userinfo, mcp)
  *  - token_key: the key holding the bearer token in the login and refresh responses (bl-backpack.api.token_key)
  *  - resources: by basename: endpoints, types (the JSON:API types its operations expose), attributes (name => json schema, the union of what its operations expose), relationships (name => type, many; the union of what its operations expose), create/update (name => field, null if unknown)
  *  - variable_prefix: the prefix of the variables the renderers generate (the constructor argument)
@@ -79,7 +79,7 @@ class ApiSpecBuilder
                 continue;
             }
             $suffix = Str::after($route->getName(), self::PREFIX);
-            if (in_array($suffix, ['login', 'logout', 'refresh'])) {
+            if (in_array($suffix, ['login', 'logout', 'refresh', 'userinfo'])) {
                 $spec['auth_documentation'] ??= $route->getAction('api_collection_documentation')
                     ?: $this->controllerDocumentation($route);
                 $spec['auth'][] = $this->endpoint($route, $suffix, null);
@@ -179,6 +179,7 @@ class ApiSpecBuilder
             'register' => 'bl-backpack.oauth.register',
             'authorize' => 'bl-backpack.oauth.authorize',
             'token' => 'bl-backpack.oauth.token',
+            'userinfo' => 'bl-backpack.oauth.userinfo',
             'mcp' => 'bl-backpack.mcp',
         ];
         $endpoints = [];

@@ -41,6 +41,7 @@ class OAuthController extends Controller
         });
         Route::middleware('throttle:60,1')->group(function () use ($path) {
             Route::post($path . '/token', [static::class, 'token'])->name('bl-backpack.oauth.token');
+            Route::get($path . '/userinfo', [static::class, 'userinfo'])->name('bl-backpack.oauth.userinfo');
             if (config('bl-backpack.api.oauth.registration_enabled', true)) {
                 Route::post($path . '/register', [static::class, 'register'])->name('bl-backpack.oauth.register');
             }
@@ -87,6 +88,7 @@ class OAuthController extends Controller
             'issuer' => self::issuer(),
             'authorization_endpoint' => self::endpoint('authorize'),
             'token_endpoint' => self::endpoint('token'),
+            'userinfo_endpoint' => self::endpoint('userinfo'),
             'response_types_supported' => ['code'],
             'grant_types_supported' => ['authorization_code', 'refresh_token', 'client_credentials'],
             'code_challenge_methods_supported' => ['S256'],
@@ -98,6 +100,22 @@ class OAuthController extends Controller
         }
 
         return response()->json($metadata);
+    }
+
+    /**
+     * Identifies the user behind a bearer access token obtained from /oauth/token.
+     * Returns `sub` (the user id) plus any attributes registered with ApiAuthController::registerAuthAttributes().
+     */
+    public function userinfo(Request $request): JsonResponse
+    {
+        $guard = backpack_auth();
+        $user = $request->bearerToken() && $guard->check() && $guard->viaToken() ? $guard->user() : null;
+        if (!$user || (isset($user->enabled) && !$user->enabled)) {
+            return response()->json(['error' => 'invalid_token', 'error_description' => 'The access token is invalid or expired'], 401)
+                ->header('WWW-Authenticate', 'Bearer error="invalid_token"');
+        }
+
+        return response()->json(app(ApiAuthController::class)->userinfoAttributes($user, $request));
     }
 
     /** RFC 7591 dynamic client registration; only public PKCE clients with allow-listed redirect URIs */

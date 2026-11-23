@@ -20,9 +20,14 @@ tokens give a JSON:API 401, disabled users/tenants a 403.
 Abilities: `jsonapi` (everything), or `crud:<basename>:<operation>` (e.g. `crud:invoice:list`); the `global`
 ability is additionally required on the global base route. Browser sessions are unaffected.
 
+## Who am I: `GET /userinfo`
+The auth routes include `userinfo` (`{prefix}/{auth_route_group}/userinfo`, default `api/bl-backpack/v1/auth/userinfo`).
+With a bearer token it returns `sub` (the user id) plus the values registered with `registerAuthAttributes()`; 401 if the
+token is invalid or expired, 403 if the user is disabled. The OAuth server exposes the same claims at `/oauth/userinfo`.
+
 ## Custom values in login/refresh responses
 Register a closure (e.g. in a service provider's `boot()`); the array it returns is merged into the `login` and
-`refresh` responses. `$context` is `'login'` or `'refresh'`. Several closures can be registered (later ones win on
+`refresh` responses, and into the `userinfo` responses. `$context` is `'login'`, `'refresh'` or `'userinfo'`. Several closures can be registered (later ones win on
 key clashes); the token key (`bl-backpack.api.token_key`, default `token`), `token_type` and `expires_at` cannot be overridden.
 The name of the key holding the bearer token in the `login` and `refresh` responses is set with `bl-backpack.api.token_key`
 (default `token`); the generated OpenAPI and Postman specs follow it.

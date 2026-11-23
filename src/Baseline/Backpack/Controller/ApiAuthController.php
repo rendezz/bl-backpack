@@ -32,6 +32,7 @@ class ApiAuthController extends Controller
         $documentation->registerApiDocumentation('login', 'Authenticates a user and returns a bearer token for subsequent API requests.');
         $documentation->registerApiDocumentation('logout', 'Revokes the bearer token supplied with the request.');
         $documentation->registerApiDocumentation('refresh', 'Rotates the current bearer token and returns a replacement token.');
+        $documentation->registerApiDocumentation('userinfo', 'Returns the user (sub and the registered auth attributes) behind the bearer token supplied with the request.');
 
         Route::group(['prefix' => $prefix], function () use ($documentation) {
             $login = Route::post('login', [static::class, 'login'])
@@ -39,7 +40,8 @@ class ApiAuthController extends Controller
                 ->name('bl-backpack.api.login');
             $logout = Route::post('logout', [static::class, 'logout'])->name('bl-backpack.api.logout');
             $refresh = Route::post('refresh', [static::class, 'refresh'])->name('bl-backpack.api.refresh');
-            foreach (['login' => $login, 'logout' => $logout, 'refresh' => $refresh] as $operation => $route) {
+            $userinfo = Route::get('userinfo', [static::class, 'userinfo'])->name('bl-backpack.api.userinfo');
+            foreach (['login' => $login, 'logout' => $logout, 'refresh' => $refresh, 'userinfo' => $userinfo] as $operation => $route) {
                 $route->setAction(array_merge($route->getAction(), [
                     'operation' => $operation,
                     'api_operation' => $operation,
@@ -85,6 +87,20 @@ class ApiAuthController extends Controller
         return response()->json(['success' => true]);
     }
 
+    public function userinfo(Request $request)
+    {
+        $token = $this->currentToken($request);
+        if (!$token) {
+            return new ErrorResponse('Unauthenticated', null, 401);
+        }
+        $user = $token->tokenable;
+        if (isset($user->enabled) && !$user->enabled) {
+            return new ErrorResponse('The user is disabled', null, 403);
+        }
+
+        return response()->json($this->userinfoAttributes($user, $request));
+    }
+
     public function refresh(Request $request)
     {
         $token = $this->currentToken($request);
@@ -106,7 +122,7 @@ class ApiAuthController extends Controller
     /**
      * Registers a closure that supplies extra values for the login and refresh responses, e.g. from a service
      * provider's boot(): function ($user, Request $request, string $context): array
-     * $context is 'login' or 'refresh'. Several closures may be registered; later ones win on key clashes.
+     * $context is 'login', 'refresh' or 'userinfo' (the OAuth userinfo endpoint). Several closures may be registered; later ones win on key clashes.
      * Core keys (the token key, token_type, expires_at) cannot be overridden.
      *
      * $example is required: an example of the array the closure returns. The api spec builder uses it
@@ -139,6 +155,12 @@ class ApiAuthController extends Controller
         }
 
         return $example;
+    }
+
+    /** The claims returned by the userinfo endpoints: `sub` (the user id) plus the registered auth attributes */
+    public function userinfoAttributes($user, Request $request): array
+    {
+        return array_merge(['sub' => (string)$user->getAuthIdentifier()], $this->authAttributes($user, $request, 'userinfo'));
     }
 
     private function authAttributes($user, Request $request, string $context): array
