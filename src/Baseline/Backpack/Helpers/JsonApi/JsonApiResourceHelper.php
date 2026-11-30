@@ -64,7 +64,7 @@ class JsonApiResourceHelper
      *   called per entry only when it is included. Its return type must be declared.
      *
      * @return array{kind: string, many: bool, foreign_key: ?string, morph?: array{foreign_key: string, type_column: string}} 'morph' is set for a MorphTo,
-     *         which has no single related type (see registerApiRelationships())
+     *         which has no single related type (see apiRelationships())
      * @throws \LogicException when the method is missing or returns an unsupported type
      */
     public static function describeRelation(Model $model, string $method): array

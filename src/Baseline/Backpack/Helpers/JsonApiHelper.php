@@ -20,4 +20,13 @@ class JsonApiHelper
                 }
             ]];
     }
+
+    static function mapApiRelationships(array $operations, array $relationships): array
+    {
+        $mapped = [];
+        foreach ($operations as $operation) {
+            $mapped[$operation] = $relationships;
+        }
+        return $mapped;
+    }
 }

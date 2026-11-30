@@ -56,7 +56,7 @@ $this->registerApiAttributes('export', ['name', 'email'], [], true); // a custom
 ```
 
 The first argument can also be a list of operations, which all get the same registration, e.g.
-`registerApiAttributes(['show', 'update'], ['name', 'email'])`. `registerApiRelationships()`, `registerApiRequest()` and
+`registerApiAttributes(['show', 'update'], ['name', 'email'])`. `registerApiRequest()` and
 `registerApiDocumentation()` accept a list in the same way.
 
 An operation without a registration exposes only its id, so an unregistered operation is never a data leak.

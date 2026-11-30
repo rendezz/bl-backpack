@@ -299,17 +299,44 @@ class ApiSpecBuilder
      */
     public function withDefaults(object $controller): object
     {
-        foreach ((new \ReflectionClass($controller))->getMethods() as $method) {
-            if (!preg_match('/^setup\w+Defaults$/', $method->getName()) || $method->getNumberOfRequiredParameters()) {
-                continue;
+        $this->isolated(function () use ($controller) {
+            foreach ((new \ReflectionClass($controller))->getMethods() as $method) {
+                if (!preg_match('/^setup\w+Defaults$/', $method->getName()) || $method->getNumberOfRequiredParameters()) {
+                    continue;
+                }
+                try {
+                    $method->invoke($controller);
+                } catch (\Throwable $e) {
+                    // not runnable without a crud panel
+                }
             }
-            try {
-                $method->invoke($controller);
-            } catch (\Throwable $e) {
-                // not runnable without a crud panel
+        });
+        return $controller;
+    }
+
+    /**
+     * Runs the callback without leaving anything behind in the CrudManager: touching $this->crud on a controller
+     * built here would otherwise register an empty crud panel (and could become the "parent" controller of the request).
+     */
+    private function isolated(\Closure $callback): void
+    {
+        $manager = app('CrudManager');
+        $reflection = new \ReflectionObject($manager);
+        $properties = [];
+        foreach (['cruds', 'initializedOperations', 'activeControllerStack'] as $name) {
+            if ($reflection->hasProperty($name)) {
+                $property = $reflection->getProperty($name);
+                $properties[$name] = [$property, $property->getValue($manager)];
             }
         }
-        return $controller;
+        try {
+            $callback();
+        } finally {
+            foreach ($properties as [$property, $value]) {
+                $property->setValue($manager, $value);
+            }
+            \Illuminate\Support\Facades\Facade::clearResolvedInstance('crud');
+        }
     }
 
     /** With a route the call runs as a request to it (see withRequest()), for methods which read the current request or route */

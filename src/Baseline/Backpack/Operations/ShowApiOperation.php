@@ -2,7 +2,6 @@
 
 namespace Baseline\Backpack\Operations;
 
-use Baseline\Backpack\ApiSpec\ApiSpecBuilder;
 use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Controller\JsonApi\JsonApiSupport;
 use Baseline\Backpack\Helpers\ControllerHelper;
@@ -11,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * The api side of ShowOperation: GET {route}/{id} answered as JSON:API, and GET {route}/{id}/{relation} for every
- * relationship registered for 'show' with registerApiRelationships().
+ * relationship declared for 'show' in apiRelationships().
  * ListOperation only registers its own show route when this trait is absent.
  */
 trait ShowApiOperation
@@ -47,8 +46,8 @@ trait ShowApiOperation
     }
 
     /**
-     * GET {route}/{id}/{relation} for each registered relationship. Relationships are registered in the defaults, which
-     * only run during a request, so they are read from a controller built without its constructor, as the api spec does.
+     * GET {route}/{id}/{relation} for each declared relationship. They are read from apiRelationships() of a controller built
+     * without its constructor, so no crud panel or defaults are needed while routes load.
      */
     private function setupRelatedApiRoutes($routeName, $controller, array $idConstraint): void
     {
@@ -59,7 +58,7 @@ trait ShowApiOperation
         if (property_exists($probe, 'basename')) {
             $probe->basename = $routeName;
         }
-        $relationships = (new ApiSpecBuilder())->withDefaults($probe)->jsonApiRelationships('show');
+        $relationships = $probe->jsonApiRelationships('show');
         $entity = $this->jsonApiEntityName($routeName);
         foreach ($relationships as $relation => $related) {
             ControllerHelper::setupApiRoute(

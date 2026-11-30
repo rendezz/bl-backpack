@@ -9,15 +9,14 @@
 namespace Baseline\Backpack\Operations;
 
 
+use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;
 use Backpack\CRUD\app\Library\Widget;
 use Baseline\Backpack\Controller\CrudSecurity;
 use Baseline\Backpack\Controller\JsonApi\JsonApiListSupport;
 use Baseline\Backpack\Helpers\ClassHelper;
 use Baseline\Backpack\Helpers\ControllerHelper;
-use Backpack\CRUD\app\Library\CrudPanel\Traits\Search;
 use Baseline\Backpack\Helpers\MiscHelper;
 use Baseline\Backpack\Helpers\UIHelper;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 trait ListOperation
@@ -31,52 +30,6 @@ trait ListOperation
         index as backpackIndex;
         search as backpackSearch;
         setupListDefaults as backpackSetupListDefaults;
-    }
-
-    /**
-     * We need to create our own here because theirs doesn't cater for nested routes
-     * @param $segment
-     * @param $routeName
-     * @param $controller
-     */
-    protected function setupListRoutes($segment, $routeName, $controller)
-    {
-        $config = ControllerHelper::getControllerConfigByBasename($routeName);
-        $entity = $this->jsonApiEntityName($routeName);
-        $this->registerApiDocumentation('list', "Returns a paginated collection of {$entity} resources. "
-            . "Shape the response with these parameters, which are identical for GET (query string) and POST /search (query string or JSON body): "
-            . "`page[number]` and `page[size]` for paging (size is capped at the server maximum), "
-            . "`sort` as a comma separated list of columns with `-` for descending (e.g. `-created_at,name`), "
-            . "`filter[field]=a,b` for membership or `filter[field][operator]=value` with operators eq, ne, in, contains, starts, ends, gt, gte, lt, lte and null (true/false), "
-            . "`filter[relation_id]=5` to filter on the foreign key of a relationship (e.g. `filter[team_id]=5`), "
-            . "`filter[search]=term` for the text search of the web list, "
-            . "`include` with comma separated relationships to return in `included`, "
-            . "and `fields[type]` with comma separated attributes to return. "
-            . "Only the attributes and relationship foreign keys returned by this API can be filtered or sorted. "
-            . "Dotted relationship filters such as `filter[author.name]` are only accepted where this API lists them.");
-        Route::get($config['route'] . '/', [
-            'as' => $routeName . '.index',
-            'uses' => $controller . '@index',
-            'operation' => 'list',
-        ]);
-
-        Route::post($config['route'] . '/search', [
-            'as' => $routeName . '.search',
-            'uses' => $controller . '@search',
-            'operation' => 'list',
-        ]);
-
-        Route::get($config['route'] . '/{' . $routeName . '}/details', [
-            'as' => $routeName . '.showDetailsRow',
-            'uses' => $controller . '@showDetailsRow',
-            'operation' => 'list',
-        ]);
-
-        // In the web space, the list operation doesn't actuallty get anything, it lays it all out, so we actually use
-        // the search method for both in the api, just that the search method in a get context has no search parameters,
-        // so it returns the whole list, but in a post context it has search parameters, so it returns a filtered list
-        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'index', '', 'search', 'list', [], null, $this->apiDocumentation('list'), $this->apiDocumentation());
-        ControllerHelper::setupApiRoute('post', $routeName, $controller, 'search', '/search', 'search', 'list', [], null, $this->apiDocumentation('list'), $this->apiDocumentation());
     }
 
     public function setupListDefaults()
@@ -175,5 +128,53 @@ trait ListOperation
         }
         return ClassHelper::callIfExists($this, 'after_search', $value, $this->isSuccessful($value), null)
             ?? $value;
+    }
+
+    /**
+     * We need to create our own here because theirs doesn't cater for nested routes
+     * @param $segment
+     * @param $routeName
+     * @param $controller
+     */
+    protected function setupListRoutes($segment, $routeName, $controller)
+    {
+        $config = ControllerHelper::getControllerConfigByBasename($routeName);
+        $entity = $this->jsonApiEntityName($routeName);
+        $this->registerApiDocumentation('list', "Returns a paginated collection of {$entity} resources. "
+            . "Shape the response with these parameters, which are identical for GET (query string) and POST /search (query string or JSON body): "
+            . "`page[number]` and `page[size]` for paging (size is capped at the server maximum), "
+            . "`sort` as a comma separated list of columns with `-` for descending (e.g. `-created_at,name`), "
+            . "`filter[field]=a,b` for membership or `filter[field][operator]=value` with operators eq, ne, in, contains, starts, ends, gt, gte, lt, lte and null (true/false), "
+            . "`filter[relation_id]=5` to filter on the foreign key of a relationship (e.g. `filter[team_id]=5`), "
+            . "`filter[search]=term` for the text search of the web list, "
+            . "`include` with comma separated relationships to return in `included`, "
+            . "and `fields[type]` with comma separated attributes to return. "
+            . "Only the attributes and relationship foreign keys returned by this API can be filtered or sorted. "
+            . "Dotted relationship filters such as `filter[author.name]` are only accepted where this API lists them.");
+        Route::get($config['route'] . '/', [
+            'as' => $routeName . '.index',
+            'uses' => $controller . '@index',
+            'operation' => 'list',
+        ]);
+
+        Route::post($config['route'] . '/search', [
+            'as' => $routeName . '.search',
+            'uses' => $controller . '@search',
+            'operation' => 'list',
+        ]);
+
+        Route::get($config['route'] . '/{' . $routeName . '}/details', [
+            'as' => $routeName . '.showDetailsRow',
+            'uses' => $controller . '@showDetailsRow',
+            'operation' => 'list',
+        ]);
+
+        // In the web space, the list operation doesn't actuallty get anything, it lays it all out, so we actually use
+        // the search method for both in the api, just that the search method in a get context has no search parameters,
+        // so it returns the whole list, but in a post context it has search parameters, so it returns a filtered list
+        ControllerHelper::setupApiRoute('get', $routeName, $controller, 'index', '', 'search',
+            'list', [], null, $this->apiDocumentation('list'), $this->apiDocumentation());
+        ControllerHelper::setupApiRoute('post', $routeName, $controller, 'search', '/search', 'search',
+            'list', [], null, $this->apiDocumentation('list'), $this->apiDocumentation());
     }
 }

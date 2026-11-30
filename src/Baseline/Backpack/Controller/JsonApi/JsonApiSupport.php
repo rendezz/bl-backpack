@@ -160,46 +160,25 @@ trait JsonApiSupport
     /** @var object[] related controllers (without their constructor) by basename, see jsonApiRelatedController() */
     private array $apiRelatedControllers = [];
 
-    /**
-     * Registers the relationships an operation exposes, from its setup{Operation}Defaults() method. Like the attributes this
-     * is default deny: a relationship which isn't registered is never returned and can't be included.
-     * The key is the relation method on the model, the value the basename of the controller of the related resource,
-     * which must opt in to the api and whose registered 'show' attributes are what ?include= returns.
-     *
-     * registerApiRelationships('show', ['author' => 'user', 'tags' => 'tag'])
-     *
-     * A polymorphic MorphTo relation has no single related controller: the value is a map of morph alias (or model class) =>
-     * related controller basename, one entry for each type it may point at.
-     *
-     * registerApiRelationships('show', ['commentable' => ['post' => 'post', 'video' => 'video']])
-     *
-     * A relation can be registered as a hash to constrain its eager load (?include=) with a 'builder' closure, which receives
-     * the relation query. It only constrains the related rows, not the entries. Not for a MorphTo or a model method.
-     *
-     * registerApiRelationships('show', ['posts' => ['controller' => 'post', 'builder' => fn ($query) => $query->withTrashed()]])
-     */
-    protected function registerApiRelationships(string|array $operation, array $relationships): void
+    private bool $apiDeclaredLoaded = false;
+
+    /** Validates what apiRelationships() declares for an operation and fills the registries */
+    private function jsonApiNormalizeRelationships(string $operation, array $relationships): void
     {
-        if (is_array($operation)) {
-            foreach ($this->jsonApiOperationList($operation, 'registerApiRelationships') as $name) {
-                $this->registerApiRelationships($name, $relationships);
-            }
-            return;
-        }
         $normalized = [];
         $methods = [];
         $builders = [];
         foreach ($relationships as $name => $basename) {
             if (!is_string($name) || $name === '' || !preg_match('/^[A-Za-z_]\w*$/', $name)) {
-                throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs the relation method name as the key (['author' => 'user']), got " . var_export($name, true));
+                throw new \InvalidArgumentException(static::class . "::apiRelationships() for '$operation' needs the relation method name as the key (['author' => 'user']), got " . var_export($name, true));
             }
             $builder = null;
             if (is_array($basename) && self::isRelationHash($basename)) {
                 if (!is_string($basename['controller']) || $basename['controller'] === '') {
-                    throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs the basename of the related controller as 'controller' for '$name'");
+                    throw new \InvalidArgumentException(static::class . "::apiRelationships() for '$operation' needs the basename of the related controller as 'controller' for '$name'");
                 }
                 if (isset($basename['builder']) && !$basename['builder'] instanceof \Closure) {
-                    throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs a closure as 'builder' for '$name', got " . get_debug_type($basename['builder']));
+                    throw new \InvalidArgumentException(static::class . "::apiRelationships() for '$operation' needs a closure as 'builder' for '$name', got " . get_debug_type($basename['builder']));
                 }
                 $builder = $basename['builder'] ?? null;
                 $basename = $basename['controller'];
@@ -207,19 +186,19 @@ trait JsonApiSupport
             if (is_array($basename)) {
                 foreach ($basename as $morphKey => $morphBasename) {
                     if (!is_string($morphKey) || $morphKey === '' || !is_string($morphBasename) || $morphBasename === '') {
-                        throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs a map of morph alias => related controller basename as the value for '$name'");
+                        throw new \InvalidArgumentException(static::class . "::apiRelationships() for '$operation' needs a map of morph alias => related controller basename as the value for '$name'");
                     }
                 }
                 if (!$basename) {
-                    throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs at least one related controller for '$name'");
+                    throw new \InvalidArgumentException(static::class . "::apiRelationships() for '$operation' needs at least one related controller for '$name'");
                 }
             } elseif (!is_string($basename) || $basename === '') {
-                throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') needs the basename of the related controller as the value for '$name', got " . get_debug_type($basename));
+                throw new \InvalidArgumentException(static::class . "::apiRelationships() for '$operation' needs the basename of the related controller as the value for '$name', got " . get_debug_type($basename));
             }
 
             $relationshipName = Str::snake($name);
             if (isset($methods[$relationshipName]) && $methods[$relationshipName] !== $name) {
-                throw new \InvalidArgumentException(static::class . "::registerApiRelationships('$operation') maps both '{$methods[$relationshipName]}' and '$name' to '$relationshipName'; relationship names must be unique after snake_case conversion");
+                throw new \InvalidArgumentException(static::class . "::apiRelationships() for '$operation' maps both '{$methods[$relationshipName]}' and '$name' to '$relationshipName'; relationship names must be unique after snake_case conversion");
             }
 
             $normalized[$relationshipName] = $basename;
@@ -248,9 +227,20 @@ trait JsonApiSupport
         return $relation;
     }
 
+    private function jsonApiLoadDeclaredRelationships(): void
+    {
+        $this->apiDeclaredLoaded = true;
+        // not declared by the trait itself, so a controller can use another trait which declares it
+        $declared = method_exists($this, 'apiRelationships') ? $this->apiRelationships() : [];
+        foreach ($declared as $operation => $relationships) {
+            $this->jsonApiNormalizeRelationships((string)$operation, $relationships);
+        }
+    }
+
     /** The relationships an operation registered (snake_case relationship name => related basename, or morph key => basename for a MorphTo), defaults to the current operation */
     public function jsonApiRelationships(?string $operation = null): array
     {
+        $this->apiDeclaredLoaded || $this->jsonApiLoadDeclaredRelationships();
         $operation ??= request()->route()?->getAction('operation');
         return $this->apiRelationshipsRegistry[$operation] ?? [];
     }
@@ -258,6 +248,7 @@ trait JsonApiSupport
     /** The relation method by exposed relationship name, defaults to current operation */
     protected function jsonApiRelationshipMethods(?string $operation = null): array
     {
+        $this->apiDeclaredLoaded || $this->jsonApiLoadDeclaredRelationships();
         $operation ??= request()->route()?->getAction('operation');
         return $this->apiRelationshipMethodsRegistry[$operation] ?? [];
     }
@@ -265,6 +256,7 @@ trait JsonApiSupport
     /** The eager load builders by exposed relationship name, defaults to current operation */
     protected function jsonApiRelationshipBuilders(?string $operation = null): array
     {
+        $this->apiDeclaredLoaded || $this->jsonApiLoadDeclaredRelationships();
         $operation ??= request()->route()?->getAction('operation');
         return $this->apiRelationshipBuildersRegistry[$operation] ?? [];
     }

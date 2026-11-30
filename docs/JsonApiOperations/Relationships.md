@@ -1,11 +1,19 @@
 # Relationships
 
-Like attributes, the relationships of a response are default deny: an operation exposes only the relationships it registers
-with `registerApiRelationships()`, next to `registerApiAttributes()`. The key is the relation method on the model, the value is the
-basename of the controller of the related resource:
+Like attributes, the relationships of a response are default deny: an operation exposes only the relationships the controller declares
+by overriding `apiRelationships()`. It returns the operation => relationships, one key per operation. The key of a relationship is the
+relation method on the model, the value is the basename of the controller of the related resource:
 ```php
-$this->registerApiRelationships('show', ['author' => 'user', 'tags' => 'tag']);
+protected function apiRelationships(): array
+{
+    return ['show' => ['author' => 'user', 'tags' => 'tag']];
+}
 ```
+Declaring `apiRelationships()` is optional. A controller without relationships doesn't define it, and the package doesn't define it either,
+so it can't clash with another trait which declares the same method.
+
+`apiRelationships()` is the only way to declare relationships. It needs no crud panel and no `setup{Operation}Defaults()`, because the routes of
+the relationships (`GET api/{route}/{id}/{relation}`) are built while routes load, when no controller is set up.
 The related controller must have opted in (`'json_api_routes' => true`) and the attributes of an included resource are what that
 controller registered for its `show` operation (the same sensitive attribute checks apply). A relation which is not a supported Eloquent
 relation or a related controller which can't be found throws a `LogicException`.
@@ -15,7 +23,7 @@ relation or a related controller which can't be found throws a `LogicException`.
 A `MorphTo` relation can point at several models, so it has no single related controller. Register it with a map of morph alias
 (a key of `Relation::morphMap()`, or the model class when there is no morph map) => basename of the controller of that type:
 ```php
-$this->registerApiRelationships('show', ['commentable' => ['post' => 'post', 'video' => 'video']]);
+return ['show' => ['commentable' => ['post' => 'post', 'video' => 'video']]];
 ```
 Each target controller must have opted in to the api. A `MorphTo` registered with a single basename, or a map for a relation which isn't a `MorphTo`, throws a `LogicException`.
 
@@ -52,20 +60,20 @@ public function activeItems(): Collection
 ```
 Register the method names as keys and the related controller basenames as values (the relationship names become `last_payment` and `active_items`):
 ```php
-$this->registerApiRelationships('show', ['lastPayment' => 'payment', 'activeItems' => 'item']);
+return ['show' => ['lastPayment' => 'payment', 'activeItems' => 'item']];
 ```
 
 Such a method is only called when it is included (`?include=last_payment,active_items`), once per entry, and its linkage appears only when it is included (like any non-`belongsTo` relation).
 
 ### Constraining an included relation (`builder`)
 
-A relation can be registered as a hash with a `builder` closure. The closure receives the relation query before it is loaded, so it can add
+A relation can be declared as a hash with a `builder` closure. The closure receives the relation query before it is loaded, so it can add
 eager load clauses or change the scope of the related rows (for example soft deleted or inactive rows):
 ```php
-$this->registerApiRelationships('show', [
+return ['show' => [
     'posts' => ['controller' => 'post', 'builder' => fn ($query) => $query->withTrashed()->where('published', true)->latest('id')],
     'tags' => 'tag',
-]);
+]];
 ```
 The closure constrains the related rows only, not the entries which are returned. It is applied to `?include=posts`, to the related endpoint
 `GET api/{route}/{id}/posts`, and to every list, show, create and update response which includes the relation. A `builder` isn't allowed on a
