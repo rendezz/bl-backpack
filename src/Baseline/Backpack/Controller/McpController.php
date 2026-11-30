@@ -102,7 +102,9 @@ class McpController extends Controller
         if ($body !== null) {
             $server['CONTENT_TYPE'] = 'application/vnd.api+json';
         }
-        $sub = Request::create('/' . ltrim($uri, '/') . ($query ? '?' . http_build_query($query) : ''), $method, [], [], [], $server, $body);
+        // scheme and host from the app url, so the self links and pagination of the result are not built from localhost
+        $root = $this->appRoot($request);
+        $sub = Request::create($root . '/' . ltrim($uri, '/') . ($query ? '?' . http_build_query($query) : ''), $method, [], [], [], $server, $body);
 
         $response = $this->dispatchInternally($sub);
         $text = $response->getContent();
@@ -120,6 +122,19 @@ class McpController extends Controller
             $app->instance('request', $original);
             Facade::clearResolvedInstance('request');
         }
+    }
+
+    /**
+     * Scheme and host (with port) of config('app.url'), the request's own when the app url has none.
+     * The path is left out: the sub-request is routed from the root.
+     */
+    private function appRoot(Request $request): string
+    {
+        $parts = parse_url((string)config('app.url'));
+        if (empty($parts['scheme']) || empty($parts['host'])) {
+            return $request->getSchemeAndHttpHost();
+        }
+        return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
     }
 
     /**

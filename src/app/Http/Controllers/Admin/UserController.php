@@ -18,6 +18,7 @@ use Baseline\Backpack\Operations\CreateOperation;
 use Baseline\Backpack\Operations\DashboardOperation;
 use Baseline\Backpack\Operations\DeleteOperation;
 use Baseline\Backpack\Operations\ListOperation;
+use Baseline\Backpack\Operations\MeApiOperation;
 use Baseline\Backpack\Operations\SecretOperation;
 use Baseline\Backpack\Operations\ToggleOperation;
 use Baseline\Backpack\Operations\UpdateOperation;
@@ -35,6 +36,8 @@ class UserController extends CrudController
     use CreateOperation { store as baselineStore; }
     // for the toggle function (add { toggle as baselineToggle; } if required to create toggle)
     use ToggleOperation;
+    // GET api/user/me: the logged in user as a JSON:API resource
+    use MeApiOperation;
 
     public static $crud_config = [
         'model' => 'App\Models\User',

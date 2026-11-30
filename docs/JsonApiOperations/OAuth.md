@@ -30,7 +30,7 @@ The paths are set in `bl-backpack.api.oauth` together with scopes (`jsonapi` by 
 `--user=<id>` creates a confidential client acting as that user for `client_credentials` (the secret is shown once).
 
 ## Adding the connector to claude.ai
-Requirements: the app must be reachable from the internet over HTTPS (claude.ai connects from Anthropic's servers, so `localhost` does not work; use a tunnel such as ngrok or Cloudflare Tunnel for local development). The URLs in the discovery metadata come from the request URL, so make sure Laravel sees `https` and the public host (set `APP_URL`, `URL::forceScheme('https')` or trusted proxies when behind a proxy or tunnel).
+Requirements: the app must be reachable from the internet over HTTPS (claude.ai connects from Anthropic's servers, so `localhost` does not work; use a tunnel such as ngrok or Cloudflare Tunnel for local development). The URLs in the discovery metadata come from the request URL, so make sure Laravel sees `https` and the public host (set `APP_URL`, `URL::forceScheme('https')` or trusted proxies when behind a proxy or tunnel). The `links` of MCP tool results use the scheme and host of `APP_URL` too, so set it to the public URL.
 
 1. Complete the [Setup](#setup) above and check `https://your-app/.well-known/oauth-authorization-server` and `https://your-app/.well-known/oauth-protected-resource` return JSON with `https` URLs.
 2. Leave `registration_enabled` on (claude.ai registers itself) and keep `https://claude.ai/api/mcp/auth_callback` in `allowed_redirect_uris` (the default). Add `https://claude.com/api/mcp/auth_callback` too if your claude.ai account uses that domain (also in the default).

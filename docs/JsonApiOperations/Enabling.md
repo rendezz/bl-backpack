@@ -16,7 +16,7 @@ When `bl-backpack.api.enabled` is true, each operation's `setup*Routes` method a
 data routes under `bl-backpack.api.prefix` (default `api`) via `ControllerHelper::setupApiRoute()`. API routes are **never nested**: a controller with a `parent` in its `$crud_config` is still `api/{route}`, not `api/{parent}/{id}/{route}`. The client filters by the parent (`filter[product_id]=3`) and sets or changes it with the `<parent>_id` attribute on create and update, so register that attribute (and validate it, e.g. with `in_tenant`). E.g. `GET api/{route}`,
 `POST api/{route}`, `PATCH api/{route}/{id}`, `DELETE api/{route}/{id}`. Controllers on the global base route are
 excluded unless `bl-backpack.api.include_global` is true, in which case they become `api/global/{route}`. They are named `bl-backpack.api.{basename}.{name}`, use the `api` and `bl_api` middleware groups (JSON:API is
-forced, no `Accept` header needed) and run the same controller methods as the browser routes. Every relationship registered for `show` adds a read-only `GET api/{route}/{id}/{relation}`, see [Relationships](Relationships.md). HTML-only routes
+forced, no `Accept` header needed) and run the same controller methods as the browser routes. Every relationship registered for `show` adds a read-only `GET api/{route}/{id}/{relation}`, see [Relationships](Relationships.md). Attaching `MeApiOperation` (as `UserController` does) adds `GET api/{route}/me`, which returns the logged in user as a resource using the `show` attributes, or 401 when nobody is logged in. HTML-only routes
 (create/edit forms, popup, dashboard, toggle, row details, inline `field_edit`) are not mirrored.
 
 [Back to the table of contents](../JsonApiOperations.md)
